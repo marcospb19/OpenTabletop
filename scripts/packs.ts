@@ -27,6 +27,13 @@ export const manifests = new URL("../crates/engine/tests/packs/", import.meta.ur
 /** Where the script host's tests read the bundles from. */
 export const bundles = new URL("../crates/script/tests/packs/", import.meta.url);
 
+/** A pack's assets folder: its manifest's paths are relative to it. */
+export const assetsOf = (name: PackName) => new URL(`../games/${name}/assets/`, import.meta.url);
+
+/** Every file a pack's manifest names, by path. */
+export const assetPaths = (name: PackName): string[] =>
+  [...new Set(Object.values(packs[name].manifest.assets).map((a) => a.path))].sort();
+
 export const manifestJson = (name: PackName) => JSON.stringify(packs[name].manifest, null, 2) + "\n";
 
 /**

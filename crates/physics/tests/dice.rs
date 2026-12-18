@@ -1,7 +1,9 @@
 //! Throws as the packs make them: Five Dice's big tray, backgammon's small one
 //! on its board.
 
-use opentabletop_physics::{Die, FRAME_MS, Flight, Lying, Pose, Throw, Tray, d6_face, throw};
+use opentabletop_physics::{
+    Die, FRAME_MS, Flight, Placed, Pose, Shape, Throw, Tray, d6_face, throw,
+};
 
 const FIVE_DICE: Tray = Tray {
     at: [0.0, 0.0],
@@ -174,10 +176,10 @@ fn dice_come_in_from_the_thrower() {
 
 #[test]
 fn thrown_dice_bounce_off_dice_lying_there() {
-    let lying: Vec<Lying> = [[-6.0, 0.0], [0.0, 0.0], [6.0, 0.0]]
+    let lying: Vec<Placed> = [[-6.0, 0.0], [0.0, 0.0], [6.0, 0.0]]
         .iter()
-        .map(|[x, z]| Lying {
-            size: 2.0,
+        .map(|[x, z]| Placed {
+            shape: Shape::Cube(2.0),
             pose: [*x, 1.0, *z, 0.0, 0.0, 0.0, 1.0],
         })
         .collect();

@@ -42,7 +42,7 @@ const manifest = defineManifest({
     { id: "white", name: "White", color: "#eee", side: 0 },
     { id: "black", name: "Black", color: "#222", side: 180 },
   ],
-  assets: { board: { kind: "image", path: "board.png" } },
+  assets: { board: { kind: "image", path: "board.svg" } },
   prototypes: {
     board: { appearance: { shape: "board", size: [13 * POINT + 4, 30], thickness: 1.5, image: "board" }, fixed: true },
     "white-checker": { appearance: { shape: "token", diameter: 3.4, height: 0.6, color: "#eee" }, physics: false },

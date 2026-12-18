@@ -12,10 +12,10 @@
 
   $effect(() => {
     if (!pack) return;
-    const manifest = untrack(() => room.manifest)!;
-    const made = new TableScene(container, manifest, {
+    const [manifest, assets] = untrack(() => [room.manifest!, room.assets] as const);
+    const made = new TableScene(container, manifest, assets, {
       hints: (object) => room.hints(object),
-      move: (object, to) => room.act({ kind: "move", object, to }),
+      move: (object, to, turn) => room.act({ kind: "move", object, to, ...(turn === undefined ? {} : { turn }) }),
       flip: (object) => void room.act({ kind: "flip", object }),
       roll: (dice) => void room.act({ kind: "roll", dice }),
     });

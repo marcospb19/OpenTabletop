@@ -80,6 +80,10 @@
         {/each}
       </div>
     {/if}
+    <label class="rules" title="Without the rules, anything can be moved anywhere and taken back.">
+      <input type="checkbox" disabled={!room.isHost} checked={room.rules} onchange={(e) => room.setRules(e.currentTarget.checked)} />
+      Play by the rules
+    </label>
     {#if room.isHost}
       <button class="primary start" disabled={seated < minPlayers} onclick={() => room.start()}>
         {room.stage === "finished" ? "Play again" : "Start"}
@@ -94,6 +98,11 @@
 </section>
 
 <style>
+  .rules {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
   .seats {
     display: grid;
     gap: 0.6rem;

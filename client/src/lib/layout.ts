@@ -25,6 +25,9 @@ const RAD = Math.PI / 180;
 export const yawOf = (degrees: number) => -degrees * RAD;
 
 /** Turns a local vector by a zone's rotation. */
+/** How near an area something must be dropped to snap into it, in cm. */
+export const SNAP = 2;
+
 export function turn([x, z]: Vec2, degrees: number): [number, number] {
   const a = yawOf(degrees);
   return [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
@@ -420,7 +423,9 @@ export class Layout {
           consider({ zone: id, cell: { col, row } }, 0);
         }
       } else if (zone.kind === "area") {
-        if (Math.abs(lx) <= zone.size[0] / 2 && Math.abs(lz) <= zone.size[1] / 2) consider({ zone: id }, 1);
+        // Dropped near an area is close enough: it snaps in.
+        const [ex, ez] = [Math.abs(lx) - zone.size[0] / 2, Math.abs(lz) - zone.size[1] / 2];
+        if (ex <= SNAP && ez <= SNAP) consider({ zone: id }, 1 + Math.max(ex, ez, 0) / 100);
       } else {
         const [w, d] = this.card;
         // A pile is a card's size, drawn out along its fan.

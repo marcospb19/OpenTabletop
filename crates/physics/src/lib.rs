@@ -13,9 +13,15 @@
 //! Clients draw dice the same way, so a pose alone says which face is up. Other
 //! dice tumble as cubes and land flat with a random face, until they have shapes
 //! of their own.
+//!
+//! Anything else put down on the table loose (not in a zone) settles on whatever
+//! is under it: see [`settle`].
 
 use rapier3d::glamx::Quat;
 use rapier3d::prelude::*;
+
+mod settle;
+pub use settle::{Drop, Placed, Shape, settle};
 
 /// A pose on the table: position in cm, then a rotation quaternion `x, y, z, w`.
 pub type Pose = [f32; 7];
@@ -52,20 +58,15 @@ pub struct Die {
     pub size: f32,
 }
 
-/// A die lying in the tray that isn't thrown: the thrown ones bounce off it.
-#[derive(Clone, Copy, Debug)]
-pub struct Lying {
-    pub size: f32,
-    pub pose: Pose,
-}
-
 #[derive(Clone, Debug)]
 pub struct Throw<'a> {
     pub tray: Tray,
     /// The thrower's side of the table: dice come in from there.
     pub from: f32,
     pub dice: &'a [Die],
-    pub lying: &'a [Lying],
+    /// What's lying in the tray already (dice not thrown, say): the thrown
+    /// ones bounce off it.
+    pub lying: &'a [Placed],
     pub seed: u64,
 }
 
@@ -116,10 +117,10 @@ fn up_face(turn: Quat) -> (u32, f32) {
         )
 }
 
-const CM: f32 = 0.01;
+pub(crate) const CM: f32 = 0.01;
 
 /// A yaw of `degrees` clockwise seen from above.
-fn yaw(degrees: f32) -> Quat {
+pub(crate) fn yaw(degrees: f32) -> Quat {
     Quat::from_rotation_y(-degrees.to_radians())
 }
 
@@ -164,9 +165,10 @@ pub fn throw(t: &Throw) -> Flight {
     }
     for lying in t.lying {
         let (at, rotation) = from_pose(&lying.pose);
-        let h = lying.size * CM / 2.0;
         world.colliders.insert(
-            ColliderBuilder::round_cuboid(h * 0.9, h * 0.9, h * 0.9, h * 0.1)
+            lying
+                .shape
+                .collider()
                 .position(Pose3::from_parts(at, rotation))
                 .friction(0.5)
                 .restitution(0.35),
@@ -343,7 +345,7 @@ fn random_turn(rng: &mut fastrand::Rng) -> Quat {
 }
 
 /// A pose for the table: centimetres, and few enough digits to send.
-fn to_pose(p: &Pose3) -> Pose {
+pub(crate) fn to_pose(p: &Pose3) -> Pose {
     let at = p.translation / CM;
     let r = p.rotation.normalize();
     let round = |v: f32, digits: f32| (v * digits).round() / digits;
@@ -359,7 +361,7 @@ fn to_pose(p: &Pose3) -> Pose {
 }
 
 /// A table pose in Rapier's units.
-fn from_pose(p: &Pose) -> (Vec3, Quat) {
+pub(crate) fn from_pose(p: &Pose) -> (Vec3, Quat) {
     (
         Vec3::new(p[0], p[1], p[2]) * CM,
         Quat::from_xyzw(p[3], p[4], p[5], p[6]).normalize(),

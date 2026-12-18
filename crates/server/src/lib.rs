@@ -10,15 +10,15 @@ mod http;
 mod names;
 /// The games this server has.
 mod packs;
+mod physics;
 /// A room is a task that owns its members and their game. Everything reaches
 /// it through one channel, so there is nothing to lock, and it never waits for
 /// a client. Rooms are spread over a few threads, and stay on theirs: a
 /// pack's QuickJS runtime can't move between threads.
 mod room;
 mod settings;
-mod throws;
 
-pub use packs::{PackSource, Packs, PacksError};
+pub use packs::{ASSETS_PATH, AssetFile, PackSource, Packs, PacksError};
 pub use settings::Settings;
 
 use names::new_code;
@@ -87,7 +87,7 @@ impl App {
     ) -> Result<Joined, JoinError> {
         let pack = self
             .packs
-            .0
+            .by_id
             .get(pack)
             .cloned()
             .ok_or(JoinError::NoSuchPack)?;
@@ -160,7 +160,7 @@ pub async fn serve(
         tasks: TaskTracker::new(),
         shutdown: shutdown.clone(),
     });
-    info!(address = ?listener.local_addr()?, packs = app.packs.0.len(), "listening");
+    info!(address = ?listener.local_addr()?, packs = app.packs.by_id.len(), "listening");
     let stop = shutdown.clone().cancelled_owned();
     let result = axum::serve(listener, http::router(Arc::clone(&app)))
         .with_graceful_shutdown(stop)

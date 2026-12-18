@@ -1,0 +1,139 @@
+// A pack's own art, as the server serves it: images as textures (card sheets
+// cut into faces), models as scenes to copy. Each is fetched once, when first
+// asked for; until it's in, and if it never comes, the caller draws its own.
+
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { Manifest } from "../lib/protocol";
+
+/** The longest side of a texture made from an image. */
+const LARGEST = 4096;
+/** SVGs are drawn at least this large on their longest side: they're sharp at any size. */
+const SVG_SIDE = 2048;
+
+type Loading<T> = { done: false } | { done: true; value: T | null };
+
+export class Assets {
+  readonly #manifest: Manifest;
+  readonly #urls: Record<string, string>;
+  readonly #changed: () => void;
+  readonly #images = new Map<string, Loading<THREE.Texture>>();
+  readonly #cards = new Map<string, THREE.Texture>();
+  readonly #models = new Map<string, Loading<THREE.Object3D>>();
+  #disposed = false;
+
+  /** `changed` is called whenever something has come in. */
+  constructor(manifest: Manifest, urls: Record<string, string>, changed: () => void) {
+    this.#manifest = manifest;
+    this.#urls = urls;
+    this.#changed = changed;
+  }
+
+  /** How many assets have come in: what's drawn depends on it. */
+  version = 0;
+
+  /** An image asset, as a texture, once it's in. */
+  image(name: string): THREE.Texture | null {
+    const known = this.#images.get(name);
+    if (known) return known.done ? known.value : null;
+    const url = this.#urls[name];
+    const asset = this.#manifest.assets[name];
+    if (!url || !asset || asset.kind === "model") {
+      this.#images.set(name, { done: true, value: null });
+      return null;
+    }
+    this.#images.set(name, { done: false });
+    void texture(url, asset.path.toLowerCase().endsWith(".svg")).then(
+      (value) => this.#arrived(this.#images, name, value),
+      (error) => {
+        console.warn(`The pack's ${name} didn't load; drawing my own.`, error);
+        this.#arrived(this.#images, name, null);
+      },
+    );
+    return null;
+  }
+
+  /** Face `index` of a card sheet. */
+  card(sheet: string, index: number): THREE.Texture | null {
+    const asset = this.#manifest.assets[sheet];
+    if (asset?.kind !== "cardSheet") return null;
+    const whole = this.image(sheet);
+    if (!whole) return null;
+    const key = `${sheet} ${index}`;
+    let face = this.#cards.get(key);
+    if (!face) {
+      const col = index % asset.cols;
+      const row = Math.floor(index / asset.cols);
+      face = whole.clone();
+      face.repeat.set(1 / asset.cols, 1 / asset.rows);
+      // Rows count down from the top of the image; texture coordinates up.
+      face.offset.set(col / asset.cols, 1 - (row + 1) / asset.rows);
+      face.needsUpdate = true;
+      this.#cards.set(key, face);
+    }
+    return face;
+  }
+
+  /** The back of a card sheet's cards. */
+  back(sheet: string): THREE.Texture | null {
+    const asset = this.#manifest.assets[sheet];
+    return asset?.kind === "cardSheet" ? this.image(asset.back) : null;
+  }
+
+  /** A copy of a model, once it's in. Copies share their meshes and materials. */
+  model(name: string): THREE.Object3D | null {
+    const known = this.#models.get(name);
+    if (known) return known.done && known.value ? known.value.clone(true) : null;
+    const url = this.#urls[name];
+    if (!url || this.#manifest.assets[name]?.kind !== "model") {
+      this.#models.set(name, { done: true, value: null });
+      return null;
+    }
+    this.#models.set(name, { done: false });
+    new GLTFLoader().load(
+      url,
+      (gltf) => this.#arrived(this.#models, name, gltf.scene),
+      undefined,
+      (error) => {
+        console.warn(`The pack's ${name} didn't load; drawing my own.`, error);
+        this.#arrived(this.#models, name, null);
+      },
+    );
+    return null;
+  }
+
+  #arrived<T>(map: Map<string, Loading<T>>, name: string, value: T | null) {
+    if (this.#disposed) return;
+    map.set(name, { done: true, value });
+    if (value) {
+      this.version++;
+      this.#changed();
+    }
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const image of this.#images.values()) if (image.done) image.value?.dispose();
+    for (const face of this.#cards.values()) face.dispose();
+  }
+}
+
+/** An image as a texture, drawn on a canvas no larger than a GPU likes. */
+async function texture(url: string, svg: boolean): Promise<THREE.Texture> {
+  const image = new Image();
+  image.decoding = "async";
+  image.src = url;
+  await image.decode();
+  const [w, h] = [image.naturalWidth || 512, image.naturalHeight || 512];
+  const side = Math.max(w, h);
+  const want = svg ? Math.max(side, SVG_SIDE) : side;
+  const scale = Math.min(want, LARGEST) / side;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const made = new THREE.CanvasTexture(canvas);
+  made.colorSpace = THREE.SRGBColorSpace;
+  made.anisotropy = 8;
+  return made;
+}

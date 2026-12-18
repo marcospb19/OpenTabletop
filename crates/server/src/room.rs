@@ -2,7 +2,7 @@ use crate::App;
 use crate::connection::Connection;
 use crate::names::{new_token, random_seed, random_u32, tidy_nickname};
 use crate::packs::PackSource;
-use crate::throws::simulate;
+use crate::physics::{self, Poses};
 use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, Verdict};
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
@@ -58,10 +58,13 @@ struct Game {
     started: Instant,
     /// Every throw in the air, oldest first, as the engine has them.
     in_air: Vec<InAir>,
-    /// Where thrown dice came to rest, while they're still where they landed.
-    rests: HashMap<ObjectId, (Location, Pose)>,
-    /// The game of the match that `rests` belong to.
-    rests_game: u32,
+    /// Where things came to rest (thrown dice, and anything put down loose),
+    /// while they're still there.
+    poses: Poses,
+    /// The game of the match that `poses` belong to.
+    poses_game: u32,
+    /// How things put down loose were turned, in degrees clockwise.
+    turns: HashMap<ObjectId, f32>,
     /// Games played in this room before this match.
     before: u32,
 }
@@ -97,28 +100,42 @@ impl Game {
         due
     }
 
-    /// Keeps `in_air` in step with the engine's throws: a new one is simulated
-    /// now, from start to rest, and lands when its paths have run out. And
-    /// forgets where dice came to rest once they've moved.
-    fn track_throws(&mut self, rng: &mut fastrand::Rng, time: f64) {
+    /// Keeps the physics in step with the table: forgets where things came to
+    /// rest once they've moved (and what lay on them), simulates new throws
+    /// from start to rest, to land when their paths run out, and settles
+    /// whatever was put down loose.
+    fn track(&mut self, rng: &mut fastrand::Rng, time: f64) {
         let throws = self.room.in_flight().to_vec();
         self.in_air
             .retain(|t| throws.iter().any(|w| w.dice == t.dice));
-        if self.rests_game != self.room.game_number() {
-            self.rests.clear();
-            self.rests_game = self.room.game_number();
+        if self.poses_game != self.room.game_number() {
+            self.poses.clear();
+            self.turns.clear();
+            self.poses_game = self.room.game_number();
         }
         let table = self.room.table();
-        self.rests.retain(|&id, (at, _)| {
-            table.object(id).map(|o| o.location).as_ref() == Some(at)
-                && !throws.iter().any(|t| t.dice.contains(&id))
+        let moved: Vec<ObjectId> = self
+            .poses
+            .iter()
+            .filter(|&(&id, (at, _))| {
+                table.object(id).map(|o| o.location).as_ref() != Some(at)
+                    || throws.iter().any(|t| t.dice.contains(&id))
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        physics::forget(&self.room, &mut self.poses, &moved);
+        self.turns.retain(|&id, _| {
+            matches!(
+                table.object(id).map(|o| o.location),
+                Some(Location::Free { .. })
+            )
         });
         let now = Instant::now();
         for throw in &throws {
             if self.in_air.iter().any(|t| t.dice == throw.dice) {
                 continue;
             }
-            let flight = simulate(&self.room, throw, &self.rests, rng.u64(..));
+            let flight = physics::throw(&self.room, throw, &self.poses, rng.u64(..));
             let frame_ms = ((f64::from(FRAME_MS) * time).round() as u32).max(1);
             let air = Duration::from_millis(u64::from(flight.duration_ms() / FRAME_MS * frame_ms));
             // Never before the throw ahead of it: the engine lands them in order.
@@ -133,6 +150,7 @@ impl Game {
                 paths: flight.paths,
             });
         }
+        physics::settle_loose(&self.room, &mut self.poses, &self.turns);
     }
 
     /// The oldest throw lands as it was simulated. Its dice lie where they
@@ -157,7 +175,7 @@ impl Game {
             if let (Some(at), Some(rest)) = (table.object(id).map(|o| o.location), path.last())
                 && Some(&at) == was.as_ref()
             {
-                self.rests.insert(id, (at, *rest));
+                self.poses.insert(id, (at, *rest));
             }
         }
     }
@@ -171,6 +189,8 @@ pub(crate) struct RoomTask {
     last_member: MemberId,
     host: MemberId,
     options: Map<String, Value>,
+    /// Whether the pack's rules are on; off, the table is a sandbox.
+    rules: bool,
     stage: Stage,
     game: Option<Game>,
     dice: fastrand::Rng,
@@ -200,6 +220,7 @@ impl RoomTask {
             last_member: 0,
             host: 1,
             options,
+            rules: true,
             stage: Stage::Lobby,
             game: None,
             dice: fastrand::Rng::with_seed(random_seed()),
@@ -282,7 +303,7 @@ impl RoomTask {
     /// Whatever changed the game: dice thrown or moved, a match that's over.
     fn after_game_change(&mut self) {
         let Some(game) = &mut self.game else { return };
-        game.track_throws(&mut self.dice, self.app.settings.dice_time);
+        game.track(&mut self.dice, self.app.settings.dice_time);
         let over = game.room.result().is_some_and(|r| r.next.is_none());
         if over && self.stage == Stage::Playing {
             self.stage = Stage::Finished;
@@ -383,6 +404,7 @@ impl RoomTask {
             you,
             code: self.code.clone(),
             manifest: Value::clone(&self.pack.manifest_json),
+            assets: self.pack.assets.clone(),
         });
         // Everything else goes out with everyone's next update.
         connection.send(&self.room_message());
@@ -400,6 +422,7 @@ impl RoomTask {
             ClientMessage::SetOptions { id, options } => {
                 (Some(id), self.set_options(member, options))
             }
+            ClientMessage::SetRules { id, rules } => (Some(id), self.set_rules(member, rules)),
             ClientMessage::Start { id } => (Some(id), self.start(member)),
             ClientMessage::Act { id, game, action } => (Some(id), self.act(member, game, action)),
             ClientMessage::Undo { id, game } => (Some(id), self.undo(member, game)),
@@ -508,6 +531,13 @@ impl RoomTask {
         Ok(())
     }
 
+    fn set_rules(&mut self, member: MemberId, rules: bool) -> Result<(), Refusal> {
+        self.host_between_games(member)?;
+        self.rules = rules;
+        self.members_changed = true;
+        Ok(())
+    }
+
     fn host_between_games(&self, member: MemberId) -> Result<(), Refusal> {
         if member != self.host {
             return Err(Refusal::NotHost);
@@ -540,7 +570,7 @@ impl RoomTask {
             players: Some(players),
             seed: random_u32(),
             options: self.options.clone(),
-            enforce: true,
+            enforce: self.rules,
         };
         let room = Room::new(pack.manifest, rules, config).map_err(|e| broken(&e))?;
         let before = self.game.as_ref().map_or(0, Game::number);
@@ -548,8 +578,9 @@ impl RoomTask {
             room,
             started: Instant::now(),
             in_air: Vec::new(),
-            rests: HashMap::new(),
-            rests_game: 1,
+            poses: HashMap::new(),
+            poses_game: 1,
+            turns: HashMap::new(),
             before,
         });
         self.stage = Stage::Playing;
@@ -578,8 +609,30 @@ impl RoomTask {
         let (seat, current) = self.player(member, game)?;
         // Timers that ran out come first: the game may be over.
         let advanced = current.advance(Instant::now());
+        let turn = match &action {
+            ClientAction::Move { turn, .. } => *turn,
+            _ => None,
+        };
         let verdict = match resolved(&current.room, &seat, action) {
-            Ok(action) => Ok(current.room.act(&seat, action)),
+            Ok(action) => {
+                let placed = match &action {
+                    Action::Move {
+                        object,
+                        to: Location::Free { .. },
+                    } => Some(*object),
+                    _ => None,
+                };
+                let verdict = current.room.act(&seat, action);
+                // Put down loose: turned as it was held, or to face its mover.
+                if let (Some(object), Ok(Verdict::Accepted)) = (placed, &verdict) {
+                    let side = current.room.manifest().seats.iter().find(|s| s.id == seat);
+                    let turn = turn.unwrap_or_else(|| side.map_or(0.0, |s| s.side as f32));
+                    current.turns.insert(object, turn.rem_euclid(360.0));
+                    // Even put back where it was: it comes down again, turned anew.
+                    physics::forget(&current.room, &mut current.poses, &[object]);
+                }
+                Ok(verdict)
+            }
             Err(refusal) => Err(refusal),
         };
         self.game_changed |= advanced;
@@ -653,6 +706,7 @@ impl RoomTask {
                 .collect(),
             stage: self.stage,
             options: self.options.clone(),
+            rules: self.rules,
         }
     }
 
@@ -693,7 +747,7 @@ impl RoomTask {
 fn resolved(room: &Room, seat: &str, action: ClientAction) -> Result<Action, Refusal> {
     let resolve = |alias: &str| room.resolve(Some(seat), alias).ok_or(Refusal::NoSuchObject);
     Ok(match action {
-        ClientAction::Move { object, to } => Action::Move {
+        ClientAction::Move { object, to, .. } => Action::Move {
             object: resolve(&object)?,
             to,
         },
@@ -739,7 +793,7 @@ fn view(game: &Game, seat: Option<&str>) -> Update {
         })
         .collect();
     let poses = game
-        .rests
+        .poses
         .iter()
         .filter_map(|(&id, (_, pose))| Some((room.alias_of(seat, id)?.to_owned(), *pose)))
         .collect();

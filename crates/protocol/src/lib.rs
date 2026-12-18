@@ -119,6 +119,9 @@ pub enum ClientMessage {
         #[cfg_attr(feature = "ts", ts(type = "Record<string, OptionValue>"))]
         options: Map<String, Value>,
     },
+    /// Play by the pack's rules, or without them: a sandbox, where anything
+    /// can be moved anywhere and taken back. Host only, between games.
+    SetRules { id: u32, rules: bool },
     /// Start a match with whoever is seated. Host only, between games.
     Start { id: u32 },
     Act {
@@ -147,6 +150,11 @@ pub enum ClientAction {
         object: String,
         #[cfg_attr(feature = "ts", ts(type = "Location"))]
         to: Location,
+        /// For a free spot: how it's turned, in degrees clockwise seen from
+        /// above. Missing: facing the mover.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        turn: Option<f32>,
     },
     Flip {
         object: String,
@@ -172,6 +180,9 @@ pub enum ServerMessage {
         /// How to draw the game: zones, prototypes, assets.
         #[cfg_attr(feature = "ts", ts(type = "Manifest"))]
         manifest: Value,
+        /// Where the pack's assets are, by name: the ones the server has.
+        /// Anything whose asset isn't here, the client draws itself.
+        assets: BTreeMap<String, String>,
     },
     /// Who is in the room and where they sit. After the welcome, and after every
     /// change.
@@ -183,6 +194,8 @@ pub enum ServerMessage {
         stage: Stage,
         #[cfg_attr(feature = "ts", ts(type = "Record<string, OptionValue>"))]
         options: Map<String, Value>,
+        /// Whether the pack's rules are on. Off, the table is a sandbox.
+        rules: bool,
     },
     /// The game as this member may see it. After the welcome while a game is on,
     /// and after every change.
@@ -238,8 +251,9 @@ pub struct Update {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub rolling: Option<Vec<Rolling>>,
-    /// Where thrown dice came to rest, by alias. Everything else (and a die
-    /// once it's moved) is where its location puts it.
+    /// Where things came to rest, by alias: thrown dice, and anything put down
+    /// loose on the table. Everything else (and a die once it's moved) is where
+    /// its location puts it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "Record<string, Pose>"))]
     pub poses: Option<BTreeMap<String, Pose>>,

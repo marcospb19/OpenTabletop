@@ -2,7 +2,7 @@ use crate::App;
 use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State, WebSocketUpgrade};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use opentabletop_protocol::{JoinError, JoinRefused, JoinRoom, Joined, NewRoom, PackInfo};
@@ -11,6 +11,7 @@ use std::sync::Arc;
 pub(crate) fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/api/packs", get(packs))
+        .route("/api/assets/{file}", get(asset))
         .route("/api/rooms", post(new_room))
         .route("/api/rooms/{code}/members", post(join_room))
         .route("/ws", get(websocket))
@@ -19,6 +20,27 @@ pub(crate) fn router(app: Arc<App>) -> Router {
 
 async fn packs(State(app): State<Arc<App>>) -> Json<Vec<PackInfo>> {
     Json(app.packs.infos())
+}
+
+/// A pack's file. Named by its content, so it never changes: kept for a year.
+/// Packs are anyone's, so an SVG opened on its own can run nothing.
+async fn asset(State(app): State<Arc<App>>, Path(file): Path<String>) -> Response {
+    let Some(asset) = app.packs.file(&file) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, asset.content_type),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            ),
+        ],
+        asset.bytes.clone(),
+    )
+        .into_response()
 }
 
 async fn new_room(State(app): State<Arc<App>>, Json(body): Json<NewRoom>) -> Response {

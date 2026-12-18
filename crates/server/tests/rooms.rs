@@ -8,6 +8,7 @@ use opentabletop_physics::d6_face;
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Location, Refusal, ServerMessage, Stage, close,
 };
+use opentabletop_server::{ASSETS_PATH, Packs, PacksError};
 use std::time::Duration;
 
 fn cell(col: i32, row: i32) -> Location {
@@ -256,7 +257,18 @@ async fn dice_land_on_their_own_and_moves_can_be_taken_back() {
             .iter()
             .all(|p| p.len() > 5 && p.len() == throw.paths[0].len())
     );
-    player.until(|c| rolling(c).is_empty()).await;
+    // A tied opening roll is thrown again as it lands: follow it to the last.
+    let mut throw = throw;
+    loop {
+        let start = throw.start;
+        player
+            .until(|c| rolling(c).first().is_none_or(|t| t.start != start))
+            .await;
+        match rolling(player).first() {
+            Some(again) => throw = again.clone(),
+            None => break,
+        }
+    }
     let dice: Vec<(String, u32)> = player
         .objects()
         .iter()
@@ -544,4 +556,173 @@ async fn dice_lie_where_they_land_until_they_move() {
     ana.until(|c| rolling(c).is_empty() && poses(c).len() == 4)
         .await;
     assert!(!poses(ana).contains_key(&kept));
+}
+
+#[tokio::test]
+async fn things_put_down_loose_lie_on_what_is_under_them() {
+    let server = TestServer::start().await;
+    let poses = |c: &Client| c.game.as_ref().unwrap().poses.clone().unwrap_or_default();
+    let hand =
+        |c: &Client| -> Vec<String> { c.in_zone("hand-p1").iter().map(|o| o.id.clone()).collect() };
+    let turn = |p: &[f32; 7]| (-2.0 * p[4].atan2(p[6]).to_degrees()).rem_euclid(360.0);
+    let near = |a: f32, b: f32| (a - b).abs() < 0.03;
+
+    // By the rules, cards only go to bids.
+    let mut ruled = server
+        .playing("org.tabletop.goofspiel", &[("Ana", "p1"), ("Ben", "p2")])
+        .await;
+    let card = hand(&ruled[0])[0].clone();
+    assert!(matches!(
+        ruled[0].put(&card, [10.0, 0.0], 0.0).await,
+        Err(Refusal::Rules { .. })
+    ));
+
+    // Without them, anything goes anywhere.
+    let mut room = server.room("org.tabletop.goofspiel", &["Ana", "Ben"]).await;
+    assert_eq!(room[1].set_rules(false).await, Err(Refusal::NotHost));
+    room[0].set_rules(false).await.unwrap();
+    for (client, seat) in room.iter_mut().zip(["p1", "p2"]) {
+        client.sit(Some(seat)).await.unwrap();
+    }
+    room[0].start().await.unwrap();
+    for client in &mut room {
+        client.until(|c| c.game.is_some()).await;
+    }
+    let [ana, ben] = &mut room[..] else {
+        unreachable!()
+    };
+    let cards = hand(ana);
+    assert_eq!(ana.put(&cards[0], [10.0, 0.0], 90.0).await, Ok(()));
+    ana.until(|c| poses(c).len() == 1).await;
+    let first = poses(ana)[&cards[0]];
+    assert!(
+        near(first[0], 10.0) && near(first[2], 0.0) && near(first[1], 0.03),
+        "{first:?}"
+    );
+    assert!((turn(&first) - 90.0).abs() < 0.5, "{first:?}");
+
+    // A card on a card lies on it.
+    assert_eq!(ana.put(&cards[1], [11.0, 1.0], 0.0).await, Ok(()));
+    ana.until(|c| poses(c).len() == 2).await;
+    let second = poses(ana)[&cards[1]];
+    assert!(near(second[1], 0.09), "{second:?}");
+    // Everyone sees it so.
+    ben.until(|c| poses(c).len() == 2).await;
+    let mut heights: Vec<f32> = poses(ben).values().map(|p| p[1]).collect();
+    heights.sort_by(f32::total_cmp);
+    assert!(
+        near(heights[0], 0.03) && near(heights[1], 0.09),
+        "{heights:?}"
+    );
+
+    // Taken from under it, it comes down onto the cloth.
+    assert_eq!(ana.put(&cards[0], [-20.0, 0.0], 0.0).await, Ok(()));
+    ana.until(|c| poses(c).get(&cards[0]).is_some_and(|p| p[0] < -19.0))
+        .await;
+    let second = poses(ana)[&cards[1]];
+    assert!(near(second[1], 0.03) && near(second[0], 11.0), "{second:?}");
+
+    // Back in a hand, it lies nowhere.
+    assert_eq!(ana.drag(&cards[1], zone("hand-p1")).await, Ok(()));
+    ana.until(|c| poses(c).len() == 1).await;
+}
+
+#[tokio::test]
+async fn a_packs_assets_are_served_under_their_content() {
+    let server = TestServer::start().await;
+    let chess = &server.room("org.tabletop.chess", &["Ana"]).await[0];
+    // The board and twelve pieces, each where the welcome says.
+    assert_eq!(chess.assets.len(), 13, "{:?}", chess.assets);
+    let board = &chess.assets["board"];
+    assert!(
+        board.starts_with("/api/assets/") && board.ends_with(".svg"),
+        "{board}"
+    );
+    let response = server
+        .http
+        .get(format!("http://{}{board}", server.address))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let header = |name: &str| response.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(header("content-type"), "image/svg+xml");
+    assert!(header("cache-control").contains("immutable"));
+    assert_eq!(header("x-content-type-options"), "nosniff");
+    assert!(header("content-security-policy").contains("sandbox"));
+    let file = std::fs::read(common::packs_folder().join("chess/board.svg")).unwrap();
+    assert_eq!(response.bytes().await.unwrap(), file);
+    let knight = &chess.assets["white-knight"];
+    let response = server
+        .http
+        .get(format!("http://{}{knight}", server.address))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["content-type"], "model/gltf-binary");
+    assert_eq!(&response.bytes().await.unwrap()[..4], b"glTF");
+
+    // Nothing else is there.
+    for path in ["/api/assets/nothing.svg", "/api/assets/..%2F..%2Fchess.js"] {
+        let response = server
+            .http
+            .get(format!("http://{}{path}", server.address))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 404, "{path}");
+    }
+    // A pack with no art has no assets.
+    let dice = &server.room("org.tabletop.five-dice", &["Ana"]).await[0];
+    assert!(dice.assets.is_empty());
+}
+
+/// A pack whose one asset is at `path`.
+fn with_asset(path: &str) -> String {
+    BROKEN.replacen(
+        r#""assets": {}"#,
+        &format!(r#""assets": {{"art": {{"kind": "image", "path": "{path}"}}}}"#),
+        1,
+    )
+}
+
+#[test]
+fn packs_keep_to_their_own_folders_and_files() {
+    let folder = std::env::temp_dir().join(format!("opentabletop-assets-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("art")).unwrap();
+    std::fs::write(folder.join("art/token.svg"), "<svg/>").unwrap();
+    let load = |path: &str| {
+        let source = with_asset(path);
+        Packs::load_from(
+            [("test", source, Some(folder.as_path()))],
+            settings().script,
+        )
+    };
+    for bad in [
+        "../secret.png",
+        "/etc/passwd.png",
+        "art/../../x.png",
+        "art\\\\token.svg",
+        "art/token.exe",
+        "",
+    ] {
+        let Err(error) = load(bad) else {
+            panic!("{bad:?} was let through")
+        };
+        assert!(
+            matches!(error, PacksError::Asset { .. }),
+            "{bad:?}: {error}"
+        );
+    }
+    // A file that isn't there: the client draws its own.
+    let packs = load("art/missing.svg").unwrap();
+    assert!(packs.get("org.tabletop.broken").unwrap().assets.is_empty());
+    let packs = load("art/token.svg").unwrap();
+    let url = &packs.get("org.tabletop.broken").unwrap().assets["art"];
+    let file = packs.file(url.strip_prefix(ASSETS_PATH).unwrap()).unwrap();
+    assert_eq!(
+        (&file.bytes[..], file.content_type),
+        (&b"<svg/>"[..], "image/svg+xml")
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
 }

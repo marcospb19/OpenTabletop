@@ -17,13 +17,14 @@ import {
 } from "../lib/layout";
 import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
 import { felt, label } from "./paint";
+import { Assets } from "./assets";
 import { build } from "./things";
 
 export interface Hooks {
   /** Where an object may go. */
   hints(object: string): Promise<Location[]>;
-  /** Whether the server took the move. */
-  move(object: string, to: Location): Promise<boolean>;
+  /** Whether the server took the move. `turn`: for a free spot, how it's turned. */
+  move(object: string, to: Location, turn?: number): Promise<boolean>;
   flip(object: string): void;
   roll(dice: string[]): void;
 }
@@ -49,6 +50,9 @@ interface Flight {
   /** Where the die was drawn when the throw came in: it's picked up from there. */
   from: { position: THREE.Vector3; quaternion: THREE.Quaternion } | null;
 }
+
+/** How far Q and E turn what's held, in degrees. */
+const TURN_STEP = 15;
 
 /** How long a die takes to get from where it lay into its throw, in ms. */
 const PICK_UP = 150;
@@ -80,16 +84,29 @@ export class TableScene {
   /** Where thrown dice came to rest, by alias. */
   #poses: Record<string, Pose> = {};
   #canAct = false;
+  readonly #assets: Assets;
+  /** Grids' own squares and points, with the image of the board they lie on. */
+  readonly #ownCells: { cells: THREE.Object3D; art: string }[] = [];
+  /** What `setView` was last given. */
+  #last: Parameters<TableScene["setView"]> | null = null;
 
   /** The object under the pointer, picked up, or chosen with a click. */
   #hover: string | null = null;
+  /** How what's carried is turned, in degrees clockwise. */
+  #heldTurn = 0;
   #press: { alias: string; x: number; y: number; dragging: boolean } | null = null;
   #selected: string | null = null;
   #hints: Promise<Location[]> | null = null;
   #hintsFor: string | null = null;
 
-  constructor(container: HTMLElement, manifest: Manifest, hooks: Hooks) {
+  /** `assets`: where the pack's art is, by asset name. */
+  constructor(container: HTMLElement, manifest: Manifest, assets: Record<string, string>, hooks: Hooks) {
     this.#manifest = manifest;
+    // As each piece of art comes in, what uses it is drawn again.
+    this.#assets = new Assets(manifest, assets, () => {
+      for (const { cells, art } of this.#ownCells) cells.visible = !this.#assets.image(art);
+      if (this.#last) this.setView(...this.#last);
+    });
     this.#layout = new Layout(manifest);
     this.#hooks = hooks;
     this.#renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -133,6 +150,7 @@ export class TableScene {
 
   dispose() {
     cancelAnimationFrame(this.#frame);
+    this.#assets.dispose();
     this.#resize.disconnect();
     window.removeEventListener("keydown", this.#key);
     this.#controls.dispose();
@@ -155,6 +173,17 @@ export class TableScene {
   }
 
   /** The cloth, and every zone drawn on it. */
+  /** The image of the board lying at a point, if it has one. */
+  #boardImageAt(x: number, z: number): string | null {
+    for (const spawn of this.#manifest.objects ?? []) {
+      const look = this.#manifest.prototypes[spawn.proto]?.appearance;
+      if (look?.shape !== "board" || !("free" in spawn.at)) continue;
+      const [bx, , bz] = spawn.at.free;
+      if (Math.abs(x - bx) <= look.size[0] / 2 && Math.abs(z - bz) <= look.size[1] / 2) return look.image;
+    }
+    return null;
+  }
+
   #drawTable() {
     const layout = this.#layout;
     const size = (layout.handDistance + layout.card[1] + 6) * 2;
@@ -221,6 +250,11 @@ export class TableScene {
       switch (zone.kind) {
         case "grid": {
           const stacking = (zone.capacity ?? 1) > 1;
+          // Squares and points of my own, until the board under them shows its art.
+          const cells = new THREE.Group();
+          this.#scene.add(cells);
+          const art = this.#boardImageAt(zone.at[0], zone.at[1]);
+          if (art) this.#ownCells.push({ cells, art });
           for (let col = 0; col < zone.cols; col++) {
             for (let row = 0; row < zone.rows; row++) {
               const usable = zone.mask?.[row]?.[col] !== ".";
@@ -247,10 +281,10 @@ export class TableScene {
                 point.rotation.x = -Math.PI / 2;
                 point.position.z = (-away * zone.cell) / 2;
                 point.receiveShadow = true;
-                place(point, x, z, zone.rotation ?? 0);
+                cells.add(place(point, x, z, zone.rotation ?? 0));
               } else {
                 const dark = (col + row) % 2 === 0;
-                place(flat(zone.cell, zone.cell, dark ? "#6f4a30" : "#e8d5b0"), x, z, zone.rotation ?? 0);
+                cells.add(place(flat(zone.cell, zone.cell, dark ? "#6f4a30" : "#e8d5b0"), x, z, zone.rotation ?? 0));
               }
             }
           }
@@ -310,7 +344,6 @@ export class TableScene {
 
   // ---------------------------------------------------------------- objects
 
-  /** Shows the objects as the server last described them. */
   /**
    * Shows the objects as the server last described them. `now` is the room's
    * clock when it did, for dice thrown a moment ago.
@@ -323,6 +356,7 @@ export class TableScene {
     canAct: boolean,
     now: number,
   ) {
+    this.#last = [objects, viewer, rolling, poses, canAct, now];
     if (viewer !== this.#viewer) {
       this.#viewer = viewer;
       this.#look(viewer);
@@ -352,7 +386,7 @@ export class TableScene {
       const target = spots.get(object.id);
       if (!target) continue;
       gone.delete(object.id);
-      const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)} ${this.#posed(object)}`;
+      const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)} ${this.#posedDie(object)} ${this.#assets.version}`;
       let item = this.#items.get(object.id);
       if (item && item.key !== key) {
         this.#things.remove(item.root);
@@ -389,20 +423,32 @@ export class TableScene {
     return (appearanceOf(this.#manifest, object) ?? hiddenAppearance(this.#manifest)).shape === "card";
   }
 
+  /** Whether the server says where it lies: a die as it landed, or anything put down loose. */
+  #posed(object: ClientObject): boolean {
+    return object.id in this.#poses;
+  }
+
   /**
    * Whether a d6 lies as it landed. Its pose then says which face is up, so
    * it's drawn in its own frame: 1 up, 2 on +X, 3 on +Z.
    */
-  #posed(object: ClientObject): boolean {
+  #posedDie(object: ClientObject): boolean {
     const look = appearanceOf(this.#manifest, object);
-    return object.id in this.#poses && look?.shape === "die" && look.sides === 6;
+    return this.#posed(object) && look?.shape === "die" && look.sides === 6;
+  }
+
+  /** A pose's turn, for drawing: a face-down card lies on its back in it. */
+  #poseQuaternion(object: ClientObject, pose: Pose): THREE.Quaternion {
+    const q = new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]);
+    if (this.#isCard(object) && !object.faceUp) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI));
+    return q;
   }
 
   #mesh(object: ClientObject, from?: THREE.Object3D): THREE.Group {
     const look = appearanceOf(this.#manifest, object) ?? hiddenAppearance(this.#manifest);
-    const value = this.#rolling.has(object.id) || this.#posed(object) ? null : object.value;
+    const value = this.#rolling.has(object.id) || this.#posedDie(object) ? null : object.value;
     const root = new THREE.Group();
-    root.add(build(look, object.proto, object.state, value));
+    root.add(build(look, object.proto, object.state, value, this.#assets));
     root.userData.alias = object.id;
     if (from) {
       root.position.copy(from.position);
@@ -419,6 +465,12 @@ export class TableScene {
       const { root, target } = item;
       if (item.held) {
         root.position.lerp(item.held, 1 - Math.exp(-dt * 30));
+        // Flat while carried, turned as the carrier turns it; a die that
+        // landed keeps the face it shows.
+        if (!this.#posedDie(item.object)) {
+          const flat = quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#heldTurn) }, this.#isCard(item.object));
+          root.quaternion.slerp(flat, 1 - Math.exp(-dt * 20));
+        }
         continue;
       }
       const flight = this.#flights.get(alias);
@@ -438,7 +490,7 @@ export class TableScene {
       const pose = this.#poses[alias];
       if (pose) {
         root.position.lerp(new THREE.Vector3(pose[0], pose[1] + lifted, pose[2]), k);
-        root.quaternion.slerp(new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]), k);
+        root.quaternion.slerp(this.#poseQuaternion(item.object, pose), k);
         continue;
       }
       root.position.lerp(new THREE.Vector3(target.x, target.y + lifted, target.z), k);
@@ -554,15 +606,12 @@ export class TableScene {
     const item = this.#items.get(press.alias);
     const at = this.#onTable(LIFT);
     if (item && at) {
-      item.held = at;
-      // Lie flat while carried, the right way round for whoever carries it;
-      // a die that landed keeps the face it shows.
-      if (!this.#posed(item.object)) {
-        item.root.quaternion.slerp(
-          quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#layout.seatSide(this.#viewer ?? null)) }, this.#isCard(item.object)),
-          0.3,
-        );
+      // Picked up turned as it lay loose, or the right way round for whoever carries it.
+      if (!item.held) {
+        const pose = this.#poses[press.alias];
+        this.#heldTurn = pose ? turnOf(pose) : this.#layout.seatSide(this.#viewer ?? null);
       }
+      item.held = at;
     }
   };
 
@@ -587,7 +636,7 @@ export class TableScene {
       return;
     }
     this.#clearSelection();
-    await this.#send(press.alias, to);
+    await this.#send(press.alias, to, "free" in to ? this.#heldTurn : undefined);
   };
 
   #isHand(location: Location) {
@@ -599,10 +648,10 @@ export class TableScene {
     if (item) item.held = null;
   }
 
-  async #send(alias: string, to: Location) {
+  async #send(alias: string, to: Location, turn?: number) {
     const item = this.#items.get(alias);
     // Leave it where it was dropped until the server says where it is.
-    const ok = await this.#hooks.move(alias, to);
+    const ok = await this.#hooks.move(alias, to, turn);
     if (!ok) this.#drop(item);
     else if (item) setTimeout(() => this.#drop(item), 400);
   }
@@ -698,6 +747,12 @@ export class TableScene {
   #key = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     if (e.key === "Escape") this.#clearSelection();
+    // Q and E turn what's being carried.
+    if (this.#press?.dragging && (e.key === "q" || e.key === "Q" || e.key === "e" || e.key === "E")) {
+      const step = e.key.toLowerCase() === "e" ? TURN_STEP : -TURN_STEP;
+      this.#heldTurn = (((this.#heldTurn + step) % 360) + 360) % 360;
+      return;
+    }
     const alias = this.#selected ?? this.#hover;
     const item = alias ? this.#items.get(alias) : undefined;
     if (!item || !this.#canAct) return;
@@ -711,6 +766,12 @@ const words = (id: string) => id.replace(/[-_]+/g, " ");
 
 function sameZone(a: Location, b: Location) {
   return "zone" in a && "zone" in b && a.zone === b.zone;
+}
+
+/** How a pose lying flat is turned, in degrees clockwise seen from above. */
+function turnOf(pose: Pose): number {
+  const degrees = (-2 * Math.atan2(pose[4], pose[6]) * 180) / Math.PI;
+  return ((degrees % 360) + 360) % 360;
 }
 
 /** A spot's turn: its yaw, its lean, and for a face-down card, a flip. */

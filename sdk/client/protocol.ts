@@ -22,14 +22,19 @@ export type Pose = [number, number, number, number, number, number, number];
 /**
  * What a seated player does. Objects are named by this client's aliases.
  */
-export type ClientAction = { "kind": "move", object: string, to: Location, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
+export type ClientAction = { "kind": "move", object: string, to: Location, 
+/**
+ * For a free spot: how it's turned, in degrees clockwise seen from
+ * above. Missing: facing the mover.
+ */
+turn?: number, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
 
 /**
  * What a client may send. Every request with an `id` is answered by a message
  * with the same `id`: [`ServerMessage::Accepted`], [`ServerMessage::Refused`],
  * [`ServerMessage::Hints`] or [`ServerMessage::Pong`].
  */
-export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "start", id: number, } | { "type": "act", id: number, 
+export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "set_rules", id: number, rules: boolean, } | { "type": "start", id: number, } | { "type": "act", id: number, 
 /**
  * The game this is for, from [`ServerMessage::Update`].
  */
@@ -141,7 +146,12 @@ code: string,
 /**
  * How to draw the game: zones, prototypes, assets.
  */
-manifest: Manifest, } | { "type": "room", 
+manifest: Manifest, 
+/**
+ * Where the pack's assets are, by name: the ones the server has.
+ * Anything whose asset isn't here, the client draws itself.
+ */
+assets: { [key in string]: string }, } | { "type": "room", 
 /**
  * Who may choose options and start.
  */
@@ -149,7 +159,11 @@ host: number,
 /**
  * Everyone, in the order they joined.
  */
-members: Array<Member>, stage: Stage, options: Record<string, OptionValue>, } | { "type": "update" } & Update | { "type": "accepted", id: number, } | { "type": "refused", 
+members: Array<Member>, stage: Stage, options: Record<string, OptionValue>, 
+/**
+ * Whether the pack's rules are on. Off, the table is a sandbox.
+ */
+rules: boolean, } | { "type": "update" } & Update | { "type": "accepted", id: number, } | { "type": "refused", 
 /**
  * The request's, if it could be read.
  */
@@ -206,8 +220,9 @@ status: string,
  */
 rolling?: Array<Rolling>, 
 /**
- * Where thrown dice came to rest, by alias. Everything else (and a die
- * once it's moved) is where its location puts it.
+ * Where things came to rest, by alias: thrown dice, and anything put down
+ * loose on the table. Everything else (and a die once it's moved) is where
+ * its location puts it.
  */
 poses?: Record<string, Pose>, 
 /**

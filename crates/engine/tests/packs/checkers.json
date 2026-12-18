@@ -20,7 +20,7 @@
   "assets": {
     "board": {
       "kind": "image",
-      "path": "board.png"
+      "path": "board.svg"
     }
   },
   "prototypes": {

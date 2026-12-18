@@ -81,10 +81,14 @@ export class Room {
   online = $state(false);
   ending = $state<Ending | null>(null);
   manifest = $state.raw<Manifest | null>(null);
+  /** Where the pack's art is, by asset name: what the server has of it. */
+  assets = $state.raw<Record<string, string>>({});
   host = $state(0);
   members = $state.raw<Member[]>([]);
   stage = $state<Stage | null>(null);
   options = $state.raw<Record<string, OptionValue>>({});
+  /** Whether the pack's rules are on; off, the table is a sandbox. */
+  rules = $state(true);
   view = $state.raw<View | null>(null);
   log = $state.raw<string[]>([]);
   /** A short message, e.g. why a move was refused. */
@@ -173,6 +177,7 @@ export class Room {
         this.online = true;
         this.#retry = 0;
         this.manifest = message.manifest;
+        this.assets = message.assets;
         // A new connection gets the whole game again.
         this.view = null;
         this.log = [];
@@ -182,6 +187,7 @@ export class Room {
         this.members = message.members;
         this.stage = message.stage;
         this.options = message.options;
+        this.rules = message.rules;
         break;
       case "update":
         this.#update(message);
@@ -245,6 +251,7 @@ export class Room {
 
   sit = (seat: string | null) => this.#do((id) => ({ type: "sit", id, seat }));
   setOptions = (options: Record<string, OptionValue>) => this.#do((id) => ({ type: "set_options", id, options }));
+  setRules = (rules: boolean) => this.#do((id) => ({ type: "set_rules", id, rules }));
   start = () => this.#do((id) => ({ type: "start", id }));
   act = (action: ClientAction) => this.#do((id) => ({ type: "act", id, game: this.game, action }));
   undo = () => this.#do((id) => ({ type: "undo", id, game: this.game }));

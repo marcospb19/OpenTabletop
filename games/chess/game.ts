@@ -47,7 +47,7 @@ const manifest = defineManifest({
     { id: "black", name: "Black", color: "#222", side: 180 },
   ],
   assets: {
-    board: { kind: "image", path: "board.png" },
+    board: { kind: "image", path: "board.svg" },
     ...(Object.fromEntries(
       COLORS.flatMap((c) => TYPES.map((t) => [`${c}-${t}`, { kind: "model", path: `${c}-${t}.glb` }])),
     ) as Record<`${Color}-${Type}`, { kind: "model"; path: string }>),

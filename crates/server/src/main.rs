@@ -11,7 +11,7 @@ struct Args {
     #[arg(long, default_value = "127.0.0.1:8080")]
     listen: String,
     /// A folder of bundled packs (`npm run fixtures` writes some to
-    /// crates/script/tests/packs).
+    /// crates/script/tests/packs), each one's assets in a folder named like it.
     #[arg(long)]
     packs: PathBuf,
 }

@@ -33,14 +33,14 @@
   "assets": {
     "faces": {
       "kind": "cardSheet",
-      "path": "cards.png",
+      "path": "cards.svg",
       "cols": 13,
       "rows": 4,
       "back": "back"
     },
     "back": {
       "kind": "image",
-      "path": "back.png"
+      "path": "back.svg"
     }
   },
   "prototypes": {

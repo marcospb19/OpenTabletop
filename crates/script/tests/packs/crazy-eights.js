@@ -66,8 +66,8 @@ var pack = (() => {
     ],
     minPlayers: 2,
     assets: {
-      faces: { kind: "cardSheet", path: "cards.png", cols: 13, rows: 4, back: "back" },
-      back: { kind: "image", path: "back.png" }
+      faces: { kind: "cardSheet", path: "cards.svg", cols: 13, rows: 4, back: "back" },
+      back: { kind: "image", path: "back.svg" }
     },
     // One prototype per card: the face is the sheet cell, row by suit, column by rank.
     prototypes: Object.fromEntries(

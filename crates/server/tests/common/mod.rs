@@ -10,6 +10,7 @@ use opentabletop_protocol::{
 use opentabletop_server::{Packs, Settings, serve};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -17,6 +18,11 @@ use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 use tokio_util::sync::CancellationToken;
+
+/// Where `npm run fixtures` writes the bundled packs and their assets.
+pub fn packs_folder() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../script/tests/packs")
+}
 
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
@@ -70,11 +76,17 @@ impl TestServer {
 
     /// With the real packs, and these too (as `(name, bundled source)`).
     pub async fn with(settings: Settings, extra: &[(&str, String)]) -> Self {
+        // The real packs with their assets, as the server finds them.
+        let roots: Vec<PathBuf> = PACKS
+            .iter()
+            .map(|(name, _)| packs_folder().join(name))
+            .collect();
         let sources = PACKS
             .iter()
-            .map(|&(name, source)| (name, source.to_owned()))
-            .chain(extra.iter().map(|(n, s)| (*n, s.clone())));
-        let packs = Packs::load(sources, settings.script).unwrap();
+            .zip(&roots)
+            .map(|(&(name, source), root)| (name, source.to_owned(), Some(root.as_path())))
+            .chain(extra.iter().map(|(n, s)| (*n, s.clone(), None)));
+        let packs = Packs::load_from(sources, settings.script).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let shutdown = CancellationToken::new();
@@ -161,6 +173,8 @@ pub struct Client {
     socket: Socket,
     next_id: u32,
     pub manifest: Value,
+    /// Where the pack's assets are, by name.
+    pub assets: BTreeMap<String, String>,
     pub members: Vec<Member>,
     pub stage: Option<Stage>,
     pub host: u32,
@@ -186,6 +200,7 @@ impl Client {
             socket,
             next_id: 1,
             manifest: Value::Null,
+            assets: BTreeMap::new(),
             members: Vec::new(),
             stage: None,
             host: 0,
@@ -233,7 +248,12 @@ impl Client {
 
     fn keep(&mut self, message: &ServerMessage, size: usize) {
         match message {
-            ServerMessage::Welcome { manifest, .. } => self.manifest = manifest.clone(),
+            ServerMessage::Welcome {
+                manifest, assets, ..
+            } => {
+                self.manifest = manifest.clone();
+                self.assets = assets.clone();
+            }
             ServerMessage::Room {
                 host,
                 members,
@@ -341,7 +361,29 @@ impl Client {
 
     pub async fn drag(&mut self, object: &str, to: Location) -> Result<(), Refusal> {
         let object = object.into();
-        self.act(ClientAction::Move { object, to }).await
+        self.act(ClientAction::Move {
+            object,
+            to,
+            turn: None,
+        })
+        .await
+    }
+
+    /// Puts something down loose on the table, turned this way.
+    pub async fn put(&mut self, object: &str, [x, z]: [f64; 2], turn: f32) -> Result<(), Refusal> {
+        let object = object.into();
+        let to = Location::Free { free: [x, 0.0, z] };
+        self.act(ClientAction::Move {
+            object,
+            to,
+            turn: Some(turn),
+        })
+        .await
+    }
+
+    pub async fn set_rules(&mut self, rules: bool) -> Result<(), Refusal> {
+        self.request(|id| ClientMessage::SetRules { id, rules })
+            .await
     }
 
     pub async fn undo(&mut self) -> Result<(), Refusal> {

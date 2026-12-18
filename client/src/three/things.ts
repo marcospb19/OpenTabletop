@@ -1,23 +1,33 @@
-// What objects look like in 3D, built from their appearance. Without the pack's
-// art, cards are painted from their names, boards are plain wood, and models
-// named like chess pieces are turned on a lathe.
+// What objects look like in 3D, built from their appearance, with the pack's
+// art where it has some. Without it, cards are painted from their names,
+// boards are plain wood, and models named like chess pieces are turned on a
+// lathe.
 
 import * as THREE from "three";
 import type { Appearance } from "../lib/protocol";
 import { cardBack, cardFace, dieFace, isDark } from "./paint";
 
+/** The pack's art, where it has it and it has come in. */
+export interface Art {
+  image(name: string): THREE.Texture | null;
+  card(sheet: string, index: number): THREE.Texture | null;
+  back(sheet: string): THREE.Texture | null;
+  model(name: string): THREE.Object3D | null;
+}
+
 const material = (color: THREE.ColorRepresentation, roughness = 0.6) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
 
 /** A card, lying face up with its top edge toward -Z. */
-function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null): THREE.Object3D {
+function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, art: Art): THREE.Object3D {
   const [w, d] = a.size;
   const group = new THREE.Group();
   const aspect = d / w;
+  const back = art.back(a.sheet) ?? cardBack(aspect);
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
     new THREE.MeshStandardMaterial({
-      map: proto ? cardFace(proto, aspect) : cardBack(aspect),
+      map: proto ? (art.card(a.sheet, a.index) ?? cardFace(proto, aspect)) : back,
       roughness: 0.8,
       transparent: true,
       alphaTest: 0.5,
@@ -25,23 +35,28 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null): 
   );
   face.rotation.x = -Math.PI / 2;
   face.position.y = 0.021;
-  const back = new THREE.Mesh(
+  const under = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ map: cardBack(aspect), roughness: 0.8, transparent: true, alphaTest: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: back, roughness: 0.8, transparent: true, alphaTest: 0.5 }),
   );
-  back.rotation.x = Math.PI / 2;
-  back.position.y = -0.021;
+  under.rotation.x = Math.PI / 2;
+  under.position.y = -0.021;
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.04, d * 0.97), material("#f3f1ea", 0.9));
-  group.add(face, back, edge);
+  group.add(face, under, edge);
   return group;
 }
 
-function token(a: Extract<Appearance, { shape: "token" }>, state: string | null): THREE.Object3D {
+function token(a: Extract<Appearance, { shape: "token" }>, state: string | null, art: Art): THREE.Object3D {
   const r = a.diameter / 2;
   const color = a.color ?? "#999";
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.height, 40), material(color, 0.45));
+  const top = a.image ? art.image(a.image) : null;
+  const side = material(color, 0.45);
+  // Its image on top, if it has one; then it needs no ring.
+  const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.5 }), side] : side;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.height, 40), faces);
   group.add(body);
+  if (top) return group;
   // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(r * 0.62, r * 0.06, 8, 40),
@@ -98,12 +113,14 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
   return group;
 }
 
-function board(a: Extract<Appearance, { shape: "board" }>): THREE.Object3D {
+function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Object3D {
   const [w, d] = a.size;
+  // Its image is its top, the top of the image toward -Z.
+  const image = art.image(a.image);
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, a.thickness, d), [
     material("#6b4426"),
     material("#6b4426"),
-    material("#a8794c", 0.7),
+    image ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.6 }) : material("#a8794c", 0.7),
     material("#6b4426"),
     material("#6b4426"),
     material("#6b4426"),
@@ -181,26 +198,29 @@ function model(name: string, scale: number): THREE.Object3D {
  * An object's look, with its origin at its middle (a board's: the middle of its
  * underside), as the layout places them.
  */
-export function build(a: Appearance, proto: string | null, state: string | null, value: number | null): THREE.Object3D {
+export function build(a: Appearance, proto: string | null, state: string | null, value: number | null, art: Art): THREE.Object3D {
   let object: THREE.Object3D;
   switch (a.shape) {
     case "card":
-      object = card(a, proto);
+      object = card(a, proto, art);
       break;
     case "token":
-      object = token(a, state);
+      object = token(a, state, art);
       break;
     case "die":
       object = die(a, value);
       break;
     case "board":
-      object = board(a);
+      object = board(a, art);
       break;
     case "model": {
       // Models stand on their base; the layout counts 5 cm for one.
       const scale = a.scale ?? 1;
       object = new THREE.Group();
-      const piece = model(a.model, scale);
+      // The pack's model stands on its base, facing as it should; mine turn black's round.
+      const loaded = art.model(a.model);
+      if (loaded) loaded.scale.setScalar(scale);
+      const piece = loaded ?? model(a.model, scale);
       piece.position.y = -2.5 * scale;
       object.add(piece);
       break;

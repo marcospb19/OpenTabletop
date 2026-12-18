@@ -163,3 +163,15 @@ test("a backgammon point lines its checkers up away from the middle", () => {
   assert.ok(far1[2] < near1[2], "row 1 runs toward -Z");
   assert.ok(Math.abs(far0[2]) + 1.7 < 15, "on the board");
 });
+
+test("a drop near an area snaps into it, and one away from everything lies loose", () => {
+  const layout = new Layout(manifest("five-dice"));
+  // The kept area runs from x -15 to 15 and z 19 to 25.
+  assert.deepEqual(layout.locate(16.5, 22, null, 0), { zone: "kept" });
+  assert.deepEqual(layout.locate(0, 26.5, null, 0), { zone: "kept" });
+  assert.deepEqual(layout.locate(40, 40, null, 0), { free: [40, 0, 40] });
+  // Between two areas (the tray ends at z 15), the nearer wins.
+  assert.deepEqual(layout.locate(0, 18, null, 0), { zone: "kept" });
+  assert.deepEqual(layout.locate(0, 16, null, 0), { zone: "tray" });
+  assert.deepEqual(layout.locate(0, 14, null, 0), { zone: "tray" });
+});
