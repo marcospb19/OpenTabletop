@@ -1,0 +1,14 @@
+{
+  "name": "tabletop-sdk-draft",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p tsconfig.test.json",
+    "test": "node --test 'sdk/**/*.test.ts' 'games/**/*.test.ts'",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "typescript": "^6.0.3"
+  }
+}

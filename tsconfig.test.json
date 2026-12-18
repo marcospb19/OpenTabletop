@@ -1,0 +1,6 @@
+{
+  // Tests and the harness run under Node.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["sdk", "games"]
+}

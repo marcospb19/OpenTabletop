@@ -1,0 +1,18 @@
+{
+  // Packs and the SDK: no Node or DOM, as in the script host.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["sdk/src", "games/*/game.ts"]
+}
