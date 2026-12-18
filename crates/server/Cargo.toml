@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 opentabletop-engine = { path = "../engine" }
+opentabletop-physics = { path = "../physics" }
 opentabletop-protocol = { path = "../protocol" }
 opentabletop-script = { path = "../script" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }

@@ -13,6 +13,13 @@ import type {
 } from "../src/index.ts";
 
 /**
+ * A pose on the table: where an object's middle is, in cm, then its rotation
+ * as a quaternion `x, y, z, w`. A d6 with no rotation shows 1 up (+Y), 2 on
+ * +X and 3 on +Z; opposite faces add up to 7.
+ */
+export type Pose = [number, number, number, number, number, number, number];
+
+/**
  * What a seated player does. Objects are named by this client's aliases.
  */
 export type ClientAction = { "kind": "move", object: string, to: Location, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
@@ -107,7 +114,21 @@ export type Refusal = { "kind": "malformed" } | { "kind": "too_fast" } | { "kind
 /**
  * One throw of dice still in the air.
  */
-export type Rolling = { seat: string, dice: Array<string>, };
+export type Rolling = { seat: string, dice: Array<string>, 
+/**
+ * When it was thrown, on the game's clock.
+ */
+start: number, 
+/**
+ * Time between two poses of a path, in ms.
+ */
+frameMs: number, 
+/**
+ * Each die's path, in the order of `dice`: a pose every `frame_ms` from
+ * `start`. The last is where it lands, and the dice land once every path
+ * has run out.
+ */
+paths: Array<Array<Pose>>, };
 
 /**
  * What the server sends.
@@ -183,7 +204,12 @@ status: string,
 /**
  * Dice in the air, oldest throw first. They land on their own.
  */
-rolling: Array<Rolling>, 
+rolling?: Array<Rolling>, 
+/**
+ * Where thrown dice came to rest, by alias. Everything else (and a die
+ * once it's moved) is where its location puts it.
+ */
+poses?: Record<string, Pose>, 
 /**
  * Every object this member knows about, in alias order.
  */

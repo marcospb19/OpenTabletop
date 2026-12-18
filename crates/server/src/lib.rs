@@ -16,6 +16,7 @@ mod packs;
 /// pack's QuickJS runtime can't move between threads.
 mod room;
 mod settings;
+mod throws;
 
 pub use packs::{PackSource, Packs, PacksError};
 pub use settings::Settings;

@@ -235,7 +235,14 @@ pub struct Update {
     /// A line for the top of the screen.
     pub status: String,
     /// Dice in the air, oldest throw first. They land on their own.
-    pub rolling: Vec<Rolling>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub rolling: Option<Vec<Rolling>>,
+    /// Where thrown dice came to rest, by alias. Everything else (and a die
+    /// once it's moved) is where its location puts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "Record<string, Pose>"))]
+    pub poses: Option<BTreeMap<String, Pose>>,
     /// Every object this member knows about, in alias order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -256,12 +263,28 @@ pub struct Update {
     pub history: Option<Vec<GameRecord>>,
 }
 
+/// A pose on the table: where an object's middle is, in cm, then its rotation
+/// as a quaternion `x, y, z, w`. A d6 with no rotation shows 1 up (+Y), 2 on
+/// +X and 3 on +Z; opposite faces add up to 7.
+pub type Pose = [f32; 7];
+
 /// One throw of dice still in the air.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Rolling {
     pub seat: String,
     pub dice: Vec<String>,
+    /// When it was thrown, on the game's clock.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub start: u64,
+    /// Time between two poses of a path, in ms.
+    pub frame_ms: u32,
+    /// Each die's path, in the order of `dice`: a pose every `frame_ms` from
+    /// `start`. The last is where it lands, and the dice land once every path
+    /// has run out.
+    #[cfg_attr(feature = "ts", ts(type = "Array<Array<Pose>>"))]
+    pub paths: Vec<Vec<Pose>>,
 }
 
 /// How the log changed: keep the first `keep` lines, then add these. Taking

@@ -1,0 +1,367 @@
+//! Dice thrown onto the table, simulated with Rapier.
+//!
+//! The server throws each roll once, when it starts, and sends every client the
+//! path each die takes; clients replay it and never simulate. So the faces are
+//! whatever the dice show when they stop, nothing else decides them, and every
+//! client sees the same throw.
+//!
+//! Units are the table's: centimetres, +Y up, angles in degrees clockwise seen
+//! from above (as a seat's `side` and a zone's `rotation`). Inside, Rapier works
+//! in metres and seconds.
+//!
+//! A d6's faces, in its own frame: +Y shows 1, −Y 6, +X 2, −X 5, +Z 3, −Z 4.
+//! Clients draw dice the same way, so a pose alone says which face is up. Other
+//! dice tumble as cubes and land flat with a random face, until they have shapes
+//! of their own.
+
+use rapier3d::glamx::Quat;
+use rapier3d::prelude::*;
+
+/// A pose on the table: position in cm, then a rotation quaternion `x, y, z, w`.
+pub type Pose = [f32; 7];
+
+/// Time between two poses of a path, in ms.
+pub const FRAME_MS: u32 = 32;
+
+/// Physics steps per frame of a path.
+const STEPS_PER_FRAME: u32 = 4;
+/// The longest a throw may take; dice that still move then stop where they are.
+const LONGEST_MS: u32 = 8000;
+/// Each die is nudged at most this often when it comes to rest on an edge.
+const NUDGES: u32 = 6;
+/// How flat a die must lie for its face to count: the up face within ~8°.
+const FLAT: f32 = 0.99;
+
+/// Where dice are thrown: an area on the table, walled in.
+#[derive(Clone, Copy, Debug)]
+pub struct Tray {
+    /// Its middle.
+    pub at: [f32; 2],
+    /// Width along its own x, depth along its own z.
+    pub size: [f32; 2],
+    /// How far it's turned.
+    pub rotation: f32,
+    /// Height of its floor: 0 on the cloth, or the top of a board under it.
+    pub floor: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Die {
+    pub sides: u32,
+    /// Edge length.
+    pub size: f32,
+}
+
+/// A die lying in the tray that isn't thrown: the thrown ones bounce off it.
+#[derive(Clone, Copy, Debug)]
+pub struct Lying {
+    pub size: f32,
+    pub pose: Pose,
+}
+
+#[derive(Clone, Debug)]
+pub struct Throw<'a> {
+    pub tray: Tray,
+    /// The thrower's side of the table: dice come in from there.
+    pub from: f32,
+    pub dice: &'a [Die],
+    pub lying: &'a [Lying],
+    pub seed: u64,
+}
+
+/// How a throw went, die by die in the throw's order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight {
+    /// The face each die shows.
+    pub faces: Vec<u32>,
+    /// Each die's poses, one every [`FRAME_MS`]; the last is where it lies.
+    pub paths: Vec<Vec<Pose>>,
+}
+
+impl Flight {
+    /// How long the dice are in the air, in ms.
+    pub fn duration_ms(&self) -> u32 {
+        let frames = self.paths.first().map_or(1, Vec::len);
+        (frames.saturating_sub(1) as u32) * FRAME_MS
+    }
+
+    /// Where each die comes to rest.
+    pub fn rests(&self) -> impl Iterator<Item = Pose> + '_ {
+        self.paths.iter().filter_map(|p| p.last().copied())
+    }
+}
+
+/// The face a d6 in this pose shows.
+pub fn d6_face(pose: &Pose) -> u32 {
+    let turn = Quat::from_xyzw(pose[3], pose[4], pose[5], pose[6]);
+    up_face(turn).0
+}
+
+/// The d6 face most nearly up, and how nearly (1: flat).
+fn up_face(turn: Quat) -> (u32, f32) {
+    const FACES: [(Vec3, u32); 6] = [
+        (Vec3::Y, 1),
+        (Vec3::NEG_Y, 6),
+        (Vec3::X, 2),
+        (Vec3::NEG_X, 5),
+        (Vec3::Z, 3),
+        (Vec3::NEG_Z, 4),
+    ];
+    FACES
+        .iter()
+        .map(|&(axis, face)| (face, (turn * axis).y))
+        .fold(
+            (1, f32::MIN),
+            |best, this| if this.1 > best.1 { this } else { best },
+        )
+}
+
+const CM: f32 = 0.01;
+
+/// A yaw of `degrees` clockwise seen from above.
+fn yaw(degrees: f32) -> Quat {
+    Quat::from_rotation_y(-degrees.to_radians())
+}
+
+/// Throws the dice. The same throw (seed included) always goes the same way.
+pub fn throw(t: &Throw) -> Flight {
+    let mut rng = fastrand::Rng::with_seed(t.seed);
+    let mut world = PhysicsWorld::default();
+    world.integration_parameters.dt = (FRAME_MS as f32 / STEPS_PER_FRAME as f32) / 1000.0;
+    // Tolerances scale with this: dice are a couple of centimetres.
+    world.integration_parameters.length_unit = 0.05;
+    world.integration_parameters.num_solver_iterations = 8;
+
+    let tray = t.tray;
+    let turn = yaw(tray.rotation);
+    let middle = Vec3::new(tray.at[0], tray.floor, tray.at[1]) * CM;
+    let [hx, hz] = tray.size.map(|s| s * CM / 2.0);
+
+    // The floor, and walls round the tray, taller than any bounce.
+    let wall = 0.05;
+    let high = 0.5;
+    let fixed = |world: &mut PhysicsWorld, centre: Vec3, half: Vec3, restitution: f32| {
+        world.colliders.insert(
+            ColliderBuilder::cuboid(half.x, half.y, half.z)
+                .position(Pose3::from_parts(middle + turn * centre, turn))
+                .friction(0.5)
+                .restitution(restitution),
+        );
+    };
+    fixed(
+        &mut world,
+        Vec3::new(0.0, -wall, 0.0),
+        Vec3::new(hx + wall * 2.0, wall, hz + wall * 2.0),
+        0.4,
+    );
+    for (x, z, half) in [
+        (hx + wall, 0.0, Vec3::new(wall, high, hz + wall * 2.0)),
+        (-hx - wall, 0.0, Vec3::new(wall, high, hz + wall * 2.0)),
+        (0.0, hz + wall, Vec3::new(hx + wall * 2.0, high, wall)),
+        (0.0, -hz - wall, Vec3::new(hx + wall * 2.0, high, wall)),
+    ] {
+        fixed(&mut world, Vec3::new(x, high, z), half, 0.55);
+    }
+    for lying in t.lying {
+        let (at, rotation) = from_pose(&lying.pose);
+        let h = lying.size * CM / 2.0;
+        world.colliders.insert(
+            ColliderBuilder::round_cuboid(h * 0.9, h * 0.9, h * 0.9, h * 0.1)
+                .position(Pose3::from_parts(at, rotation))
+                .friction(0.5)
+                .restitution(0.35),
+        );
+    }
+
+    // In from the thrower's side, along a line across the throw, a little apart.
+    let toward = turn.inverse() * (yaw(t.from) * Vec3::Z);
+    let toward = Vec3::new(toward.x, 0.0, toward.z).normalize_or(Vec3::Z);
+    let across = Vec3::new(-toward.z, 0.0, toward.x);
+    // How far the tray's edge is that way, and across it.
+    let reach = |d: Vec3| {
+        let x = if d.x.abs() > 1e-4 {
+            hx / d.x.abs()
+        } else {
+            f32::MAX
+        };
+        let z = if d.z.abs() > 1e-4 {
+            hz / d.z.abs()
+        } else {
+            f32::MAX
+        };
+        x.min(z)
+    };
+    let depth = reach(toward);
+    let width = reach(across);
+    let largest = t.dice.iter().map(|d| d.size).fold(1.0, f32::max) * CM;
+    let gap = (largest * 1.8).min(width * 2.0 / t.dice.len().max(1) as f32);
+    let back = (depth - largest * 1.5).max(0.0);
+
+    let mut dice = Vec::with_capacity(t.dice.len());
+    for (i, die) in t.dice.iter().enumerate() {
+        let h = die.size * CM / 2.0;
+        let along = (i as f32 - (t.dice.len() as f32 - 1.0) / 2.0) * gap;
+        let start = toward * back
+            + across * along
+            + Vec3::Y * (largest * 3.0 + h + rng.f32() * largest * 2.0);
+        // At a point in the far half of the tray, reached in a fifth to a
+        // third of a second, but never just dropped: a narrow tray gets a
+        // throw along it that rattles round its walls.
+        let target =
+            -toward * depth * (0.2 + rng.f32() * 0.7) + across * width * (rng.f32() - 0.5) * 1.6;
+        let flat = Vec3::new(target.x - start.x, 0.0, target.z - start.z);
+        let speed = (flat.length() * (3.0 + rng.f32() * 2.0)).clamp(0.6 + rng.f32() * 0.4, 2.5);
+        let velocity =
+            flat.normalize_or(-toward) * speed + Vec3::Y * speed * (rng.f32() * 0.3 - 0.1);
+        // Tumbling, about a random axis.
+        let axis =
+            Vec3::new(rng.f32() - 0.5, rng.f32() - 0.5, rng.f32() - 0.5).normalize_or(Vec3::X);
+        let spin = axis * (15.0 + rng.f32() * 20.0);
+        let body = RigidBodyBuilder::dynamic()
+            .pose(Pose3::from_parts(
+                middle + turn * start,
+                random_turn(&mut rng),
+            ))
+            .linvel(turn * velocity)
+            .angvel(turn * spin)
+            .ccd_enabled(true)
+            .can_sleep(false)
+            .linear_damping(0.05)
+            .angular_damping(0.1);
+        // Plastic: about 1.2 g/cm³. Rounded edges, as on real dice.
+        let collider = ColliderBuilder::round_cuboid(h * 0.9, h * 0.9, h * 0.9, h * 0.1)
+            .density(1200.0)
+            .friction(0.4)
+            .restitution(0.5);
+        dice.push(world.insert(body, collider).0);
+    }
+
+    let pose = |world: &PhysicsWorld, i: usize| world.bodies[dice[i]].position().to_owned();
+    let mut paths: Vec<Vec<Pose>> = (0..dice.len())
+        .map(|i| vec![to_pose(&pose(&world, i))])
+        .collect();
+    let mut still = 0;
+    let mut nudges = vec![0; dice.len()];
+    let mut step = 0;
+    loop {
+        world.step();
+        step += 1;
+        if step % STEPS_PER_FRAME == 0 {
+            for (i, path) in paths.iter_mut().enumerate() {
+                path.push(to_pose(&pose(&world, i)));
+            }
+        }
+        let elapsed = step * FRAME_MS / STEPS_PER_FRAME;
+        if elapsed >= LONGEST_MS {
+            break;
+        }
+        let moving = dice.iter().any(|&d| {
+            let body = &world.bodies[d];
+            body.linvel().length() > 0.01 || body.angvel().length() > 0.3
+        });
+        still = if moving || elapsed < 300 {
+            0
+        } else {
+            still + 1
+        };
+        // Stopped for a tenth of a second, on whole frames: done, unless a die
+        // has come to rest on an edge or a corner. That one gets a nudge.
+        if still < 12 || step % STEPS_PER_FRAME != 0 {
+            continue;
+        }
+        let mut nudged = false;
+        for (i, &d) in dice.iter().enumerate() {
+            let body = &mut world.bodies[d];
+            let flat = up_face(*body.rotation()).1 >= FLAT;
+            if flat || t.dice[i].sides != 6 || nudges[i] >= NUDGES {
+                continue;
+            }
+            nudges[i] += 1;
+            let mass = body.mass();
+            let size = t.dice[i].size * CM;
+            body.apply_impulse(
+                Vec3::new(rng.f32() - 0.5, 1.0, rng.f32() - 0.5) * mass * 0.15,
+                true,
+            );
+            let axis = Vec3::new(rng.f32() - 0.5, 0.0, rng.f32() - 0.5).normalize_or(Vec3::X);
+            body.apply_torque_impulse(axis * mass * size * 0.08, true);
+            nudged = true;
+        }
+        if !nudged {
+            break;
+        }
+        still = 0;
+    }
+
+    let mut faces = Vec::with_capacity(dice.len());
+    for (i, path) in paths.iter_mut().enumerate() {
+        let last = path.last_mut().expect("a path has its start");
+        let (at, rotation) = from_pose(last);
+        let die = t.dice[i];
+        let (face, rest) = if die.sides == 6 {
+            // Lie exactly flat: what's drawn is what's read.
+            let (face, _) = up_face(rotation);
+            let axis = [
+                Vec3::Y,
+                Vec3::NEG_Y,
+                Vec3::X,
+                Vec3::NEG_X,
+                Vec3::Z,
+                Vec3::NEG_Z,
+            ][[1, 6, 2, 5, 3, 4]
+                .iter()
+                .position(|&f| f == face)
+                .unwrap_or(0)];
+            let level = Quat::from_rotation_arc(rotation * axis, Vec3::Y);
+            (face, (level * rotation).normalize())
+        } else {
+            // Flat, turned the way it was going; the face is a fair draw.
+            let forward = rotation * Vec3::Z;
+            let heading = forward.x.atan2(forward.z);
+            (
+                rng.u32(1..=die.sides.max(1)),
+                Quat::from_rotation_y(heading),
+            )
+        };
+        let floor = middle.y + die.size * CM / 2.0;
+        let at = Vec3::new(at.x, at.y.max(floor), at.z);
+        *last = to_pose(&Pose3::from_parts(at, rest));
+        faces.push(face);
+    }
+    Flight { faces, paths }
+}
+
+/// A rotation picked evenly from all of them.
+fn random_turn(rng: &mut fastrand::Rng) -> Quat {
+    let (u1, u2, u3) = (
+        rng.f32(),
+        rng.f32() * std::f32::consts::TAU,
+        rng.f32() * std::f32::consts::TAU,
+    );
+    let (a, b) = ((1.0 - u1).sqrt(), u1.sqrt());
+    Quat::from_xyzw(a * u2.sin(), a * u2.cos(), b * u3.sin(), b * u3.cos()).normalize()
+}
+
+/// A pose for the table: centimetres, and few enough digits to send.
+fn to_pose(p: &Pose3) -> Pose {
+    let at = p.translation / CM;
+    let r = p.rotation.normalize();
+    let round = |v: f32, digits: f32| (v * digits).round() / digits;
+    [
+        round(at.x, 100.0),
+        round(at.y, 100.0),
+        round(at.z, 100.0),
+        round(r.x, 10000.0),
+        round(r.y, 10000.0),
+        round(r.z, 10000.0),
+        round(r.w, 10000.0),
+    ]
+}
+
+/// A table pose in Rapier's units.
+fn from_pose(p: &Pose) -> (Vec3, Quat) {
+    (
+        Vec3::new(p[0], p[1], p[2]) * CM,
+        Quat::from_xyzw(p[3], p[4], p[5], p[6]).normalize(),
+    )
+}

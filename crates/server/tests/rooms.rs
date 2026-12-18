@@ -4,6 +4,7 @@
 mod common;
 
 use common::{Client, TestServer, settings};
+use opentabletop_physics::d6_face;
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Location, Refusal, ServerMessage, Stage, close,
 };
@@ -237,20 +238,55 @@ async fn dice_land_on_their_own_and_moves_can_be_taken_back() {
         unreachable!()
     };
     let active = ana.game.as_ref().unwrap().active.clone();
-    let player = if active[0] == "white" { ana } else { ben };
+    let (player, other) = if active[0] == "white" {
+        (ana, ben)
+    } else {
+        (ben, ana)
+    };
     assert_eq!(player.press("roll").await, Ok(()));
-    // The dice are in the air for everyone, then land.
-    player
-        .until(|c| !c.game.as_ref().unwrap().rolling.is_empty())
-        .await;
-    player
-        .until(|c| c.game.as_ref().unwrap().rolling.is_empty())
-        .await;
-    let dice: Vec<u32> = player.objects().iter().filter_map(|o| o.value).collect();
+    // The dice are in the air for everyone, on the same paths, then land.
+    let rolling = |c: &Client| c.game.as_ref().unwrap().rolling.clone().unwrap_or_default();
+    player.until(|c| !rolling(c).is_empty()).await;
+    let throw = rolling(player)[0].clone();
+    assert_eq!(throw.dice.len(), 2);
+    assert_eq!(throw.paths.len(), 2);
     assert!(
-        dice.len() >= 2 && dice.iter().all(|v| (1..=6).contains(v)),
-        "{dice:?}"
+        throw
+            .paths
+            .iter()
+            .all(|p| p.len() > 5 && p.len() == throw.paths[0].len())
     );
+    player.until(|c| rolling(c).is_empty()).await;
+    let dice: Vec<(String, u32)> = player
+        .objects()
+        .iter()
+        .filter_map(|o| Some((o.id.clone(), o.value?)))
+        .collect();
+    assert_eq!(dice.len(), 2, "{dice:?}");
+    // Each lies where its path ended, showing its value.
+    let poses = player
+        .game
+        .as_ref()
+        .unwrap()
+        .poses
+        .clone()
+        .unwrap_or_default();
+    for (id, value) in &dice {
+        let i = throw.dice.iter().position(|d| d == id).unwrap();
+        assert_eq!(poses.get(id), throw.paths[i].last(), "{id}");
+        assert_eq!(d6_face(&poses[id]), *value, "{id}");
+    }
+    other
+        .until(|c| {
+            rolling(c).is_empty()
+                && c.game
+                    .as_ref()
+                    .unwrap()
+                    .poses
+                    .as_ref()
+                    .is_some_and(|p| p.len() == 2)
+        })
+        .await;
 
     // Some checker can move: move it, and take that back.
     let mut moved = None;
@@ -471,4 +507,41 @@ async fn a_finished_match_can_be_played_again_with_other_players() {
     assert_eq!(ana.players()["white"], "Cy");
     assert_eq!(ana.at(&cell(3, 7)).proto.as_deref(), Some("black-queen"));
     assert!(ana.log.len() < 4, "{:?}", ana.log);
+}
+
+#[tokio::test]
+async fn dice_lie_where_they_land_until_they_move() {
+    let server = TestServer::start().await;
+    let mut room = server
+        .playing("org.tabletop.five-dice", &[("Ana", "p1")])
+        .await;
+    let ana = &mut room[0];
+    let poses = |c: &Client| c.game.as_ref().unwrap().poses.clone().unwrap_or_default();
+    let rolling = |c: &Client| c.game.as_ref().unwrap().rolling.clone().unwrap_or_default();
+    assert!(poses(ana).is_empty(), "nothing has been thrown yet");
+
+    assert_eq!(ana.press("roll").await, Ok(()));
+    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 5)
+        .await;
+    for object in ana.objects() {
+        assert_eq!(d6_face(&poses(ana)[&object.id]), object.value.unwrap());
+    }
+
+    // Kept: no longer where it landed.
+    let kept = ana.objects()[0].id.clone();
+    let to = Location::Zone {
+        zone: "kept".into(),
+    };
+    assert_eq!(ana.drag(&kept, to).await, Ok(()));
+    ana.until(|c| poses(c).len() == 4).await;
+    assert!(!poses(ana).contains_key(&kept));
+
+    // The next throw bounces off nothing kept, and lands the other four.
+    assert_eq!(ana.press("roll").await, Ok(()));
+    ana.until(|c| !rolling(c).is_empty()).await;
+    assert_eq!(rolling(ana)[0].dice.len(), 4);
+    assert!(poses(ana).is_empty(), "thrown dice aren't lying anywhere");
+    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 4)
+        .await;
+    assert!(!poses(ana).contains_key(&kept));
 }

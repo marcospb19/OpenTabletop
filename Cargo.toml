@@ -10,3 +10,11 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Physics is slow unoptimised, and tests throw thousands of dice.
+[profile.dev.package.rapier3d]
+opt-level = 3
+[profile.dev.package.parry3d]
+opt-level = 3
+[profile.dev.package.glam]
+opt-level = 3

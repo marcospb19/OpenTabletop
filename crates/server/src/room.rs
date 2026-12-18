@@ -2,14 +2,16 @@ use crate::App;
 use crate::connection::Connection;
 use crate::names::{new_token, random_seed, random_u32, tidy_nickname};
 use crate::packs::PackSource;
-use opentabletop_engine::{Action, ObjectId, Room, RoomConfig, Rules, Verdict};
+use crate::throws::simulate;
+use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, Verdict};
+use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, Refusal, Rolling,
     ServerMessage, Stage, Token, Update, close,
 };
 use opentabletop_script::Pack;
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot};
@@ -54,10 +56,26 @@ struct Game {
     room: Room,
     /// When the room's clock was at 0.
     started: Instant,
-    /// The oldest throw in the air, and when it lands.
-    landing: Option<(Vec<ObjectId>, Instant)>,
+    /// Every throw in the air, oldest first, as the engine has them.
+    in_air: Vec<InAir>,
+    /// Where thrown dice came to rest, while they're still where they landed.
+    rests: HashMap<ObjectId, (Location, Pose)>,
+    /// The game of the match that `rests` belong to.
+    rests_game: u32,
     /// Games played in this room before this match.
     before: u32,
+}
+
+/// A throw, simulated when it was thrown.
+struct InAir {
+    seat: String,
+    dice: Vec<ObjectId>,
+    /// On the room's clock.
+    start: u64,
+    frame_ms: u32,
+    lands: Instant,
+    faces: Vec<u32>,
+    paths: Vec<Vec<Pose>>,
 }
 
 impl Game {
@@ -77,6 +95,71 @@ impl Game {
             warn!(%error, "a timer failed");
         }
         due
+    }
+
+    /// Keeps `in_air` in step with the engine's throws: a new one is simulated
+    /// now, from start to rest, and lands when its paths have run out. And
+    /// forgets where dice came to rest once they've moved.
+    fn track_throws(&mut self, rng: &mut fastrand::Rng, time: f64) {
+        let throws = self.room.in_flight().to_vec();
+        self.in_air
+            .retain(|t| throws.iter().any(|w| w.dice == t.dice));
+        if self.rests_game != self.room.game_number() {
+            self.rests.clear();
+            self.rests_game = self.room.game_number();
+        }
+        let table = self.room.table();
+        self.rests.retain(|&id, (at, _)| {
+            table.object(id).map(|o| o.location).as_ref() == Some(at)
+                && !throws.iter().any(|t| t.dice.contains(&id))
+        });
+        let now = Instant::now();
+        for throw in &throws {
+            if self.in_air.iter().any(|t| t.dice == throw.dice) {
+                continue;
+            }
+            let flight = simulate(&self.room, throw, &self.rests, rng.u64(..));
+            let frame_ms = ((f64::from(FRAME_MS) * time).round() as u32).max(1);
+            let air = Duration::from_millis(u64::from(flight.duration_ms() / FRAME_MS * frame_ms));
+            // Never before the throw ahead of it: the engine lands them in order.
+            let after = self.in_air.last().map_or(now, |t| t.lands);
+            self.in_air.push(InAir {
+                seat: throw.seat.clone(),
+                dice: throw.dice.clone(),
+                start: self.clock(now),
+                frame_ms,
+                lands: (now + air).max(after),
+                faces: flight.faces,
+                paths: flight.paths,
+            });
+        }
+    }
+
+    /// The oldest throw lands as it was simulated. Its dice lie where they
+    /// stopped, unless the rules move them when they land.
+    fn land(&mut self) {
+        if self.in_air.is_empty() {
+            return;
+        }
+        let throw = self.in_air.remove(0);
+        let before: Vec<Option<Location>> = throw
+            .dice
+            .iter()
+            .map(|&d| self.room.table().object(d).map(|o| o.location))
+            .collect();
+        if let Err(error) = self.room.settle(&throw.faces) {
+            // The dice stay in the air: the throw is simulated again.
+            warn!(%error, "dice failed to land");
+            return;
+        }
+        let table = self.room.table();
+        for ((&id, path), was) in throw.dice.iter().zip(&throw.paths).zip(before) {
+            if let (Some(at), Some(rest)) = (table.object(id).map(|o| o.location), path.last())
+                && Some(&at) == was.as_ref()
+            {
+                self.rests.insert(id, (at, *rest));
+            }
+        }
     }
 }
 
@@ -167,8 +250,8 @@ impl RoomTask {
             if let Some(at) = game.room.next_timer() {
                 wake = wake.min(game.started + Duration::from_millis(at));
             }
-            if let Some((_, at)) = &game.landing {
-                wake = wake.min(*at);
+            if let Some(first) = game.in_air.first() {
+                wake = wake.min(first.lands);
             }
         }
         wake
@@ -189,44 +272,17 @@ impl RoomTask {
         if game.advance(now) {
             self.game_changed = true;
         }
-        if let Some((_, at)) = &game.landing
-            && *at <= now
-        {
-            self.land();
+        while game.in_air.first().is_some_and(|t| t.lands <= now) {
+            game.land();
+            self.game_changed = true;
         }
         self.after_game_change();
     }
 
-    /// The oldest throw lands, with random faces.
-    fn land(&mut self) {
-        let Some(game) = &mut self.game else { return };
-        let Some(throw) = game.room.in_flight().first() else {
-            return;
-        };
-        let faces: Vec<u32> = throw
-            .dice
-            .iter()
-            .map(|&d| self.dice.u32(1..=game.room.die_sides(d).unwrap_or(6)))
-            .collect();
-        game.landing = None;
-        if let Err(error) = game.room.settle(&faces) {
-            // The dice stay in the air, and land again later.
-            warn!(%error, "dice failed to land");
-        }
-        self.game_changed = true;
-    }
-
-    /// Whatever changed the game: dice to land, a match that's over.
+    /// Whatever changed the game: dice thrown or moved, a match that's over.
     fn after_game_change(&mut self) {
         let Some(game) = &mut self.game else { return };
-        let first = game.room.in_flight().first().map(|t| t.dice.clone());
-        match (first, &game.landing) {
-            (None, _) => game.landing = None,
-            (Some(dice), Some((landing, _))) if *landing == dice => {}
-            (Some(dice), _) => {
-                game.landing = Some((dice, Instant::now() + self.app.settings.dice_land_after));
-            }
-        }
+        game.track_throws(&mut self.dice, self.app.settings.dice_time);
         let over = game.room.result().is_some_and(|r| r.next.is_none());
         if over && self.stage == Stage::Playing {
             self.stage = Stage::Finished;
@@ -491,7 +547,9 @@ impl RoomTask {
         self.game = Some(Game {
             room,
             started: Instant::now(),
-            landing: None,
+            in_air: Vec::new(),
+            rests: HashMap::new(),
+            rests_game: 1,
             before,
         });
         self.stage = Stage::Playing;
@@ -661,17 +719,29 @@ fn view(game: &Game, seat: Option<&str>) -> Update {
         debug!(%error, "ui failed");
         Vec::new()
     });
-    let rolling = room
-        .in_flight()
+    let rolling = game
+        .in_air
         .iter()
-        .map(|t| Rolling {
-            seat: t.seat.clone(),
-            dice: t
+        .map(|t| {
+            let (dice, paths) = t
                 .dice
                 .iter()
-                .filter_map(|&d| room.alias_of(seat, d).map(str::to_owned))
-                .collect(),
+                .zip(&t.paths)
+                .filter_map(|(&d, path)| Some((room.alias_of(seat, d)?.to_owned(), path.clone())))
+                .unzip();
+            Rolling {
+                seat: t.seat.clone(),
+                dice,
+                start: t.start,
+                frame_ms: t.frame_ms,
+                paths,
+            }
         })
+        .collect();
+    let poses = game
+        .rests
+        .iter()
+        .filter_map(|(&id, (_, pose))| Some((room.alias_of(seat, id)?.to_owned(), *pose)))
         .collect();
     Update {
         game: game.number(),
@@ -681,7 +751,8 @@ fn view(game: &Game, seat: Option<&str>) -> Update {
         result: room.result().cloned(),
         can_undo: seat.is_some_and(|s| room.can_undo(s)),
         status,
-        rolling,
+        rolling: Some(rolling),
+        poses: Some(poses),
         objects: Some(room.view(seat)),
         panels: Some(panels),
         log: Some(LogChange {
@@ -700,6 +771,8 @@ fn changes(sent: Option<&Update>, full: &Update) -> Option<Update> {
         return Some(full.clone());
     };
     let mut update = Update {
+        rolling: None,
+        poses: None,
         objects: None,
         panels: None,
         log: None,
@@ -709,8 +782,15 @@ fn changes(sent: Option<&Update>, full: &Update) -> Option<Update> {
     };
     let mut any = (update.game, &update.seat, &update.active, &update.result)
         != (sent.game, &sent.seat, &sent.active, &sent.result)
-        || (update.can_undo, &update.status, &update.rolling)
-            != (sent.can_undo, &sent.status, &sent.rolling);
+        || (update.can_undo, &update.status) != (sent.can_undo, &sent.status);
+    if full.rolling != sent.rolling {
+        update.rolling.clone_from(&full.rolling);
+        any = true;
+    }
+    if full.poses != sent.poses {
+        update.poses.clone_from(&full.poses);
+        any = true;
+    }
     if full.objects != sent.objects {
         update.objects.clone_from(&full.objects);
         any = true;

@@ -12,7 +12,9 @@ import type {
   Member,
   OptionValue,
   Panel,
+  Pose,
   Refusal,
+  Rolling,
   ServerMessage,
   Stage,
   Update,
@@ -21,7 +23,9 @@ import { CLOSE } from "./protocol";
 import { forgetSeat, keepSeat } from "./seats";
 
 /** An update with every part filled in from the ones before. */
-export type View = Omit<Update, "objects" | "panels" | "log" | "players" | "history"> & {
+export type View = Omit<Update, "rolling" | "poses" | "objects" | "panels" | "log" | "players" | "history"> & {
+  rolling: Rolling[];
+  poses: Record<string, Pose>;
   objects: ClientObject[];
   panels: Panel[];
   players: Record<string, string>;
@@ -196,10 +200,12 @@ export class Room {
 
   #update(update: Update) {
     const old = this.view;
-    const { objects, panels, log, players, history, ...rest } = update;
+    const { rolling, poses, objects, panels, log, players, history, ...rest } = update;
     if (log) this.log = [...this.log.slice(0, log.keep), ...log.add];
     this.view = {
       ...rest,
+      rolling: rolling ?? old?.rolling ?? [],
+      poses: poses ?? old?.poses ?? {},
       objects: objects ?? old?.objects ?? [],
       panels: panels ?? old?.panels ?? [],
       players: players ?? old?.players ?? {},

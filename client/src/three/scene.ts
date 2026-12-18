@@ -15,7 +15,7 @@ import {
   turn,
   yawOf,
 } from "../lib/layout";
-import type { ClientObject, Location, Manifest } from "../lib/protocol";
+import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
 import { felt, label } from "./paint";
 import { build } from "./things";
 
@@ -37,6 +37,21 @@ interface Item {
   /** Where the pointer holds it, while dragged. */
   held: THREE.Vector3 | null;
 }
+
+/** A die on its way, as the server threw it. */
+interface Flight {
+  /** When it was thrown, on the room's clock: which throw this is. */
+  start: number;
+  path: Pose[];
+  frameMs: number;
+  /** When the path began, on this page's clock. */
+  startedAt: number;
+  /** Where the die was drawn when the throw came in: it's picked up from there. */
+  from: { position: THREE.Vector3; quaternion: THREE.Quaternion } | null;
+}
+
+/** How long a die takes to get from where it lay into its throw, in ms. */
+const PICK_UP = 150;
 
 const LIFT = 3;
 const sameLocation = (a: Location, b: Location) => JSON.stringify(a) === JSON.stringify(b);
@@ -60,6 +75,10 @@ export class TableScene {
   #frame = 0;
   #viewer: string | null | undefined = undefined;
   #rolling = new Set<string>();
+  /** Dice with a path to follow, by alias. */
+  readonly #flights = new Map<string, Flight>();
+  /** Where thrown dice came to rest, by alias. */
+  #poses: Record<string, Pose> = {};
   #canAct = false;
 
   /** The object under the pointer, picked up, or chosen with a click. */
@@ -292,20 +311,48 @@ export class TableScene {
   // ---------------------------------------------------------------- objects
 
   /** Shows the objects as the server last described them. */
-  setView(objects: readonly ClientObject[], viewer: string | null, rolling: readonly string[], canAct: boolean) {
+  /**
+   * Shows the objects as the server last described them. `now` is the room's
+   * clock when it did, for dice thrown a moment ago.
+   */
+  setView(
+    objects: readonly ClientObject[],
+    viewer: string | null,
+    rolling: readonly Rolling[],
+    poses: Record<string, Pose>,
+    canAct: boolean,
+    now: number,
+  ) {
     if (viewer !== this.#viewer) {
       this.#viewer = viewer;
       this.#look(viewer);
     }
-    this.#rolling = new Set(rolling);
+    this.#rolling = new Set(rolling.flatMap((r) => r.dice));
+    this.#poses = poses;
     this.#canAct = canAct;
+    for (const throw_ of rolling) {
+      throw_.dice.forEach((alias, i) => {
+        const path = throw_.paths[i];
+        if (!path?.length || this.#flights.get(alias)?.start === throw_.start) return;
+        this.#flights.set(alias, {
+          start: throw_.start,
+          path,
+          frameMs: throw_.frameMs,
+          startedAt: performance.now() - Math.max(0, now - throw_.start),
+          from: null,
+        });
+      });
+    }
+    for (const alias of this.#flights.keys()) {
+      if (!this.#rolling.has(alias)) this.#flights.delete(alias);
+    }
     const spots = this.#layout.place(objects, viewer);
     const gone = new Map(this.#items);
     for (const object of objects) {
       const target = spots.get(object.id);
       if (!target) continue;
       gone.delete(object.id);
-      const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)}`;
+      const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)} ${this.#posed(object)}`;
       let item = this.#items.get(object.id);
       if (item && item.key !== key) {
         this.#things.remove(item.root);
@@ -342,9 +389,18 @@ export class TableScene {
     return (appearanceOf(this.#manifest, object) ?? hiddenAppearance(this.#manifest)).shape === "card";
   }
 
+  /**
+   * Whether a d6 lies as it landed. Its pose then says which face is up, so
+   * it's drawn in its own frame: 1 up, 2 on +X, 3 on +Z.
+   */
+  #posed(object: ClientObject): boolean {
+    const look = appearanceOf(this.#manifest, object);
+    return object.id in this.#poses && look?.shape === "die" && look.sides === 6;
+  }
+
   #mesh(object: ClientObject, from?: THREE.Object3D): THREE.Group {
     const look = appearanceOf(this.#manifest, object) ?? hiddenAppearance(this.#manifest);
-    const value = this.#rolling.has(object.id) ? null : object.value;
+    const value = this.#rolling.has(object.id) || this.#posed(object) ? null : object.value;
     const root = new THREE.Group();
     root.add(build(look, object.proto, object.state, value));
     root.userData.alias = object.id;
@@ -365,8 +421,13 @@ export class TableScene {
         root.position.lerp(item.held, 1 - Math.exp(-dt * 30));
         continue;
       }
+      const flight = this.#flights.get(alias);
+      if (flight) {
+        this.#follow(root, flight);
+        continue;
+      }
       if (this.#rolling.has(alias)) {
-        // In the air until the server lands it.
+        // In the air until the server lands it, with no path to follow.
         const phase = alias.length + alias.charCodeAt(alias.length - 1);
         root.position.lerp(new THREE.Vector3(target.x, target.y + 4 + Math.abs(Math.sin(t * 7 + phase)) * 3, target.z), k);
         root.rotation.x += dt * 9;
@@ -374,11 +435,38 @@ export class TableScene {
         continue;
       }
       const lifted = alias === this.#hover || alias === this.#selected ? 0.8 : 0;
+      const pose = this.#poses[alias];
+      if (pose) {
+        root.position.lerp(new THREE.Vector3(pose[0], pose[1] + lifted, pose[2]), k);
+        root.quaternion.slerp(new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]), k);
+        continue;
+      }
       root.position.lerp(new THREE.Vector3(target.x, target.y + lifted, target.z), k);
       root.quaternion.slerp(quaternion(target, this.#isCard(item.object)), k);
     }
     this.#controls.update();
     this.#renderer.render(this.#scene, this.#camera);
+  }
+
+  /** Puts a die where its path has it now, between two frames. */
+  #follow(root: THREE.Object3D, flight: Flight) {
+    const elapsed = performance.now() - flight.startedAt;
+    flight.from ??= { position: root.position.clone(), quaternion: root.quaternion.clone() };
+    const last = flight.path.length - 1;
+    const at = Math.min(Math.max(elapsed / flight.frameMs, 0), last);
+    const i = Math.min(Math.floor(at), Math.max(last - 1, 0));
+    const a = flight.path[i]!;
+    const b = flight.path[Math.min(i + 1, last)]!;
+    const t = Math.min(at - i, 1);
+    root.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+    root.quaternion.slerpQuaternions(new THREE.Quaternion(a[3], a[4], a[5], a[6]), new THREE.Quaternion(b[3], b[4], b[5], b[6]), t);
+    // Picked up from where it lay, not teleported.
+    const pick = Math.min(elapsed / PICK_UP, 1);
+    if (pick < 1) {
+      const ease = pick * pick * (3 - 2 * pick);
+      root.position.lerpVectors(flight.from.position, root.position, ease);
+      root.quaternion.slerpQuaternions(flight.from.quaternion, root.quaternion.clone(), ease);
+    }
   }
 
   // ---------------------------------------------------------------- the pointer
@@ -467,11 +555,14 @@ export class TableScene {
     const at = this.#onTable(LIFT);
     if (item && at) {
       item.held = at;
-      // Lie flat while carried, the right way round for whoever carries it.
-      item.root.quaternion.slerp(
-        quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#layout.seatSide(this.#viewer ?? null)) }, this.#isCard(item.object)),
-        0.3,
-      );
+      // Lie flat while carried, the right way round for whoever carries it;
+      // a die that landed keeps the face it shows.
+      if (!this.#posed(item.object)) {
+        item.root.quaternion.slerp(
+          quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#layout.seatSide(this.#viewer ?? null)) }, this.#isCard(item.object)),
+          0.3,
+        );
+      }
     }
   };
 

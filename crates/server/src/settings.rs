@@ -12,9 +12,9 @@ pub struct Settings {
     pub room_threads: usize,
     /// A room nobody is connected to closes after this long.
     pub close_empty_rooms_after: Duration,
-    /// Dice land this long after they are thrown, with random faces, until there
-    /// is physics.
-    pub dice_land_after: Duration,
+    /// How long dice take to land, against real time: 1 is as the physics has
+    /// it, 0.1 ten times as fast (for tests).
+    pub dice_time: f64,
     /// What each pack may use.
     pub script: Limits,
     /// A WebSocket that sends no hello in this time is closed.
@@ -39,7 +39,7 @@ impl Default for Settings {
             max_members: 16,
             room_threads: std::thread::available_parallelism().map_or(2, usize::from),
             close_empty_rooms_after: Duration::from_secs(15 * 60),
-            dice_land_after: Duration::from_millis(1200),
+            dice_time: 1.0,
             script: Limits::default(),
             hello_within: Duration::from_secs(10),
             heartbeat: Duration::from_secs(20),

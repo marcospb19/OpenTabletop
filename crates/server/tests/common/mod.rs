@@ -50,7 +50,7 @@ pub const PACKS: [(&str, &str); 6] = [
 
 pub fn settings() -> Settings {
     Settings {
-        dice_land_after: Duration::from_millis(50),
+        dice_time: 0.05,
         room_threads: 2,
         ..Settings::default()
     }
@@ -248,6 +248,8 @@ impl Client {
                 self.updates.push(size);
                 let mut kept = (**update).clone();
                 if let Some(old) = self.game.take() {
+                    kept.rolling = kept.rolling.or(old.rolling);
+                    kept.poses = kept.poses.or(old.poses);
                     kept.objects = kept.objects.or(old.objects);
                     kept.panels = kept.panels.or(old.panels);
                     kept.players = kept.players.or(old.players);
