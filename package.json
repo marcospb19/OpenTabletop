@@ -7,7 +7,8 @@
     "test": "node --test 'sdk/**/*.test.ts' 'games/**/*.test.ts'",
     "check": "npm run typecheck && npm test",
     "fixtures": "node scripts/write-fixtures.ts",
-    "art": "node scripts/write-art.ts"
+    "art": "node scripts/write-art.ts",
+    "pieces": "node scripts/write-pieces.ts"
   },
   "devDependencies": {
     "@types/node": "*",

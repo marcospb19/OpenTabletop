@@ -125,7 +125,7 @@ export class TableScene {
     this.#controls.minDistance = 20;
     this.#controls.maxDistance = 400;
 
-    this.#scene.background = new THREE.Color("#15191d");
+    this.#scene.background = new THREE.Color("#0d2619");
     this.#scene.add(this.#things, this.#markers);
     this.#light();
     this.#drawTable();

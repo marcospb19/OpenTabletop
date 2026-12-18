@@ -22,7 +22,7 @@ pub use packs::{ASSETS_PATH, AssetFile, PackSource, Packs, PacksError};
 pub use settings::Settings;
 
 use names::new_code;
-use opentabletop_protocol::{JoinError, Joined};
+use opentabletop_protocol::{JoinError, Joined, RoomInfo};
 use room::{RoomTask, ToRoom};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -79,18 +79,16 @@ impl App {
         self.numbers.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// Opens a room for a pack, with this member as its host.
+    /// Opens a room, for a pack or for none yet, with this member as its host.
     async fn open_room(
         self: &Arc<Self>,
-        pack: &str,
+        pack: Option<&str>,
         nickname: String,
     ) -> Result<Joined, JoinError> {
-        let pack = self
-            .packs
-            .by_id
-            .get(pack)
-            .cloned()
-            .ok_or(JoinError::NoSuchPack)?;
+        let pack = match pack {
+            Some(id) => Some(self.packs.get(id).ok_or(JoinError::NoSuchPack)?),
+            None => None,
+        };
         let (sender, inbox) = mpsc::channel(256);
         let code = {
             let mut rooms = self.rooms.lock();
@@ -126,6 +124,14 @@ impl App {
             .and_then(|code| self.rooms.find(&code))
             .ok_or(JoinError::NoSuchRoom)?;
         self.ask(&room, nickname).await
+    }
+
+    /// What's going on in a room, without joining it.
+    async fn peek_room(&self, code: &str) -> Option<RoomInfo> {
+        let room = names::tidy_code(code).and_then(|code| self.rooms.find(&code))?;
+        let (reply, answer) = oneshot::channel();
+        room.send(ToRoom::Peek { reply }).await.ok()?;
+        answer.await.ok()
     }
 
     async fn ask(

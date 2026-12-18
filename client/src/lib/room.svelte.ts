@@ -62,11 +62,13 @@ export function refusalText(reason: Refusal | "offline"): string {
     case "not_now":
       return "Not now.";
     case "not_seated":
-      return "Take a seat to play.";
+      return "Choose a side to play.";
     case "no_such_seat":
       return "There's no such seat.";
     case "seat_taken":
-      return "Someone sits there.";
+      return "Someone plays that side.";
+    case "no_such_pack":
+      return "This server doesn't have that game.";
     case "not_enough_players":
       return "Not enough players yet.";
     case "stale_game":
@@ -80,6 +82,7 @@ export class Room {
   joined = $state.raw<Joined | null>(null);
   online = $state(false);
   ending = $state<Ending | null>(null);
+  /** The game the room is set up for; `null` while the host chooses. */
   manifest = $state.raw<Manifest | null>(null);
   /** Where the pack's art is, by asset name: what the server has of it. */
   assets = $state.raw<Record<string, string>>({});
@@ -176,9 +179,11 @@ export class Room {
       case "welcome":
         this.online = true;
         this.#retry = 0;
+        break;
+      case "game":
+        // The game the room is set up for, or another: it all comes again.
         this.manifest = message.manifest;
         this.assets = message.assets;
-        // A new connection gets the whole game again.
         this.view = null;
         this.log = [];
         break;
@@ -253,6 +258,10 @@ export class Room {
   setOptions = (options: Record<string, OptionValue>) => this.#do((id) => ({ type: "set_options", id, options }));
   setRules = (rules: boolean) => this.#do((id) => ({ type: "set_rules", id, rules }));
   start = () => this.#do((id) => ({ type: "start", id }));
+  /** Sets the room up for another game, or none: host only. */
+  chooseGame = (pack: string | null) => this.#do((id) => ({ type: "choose_game", id, pack }));
+  /** Takes everyone back to the room from the game: host only. */
+  endGame = () => this.#do((id) => ({ type: "end_game", id }));
   act = (action: ClientAction) => this.#do((id) => ({ type: "act", id, game: this.game, action }));
   undo = () => this.#do((id) => ({ type: "undo", id, game: this.game }));
 

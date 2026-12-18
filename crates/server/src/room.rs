@@ -7,7 +7,7 @@ use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, V
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, Refusal, Rolling,
-    ServerMessage, Stage, Token, Update, close,
+    RoomInfo, ServerMessage, Stage, Token, Update, close,
 };
 use opentabletop_script::Pack;
 use serde_json::{Map, Value};
@@ -36,6 +36,10 @@ pub(crate) enum ToRoom {
     Said {
         connection: u64,
         message: ClientMessage,
+    },
+    /// Someone outside wants to know what's going on in here.
+    Peek {
+        reply: oneshot::Sender<RoomInfo>,
     },
 }
 
@@ -184,7 +188,8 @@ impl Game {
 pub(crate) struct RoomTask {
     app: Arc<App>,
     code: String,
-    pack: Arc<PackSource>,
+    /// The game the room is set up for; none while the host chooses.
+    pack: Option<Arc<PackSource>>,
     members: BTreeMap<MemberId, Seat>,
     last_member: MemberId,
     host: MemberId,
@@ -193,6 +198,8 @@ pub(crate) struct RoomTask {
     rules: bool,
     stage: Stage,
     game: Option<Game>,
+    /// Games played here for games set up before this one.
+    played: u32,
     dice: fastrand::Rng,
     /// When the last connection was lost, or the room was made.
     empty_since: Option<Instant>,
@@ -207,11 +214,8 @@ pub(crate) struct RoomTask {
 }
 
 impl RoomTask {
-    pub(crate) fn new(app: Arc<App>, code: String, pack: Arc<PackSource>) -> Self {
-        let options = pack
-            .manifest
-            .options_with_defaults(&Map::new())
-            .unwrap_or_default();
+    pub(crate) fn new(app: Arc<App>, code: String, pack: Option<Arc<PackSource>>) -> Self {
+        let options = default_options(pack.as_deref());
         RoomTask {
             app,
             code,
@@ -223,6 +227,7 @@ impl RoomTask {
             rules: true,
             stage: Stage::Lobby,
             game: None,
+            played: 0,
             dice: fastrand::Rng::with_seed(random_seed()),
             empty_since: Some(Instant::now()),
             members_changed: false,
@@ -233,7 +238,8 @@ impl RoomTask {
     }
 
     pub(crate) async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>) {
-        info!(code = %self.code, pack = %self.pack.info.id, "room opened");
+        let pack = self.pack.as_ref().map(|p| p.info.id.as_str());
+        info!(code = %self.code, pack = pack.unwrap_or("none"), "room opened");
         let shutdown = self.app.shutdown.clone();
         loop {
             let wake = self.next_wake();
@@ -347,6 +353,33 @@ impl RoomTask {
                     self.said(id, message);
                 }
             }
+            ToRoom::Peek { reply } => {
+                let _ = reply.send(self.info());
+            }
+        }
+    }
+
+    fn info(&self) -> RoomInfo {
+        let nickname = |id: &MemberId| self.members.get(id).map(|m| m.nickname.clone());
+        RoomInfo {
+            code: self.code.clone(),
+            game: self.pack.as_ref().map(|p| p.info.name.clone()),
+            stage: self.stage,
+            host: nickname(&self.host).unwrap_or_default(),
+            members: self.members.values().map(|m| m.nickname.clone()).collect(),
+            full: self.members.len() >= self.app.settings.max_members,
+        }
+    }
+
+    /// What everyone is told about the game the room is set up for.
+    fn game_message(&self) -> ServerMessage {
+        ServerMessage::Game {
+            manifest: self.pack.as_ref().map(|p| Value::clone(&p.manifest_json)),
+            assets: self
+                .pack
+                .as_ref()
+                .map(|p| p.assets.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -403,9 +436,8 @@ impl RoomTask {
         connection.send(&ServerMessage::Welcome {
             you,
             code: self.code.clone(),
-            manifest: Value::clone(&self.pack.manifest_json),
-            assets: self.pack.assets.clone(),
         });
+        connection.send(&self.game_message());
         // Everything else goes out with everyone's next update.
         connection.send(&self.room_message());
         self.members_changed = true;
@@ -424,6 +456,10 @@ impl RoomTask {
             }
             ClientMessage::SetRules { id, rules } => (Some(id), self.set_rules(member, rules)),
             ClientMessage::Start { id } => (Some(id), self.start(member)),
+            ClientMessage::ChooseGame { id, pack } => {
+                (Some(id), self.choose_game(member, pack.as_deref()))
+            }
+            ClientMessage::EndGame { id } => (Some(id), self.end_game(member)),
             ClientMessage::Act { id, game, action } => (Some(id), self.act(member, game, action)),
             ClientMessage::Undo { id, game } => (Some(id), self.undo(member, game)),
             ClientMessage::Hints { id, game, object } => match self.hints(member, game, &object) {
@@ -489,7 +525,10 @@ impl RoomTask {
         if let Some(seat) = &seat {
             let exists = match (&self.game, playing) {
                 (Some(game), true) => game.room.seats().contains(seat),
-                _ => self.pack.manifest.seats.iter().any(|s| s.id == *seat),
+                _ => self
+                    .pack
+                    .as_ref()
+                    .is_some_and(|p| p.manifest.seats.iter().any(|s| s.id == *seat)),
             };
             if !exists {
                 return Err(Refusal::NoSuchSeat);
@@ -522,8 +561,8 @@ impl RoomTask {
         options: Map<String, Value>,
     ) -> Result<(), Refusal> {
         self.host_between_games(member)?;
-        self.options = self
-            .pack
+        let pack = self.pack.as_ref().ok_or(Refusal::NotNow)?;
+        self.options = pack
             .manifest
             .options_with_defaults(&options)
             .map_err(|reason| Refusal::BadOptions { reason })?;
@@ -548,21 +587,62 @@ impl RoomTask {
         Ok(())
     }
 
+    /// Sets the room up for another game, or none: whatever was on the table
+    /// goes, and everyone gets up.
+    fn choose_game(&mut self, member: MemberId, pack: Option<&str>) -> Result<(), Refusal> {
+        if member != self.host {
+            return Err(Refusal::NotHost);
+        }
+        let pack = match pack {
+            Some(id) => Some(self.app.packs.get(id).ok_or(Refusal::NoSuchPack)?),
+            None => None,
+        };
+        if let Some(game) = self.game.take() {
+            self.played = game.number();
+        }
+        self.options = default_options(pack.as_deref());
+        self.pack = pack;
+        self.stage = Stage::Lobby;
+        for m in self.members.values_mut() {
+            m.seat = None;
+            m.sent = None;
+        }
+        let message = self.game_message();
+        for c in self.members.values().filter_map(|m| m.connection.as_ref()) {
+            c.send(&message);
+        }
+        self.members_changed = true;
+        Ok(())
+    }
+
+    /// Back to the room from the game on the table, with everyone where they sat.
+    fn end_game(&mut self, member: MemberId) -> Result<(), Refusal> {
+        if member != self.host {
+            return Err(Refusal::NotHost);
+        }
+        if self.stage == Stage::Lobby {
+            return Err(Refusal::NotNow);
+        }
+        self.stage = Stage::Lobby;
+        self.members_changed = true;
+        Ok(())
+    }
+
     fn start(&mut self, member: MemberId) -> Result<(), Refusal> {
         self.host_between_games(member)?;
+        let pack = Arc::clone(self.pack.as_ref().ok_or(Refusal::NotNow)?);
         let seated: Vec<(String, String)> = self
             .members
             .values()
             .filter_map(|m| Some((m.seat.clone()?, m.nickname.clone())))
             .collect();
-        if (seated.len() as u32) < self.pack.info.min_players.max(1) {
+        if (seated.len() as u32) < pack.info.min_players.max(1) {
             return Err(Refusal::NotEnoughPlayers);
         }
         let broken = |e: &dyn std::fmt::Display| Refusal::Broken {
             reason: e.to_string(),
         };
-        let pack =
-            Pack::load(&self.pack.source, self.app.settings.script).map_err(|e| broken(&e))?;
+        let pack = Pack::load(&pack.source, self.app.settings.script).map_err(|e| broken(&e))?;
         let rules = pack.rules.map(|r| Box::new(r) as Box<dyn Rules>);
         let (seats, players) = seated.into_iter().unzip();
         let config = RoomConfig {
@@ -573,7 +653,7 @@ impl RoomTask {
             enforce: self.rules,
         };
         let room = Room::new(pack.manifest, rules, config).map_err(|e| broken(&e))?;
-        let before = self.game.as_ref().map_or(0, Game::number);
+        let before = self.game.as_ref().map_or(self.played, Game::number);
         self.game = Some(Game {
             room,
             started: Instant::now(),
@@ -741,6 +821,12 @@ impl RoomTask {
             }
         }
     }
+}
+
+/// A game's options as its manifest has them by default; none without a game.
+fn default_options(pack: Option<&PackSource>) -> Map<String, Value> {
+    pack.and_then(|p| p.manifest.options_with_defaults(&Map::new()).ok())
+        .unwrap_or_default()
 }
 
 /// An action with this seat's aliases, in the engine's ids.

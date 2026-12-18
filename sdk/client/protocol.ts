@@ -2,6 +2,7 @@
 //   UPDATE_TYPES=1 cargo test -p opentabletop-protocol --test typescript
 
 import type {
+  Asset,
   GameRecord,
   GameResult,
   Location,
@@ -34,7 +35,7 @@ turn?: number, } | { "kind": "flip", object: string, } | { "kind": "roll", dice:
  * with the same `id`: [`ServerMessage::Accepted`], [`ServerMessage::Refused`],
  * [`ServerMessage::Hints`] or [`ServerMessage::Pong`].
  */
-export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "set_rules", id: number, rules: boolean, } | { "type": "start", id: number, } | { "type": "act", id: number, 
+export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "set_rules", id: number, rules: boolean, } | { "type": "start", id: number, } | { "type": "choose_game", id: number, pack: string | null, } | { "type": "end_game", id: number, } | { "type": "act", id: number, 
 /**
  * The game this is for, from [`ServerMessage::Update`].
  */
@@ -96,7 +97,11 @@ here: boolean, seat: string | null, };
 /**
  * Opens a room for a game, with its first member, who is its host.
  */
-export type NewRoom = { pack: string, nickname: string, };
+export type NewRoom = { 
+/**
+ * The game to set the room up for. Missing, the host chooses one inside.
+ */
+pack?: string, nickname: string, };
 
 /**
  * A game the server has.
@@ -109,12 +114,20 @@ id: string, name: string, version: string, seats: SeatDef[],
 /**
  * How many seats must be taken to start.
  */
-minPlayers: number, options: Record<string, OptionDef>, };
+minPlayers: number, options: Record<string, OptionDef>, 
+/**
+ * The pack's art, as its manifest declares it.
+ */
+assets: Record<string, Asset>, 
+/**
+ * Where the server has each asset, by name: as in `ServerMessage::Game`.
+ */
+assetUrls: { [key in string]: string }, };
 
 /**
  * Why a request changed nothing.
  */
-export type Refusal = { "kind": "malformed" } | { "kind": "too_fast" } | { "kind": "not_host" } | { "kind": "not_now" } | { "kind": "not_seated" } | { "kind": "no_such_seat" } | { "kind": "seat_taken" } | { "kind": "not_enough_players" } | { "kind": "stale_game" } | { "kind": "no_such_object" } | { "kind": "bad_options", reason: string, } | { "kind": "rules", reason: string, } | { "kind": "broken", reason: string, };
+export type Refusal = { "kind": "malformed" } | { "kind": "too_fast" } | { "kind": "not_host" } | { "kind": "not_now" } | { "kind": "not_seated" } | { "kind": "no_such_seat" } | { "kind": "seat_taken" } | { "kind": "no_such_pack" } | { "kind": "not_enough_players" } | { "kind": "stale_game" } | { "kind": "no_such_object" } | { "kind": "bad_options", reason: string, } | { "kind": "rules", reason: string, } | { "kind": "broken", reason: string, };
 
 /**
  * One throw of dice still in the air.
@@ -136,17 +149,43 @@ frameMs: number,
 paths: Array<Array<Pose>>, };
 
 /**
+ * A look into a room without joining it: what `GET /api/rooms/{code}` gives.
+ */
+export type RoomInfo = { 
+/**
+ * The room's code, as it should be shown.
+ */
+code: string, 
+/**
+ * The game's name, or `null` while the host chooses one.
+ */
+game: string | null, stage: Stage, 
+/**
+ * The host's nickname.
+ */
+host: string, 
+/**
+ * Everyone's nickname, in the order they joined.
+ */
+members: Array<string>, 
+/**
+ * Whether there's no room for anyone else.
+ */
+full: boolean, };
+
+/**
  * What the server sends.
  */
 export type ServerMessage = { "type": "welcome", you: number, 
 /**
  * The room's code, as it should be shown.
  */
-code: string, 
+code: string, } | { "type": "game", 
 /**
- * How to draw the game: zones, prototypes, assets.
+ * How to draw the game: zones, prototypes, assets. `null` while the
+ * host chooses one.
  */
-manifest: Manifest, 
+manifest: Manifest | null, 
 /**
  * Where the pack's assets are, by name: the ones the server has.
  * Anything whose asset isn't here, the client draws itself.

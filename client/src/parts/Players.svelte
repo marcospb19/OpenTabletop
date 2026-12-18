@@ -1,0 +1,137 @@
+<script lang="ts">
+  // During a game: who plays which side, whose turn it is, and who spectates.
+  import type { Room } from "../lib/room.svelte";
+  import Avatar from "./Avatar.svelte";
+
+  let { room }: { room: Room } = $props();
+
+  const manifest = $derived(room.manifest!);
+  const inGame = $derived(new Set(Object.keys(room.view?.players ?? {})));
+  const active = $derived(new Set(room.view?.active ?? []));
+  const playerIn = (seat: string) => room.members.find((m) => m.seat === seat);
+  const spectators = $derived(room.members.filter((m) => !m.seat));
+  const playing = $derived(room.stage === "playing");
+  /** A side left empty mid-game can be taken over, by someone not playing. */
+  const canTake = (seat: string) => playing && !playerIn(seat) && inGame.has(seat) && !room.me?.seat;
+</script>
+
+<section class="chit players">
+  <h3 class="eyebrow">Players</h3>
+  <ul>
+    {#each manifest.seats.filter((s) => inGame.has(s.id) || !playing) as seat (seat.id)}
+      {@const who = playerIn(seat.id)}
+      {@const turn = playing && active.has(seat.id)}
+      <li class:turn style:--seat={seat.color}>
+        {#if who}
+          <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} />
+        {:else}
+          <span class="nobody"></span>
+        {/if}
+        <span class="names">
+          <b class:away={who && !who.here}>
+            {who?.nickname ?? room.view?.players[seat.id] ?? "Open"}{#if who?.id === room.you}<span class="you">(you)</span>{/if}
+          </b>
+          <small>{seat.name}{#if who && !who.here} · away{/if}</small>
+        </span>
+        {#if turn}
+          <span class="to-move">{who?.id === room.you ? "Your turn" : "To move"}</span>
+        {:else if canTake(seat.id)}
+          <button class="btn small brass" onclick={() => room.sit(seat.id)}>Take over</button>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+  {#if spectators.length}
+    <p class="spectating" title={spectators.map((m) => m.nickname).join(", ")}>
+      <span class="faces">
+        {#each spectators.slice(0, 4) as m (m.id)}<Avatar name={m.nickname} size={20} away={!m.here} />{/each}
+      </span>
+      {spectators.length} spectating{#if !room.me?.seat}, including you{/if}
+    </p>
+  {/if}
+</section>
+
+<style>
+  .players {
+    padding: 0.85rem 0.9rem 0.8rem;
+    display: grid;
+    gap: 0.55rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 10px;
+    transition: background 0.2s;
+  }
+  li.turn {
+    background: color-mix(in srgb, var(--brass) 18%, #fff);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brass) 70%, transparent);
+  }
+  .nobody {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px dashed var(--seat);
+    opacity: 0.6;
+  }
+  .names {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .names b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .names small {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+  .away {
+    color: var(--muted);
+  }
+  .you {
+    margin-left: 0.25em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .to-move {
+    flex: none;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    background: var(--brass);
+    color: #2b1d05;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .spectating {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.5rem 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .faces {
+    display: inline-flex;
+  }
+  .faces :global(.avatar + .avatar) {
+    margin-left: -6px;
+  }
+</style>

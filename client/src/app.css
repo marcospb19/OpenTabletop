@@ -1,17 +1,39 @@
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/figtree";
+
 :root {
-  color-scheme: dark;
-  --bg: #15191d;
-  --panel: rgba(24, 28, 33, 0.88);
-  --line: rgba(255, 255, 255, 0.12);
-  --text: #eceae4;
-  --muted: #9aa0a6;
-  --accent: #7cf29c;
-  --bad: #ff7b72;
-  --good: #7cf29c;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 15px;
-  color: var(--text);
-  background: var(--bg);
+  color-scheme: light;
+  --felt: #1d5c40;
+  --felt-deep: #113a28;
+  --felt-dark: #0b2a1c;
+  --wood: #6b4426;
+  --walnut: #3b2617;
+  --paper: #fbf6ea;
+  --paper-2: #f3ecdc;
+  --paper-3: #e7dec9;
+  --ink: #1f1b16;
+  --ink-2: #4a4238;
+  --muted: #7a6f60;
+  --line: rgba(31, 27, 22, 0.12);
+  --line-strong: rgba(31, 27, 22, 0.22);
+  --red: #c8373b;
+  --red-deep: #a32a2e;
+  --brass: #e3ad3f;
+  --brass-deep: #b98520;
+  --good: #2f8a55;
+  --bad: #c8373b;
+  --lift: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 40px -18px rgba(5, 20, 12, 0.65),
+    0 4px 10px -4px rgba(5, 20, 12, 0.35);
+  --lift-small: 0 8px 18px -10px rgba(5, 20, 12, 0.6), 0 2px 4px -2px rgba(5, 20, 12, 0.3);
+  --display: "Fraunces Variable", Georgia, serif;
+  --body: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--felt-deep);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -25,52 +47,311 @@ body,
   height: 100%;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+/* Felt: a cloth's grain, light from above, darker at the edges. */
+.felt {
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 0%, rgba(255, 255, 255, 0.1), transparent 60%),
+    radial-gradient(ellipse 140% 120% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.35)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--felt), var(--felt-deep));
+  background-attachment: fixed;
+}
+
+/* ---------- Buttons ---------- */
+
 button {
   font: inherit;
   color: inherit;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.45em 0.9em;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
+.btn {
+  --c: var(--paper);
+  --t: var(--ink);
+  --edge: var(--line-strong);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 40px;
+  padding: 0.5em 1.1em;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--t);
+  font-weight: 650;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 0 rgba(31, 27, 22, 0.12);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background 0.12s ease,
+    filter 0.12s ease;
 }
-
-button:disabled {
-  opacity: 0.45;
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 4px 10px -4px rgba(31, 27, 22, 0.35);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+}
+.btn:disabled {
   cursor: default;
+  opacity: 0.5;
 }
 
-button.primary {
-  background: #2f8f57;
-  border-color: #3fae6d;
+/* Like a poker chip: colour, then a dashed white ring inside it. */
+.btn.primary {
+  --c: var(--red);
+  --t: #fff;
+  --edge: var(--red-deep);
+  box-shadow:
+    inset 0 0 0 3px var(--red),
+    inset 0 0 0 4.5px rgba(255, 255, 255, 0.85),
+    0 2px 0 var(--red-deep),
+    0 8px 18px -8px rgba(120, 20, 20, 0.7);
+}
+.btn.primary:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 3px var(--red),
+    inset 0 0 0 4.5px rgba(255, 255, 255, 0.9),
+    0 3px 0 var(--red-deep),
+    0 12px 22px -8px rgba(120, 20, 20, 0.75);
+}
+.btn.primary:disabled {
+  --c: #9b8f80;
+  --edge: #857a6c;
+  box-shadow:
+    inset 0 0 0 3px #9b8f80,
+    inset 0 0 0 4.5px rgba(255, 255, 255, 0.6);
+}
+.btn.brass {
+  --c: var(--brass);
+  --t: #2b1d05;
+  --edge: var(--brass-deep);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 0 var(--brass-deep);
+}
+.btn.big {
+  min-height: 52px;
+  padding: 0.7em 1.6em;
+  font-size: 1.05rem;
+}
+.btn.small {
+  min-height: 30px;
+  padding: 0.3em 0.8em;
+  font-size: 0.85rem;
+}
+.btn.ghost {
+  --c: transparent;
+  --edge: transparent;
+  box-shadow: none;
+}
+.btn.ghost:hover:not(:disabled) {
+  --c: rgba(31, 27, 22, 0.06);
+  box-shadow: none;
+}
+/* On felt rather than paper. */
+.btn.glass {
+  --c: rgba(255, 255, 255, 0.12);
+  --t: #fff;
+  --edge: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  backdrop-filter: blur(6px);
+}
+.btn.glass:hover:not(:disabled) {
+  --c: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
 }
 
-button.primary:hover:not(:disabled) {
-  background: #38a866;
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  opacity: 0.85;
 }
+.link:hover {
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* ---------- Fields ---------- */
 
 input,
 select {
   font: inherit;
-  color: inherit;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.45em 0.7em;
+  color: var(--ink);
 }
 
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.6em 0.85em;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
+  background: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: inset 0 2px 0 rgba(31, 27, 22, 0.05);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.input::placeholder {
+  color: #a79c8c;
+  font-weight: 500;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--brass-deep);
+  box-shadow: 0 0 0 3px rgba(227, 173, 63, 0.35);
+}
+.input.code {
+  font-family: var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+select.input {
+  min-height: 38px;
+  padding: 0.35em 0.7em;
+  font-size: 0.95rem;
+}
+
+/* ---------- Card stock ---------- */
+
+/* Paper, with the thin inner line that playing cards have. */
+.paper {
+  position: relative;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 6px var(--paper),
+    inset 0 0 0 7px var(--line),
+    var(--lift);
+}
+
+/* A smaller piece of card for the table's sides. */
+.chit {
+  border-radius: 14px;
+  background: rgba(251, 246, 234, 0.96);
+  color: var(--ink);
+  box-shadow: var(--lift-small);
   backdrop-filter: blur(8px);
-  padding: 0.8rem 1rem;
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+h3.eyebrow {
+  font-family: var(--body);
+  font-variation-settings: normal;
+  line-height: 1.3;
 }
 
 .muted {
   color: var(--muted);
+}
+
+.error {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* A seat's colour: a little stack of a chip. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--seat, #999);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.55),
+    0 0 0 1px rgba(31, 27, 22, 0.35);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1em 0.45em;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 0 var(--line-strong);
+  font: 700 0.8em/1.3 var(--body);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

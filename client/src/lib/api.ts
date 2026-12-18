@@ -1,6 +1,6 @@
 // Plain HTTP: the games, and getting into a room.
 
-import type { JoinError, JoinRefused, Joined, PackInfo } from "./protocol";
+import type { JoinError, JoinRefused, Joined, PackInfo, RoomInfo } from "./protocol";
 
 export async function listPacks(): Promise<PackInfo[]> {
   const response = await fetch("/api/packs");
@@ -25,7 +25,21 @@ async function post(path: string, body: unknown): Promise<JoinResult> {
   }
 }
 
-export const openRoom = (pack: string, nickname: string) => post("/api/rooms", { pack, nickname });
+/** A room for a game, or with `null`, one where the host chooses inside. */
+export const openRoom = (pack: string | null, nickname: string) =>
+  post("/api/rooms", pack ? { pack, nickname } : { nickname });
+
+/** What's going on in a room, without joining: `null` if there's no such room. */
+export async function peekRoom(code: string): Promise<RoomInfo | null | "offline"> {
+  try {
+    const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) return "offline";
+    return await response.json();
+  } catch {
+    return "offline";
+  }
+}
 
 export const joinRoom = (code: string, nickname: string) =>
   post(`/api/rooms/${encodeURIComponent(code)}/members`, { nickname });

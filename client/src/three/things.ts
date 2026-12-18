@@ -41,7 +41,8 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, a
   );
   under.rotation.x = Math.PI / 2;
   under.position.y = -0.021;
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.04, d * 0.97), material("#f3f1ea", 0.9));
+  // Thinner than the faces are apart, so that from afar they don't fight its top.
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
   group.add(face, under, edge);
   return group;
 }
@@ -218,8 +219,9 @@ export function build(a: Appearance, proto: string | null, state: string | null,
       const scale = a.scale ?? 1;
       object = new THREE.Group();
       // The pack's model stands on its base, facing as it should; mine turn black's round.
+      // A pack's model is in metres, as glTF has it, and the table is in cm.
       const loaded = art.model(a.model);
-      if (loaded) loaded.scale.setScalar(scale);
+      if (loaded) loaded.scale.setScalar(scale * 100);
       const piece = loaded ?? model(a.model, scale);
       piece.position.y = -2.5 * scale;
       object.add(piece);

@@ -13,6 +13,7 @@ pub(crate) fn router(app: Arc<App>) -> Router {
         .route("/api/packs", get(packs))
         .route("/api/assets/{file}", get(asset))
         .route("/api/rooms", post(new_room))
+        .route("/api/rooms/{code}", get(peek_room))
         .route("/api/rooms/{code}/members", post(join_room))
         .route("/ws", get(websocket))
         .with_state(app)
@@ -44,7 +45,21 @@ async fn asset(State(app): State<Arc<App>>, Path(file): Path<String>) -> Respons
 }
 
 async fn new_room(State(app): State<Arc<App>>, Json(body): Json<NewRoom>) -> Response {
-    answer(app.open_room(&body.pack, body.nickname).await)
+    answer(app.open_room(body.pack.as_deref(), body.nickname).await)
+}
+
+/// What's going on in a room, for someone with its code deciding to join.
+async fn peek_room(State(app): State<Arc<App>>, Path(code): Path<String>) -> Response {
+    match app.peek_room(&code).await {
+        Some(info) => Json(info).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(JoinRefused {
+                error: JoinError::NoSuchRoom,
+            }),
+        )
+            .into_response(),
+    }
 }
 
 async fn join_room(

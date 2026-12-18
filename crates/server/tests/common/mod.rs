@@ -123,10 +123,26 @@ impl TestServer {
 
     pub async fn open(&self, pack: &str, nickname: &str) -> Result<Joined, JoinRefused> {
         let body = NewRoom {
-            pack: pack.into(),
+            pack: Some(pack.into()),
             nickname: nickname.into(),
         };
         self.post("/api/rooms", &body).await
+    }
+
+    /// Opens a room with no game yet.
+    pub async fn open_empty(&self, nickname: &str) -> Result<Joined, JoinRefused> {
+        let body = NewRoom {
+            pack: None,
+            nickname: nickname.into(),
+        };
+        self.post("/api/rooms", &body).await
+    }
+
+    /// A look into a room from outside: its status and what it says.
+    pub async fn peek(&self, code: &str) -> (u16, Value) {
+        let url = format!("http://{}/api/rooms/{code}", self.address);
+        let response = self.http.get(url).send().await.unwrap();
+        (response.status().as_u16(), response.json().await.unwrap())
     }
 
     pub async fn join(&self, code: &str, nickname: &str) -> Result<Joined, JoinRefused> {
@@ -248,11 +264,13 @@ impl Client {
 
     fn keep(&mut self, message: &ServerMessage, size: usize) {
         match message {
-            ServerMessage::Welcome {
-                manifest, assets, ..
-            } => {
-                self.manifest = manifest.clone();
+            ServerMessage::Game { manifest, assets } => {
+                // Another game: nothing of the last one is left.
+                self.manifest = manifest.clone().unwrap_or(Value::Null);
                 self.assets = assets.clone();
+                self.game = None;
+                self.log.clear();
+                self.other.push(message.clone());
             }
             ServerMessage::Room {
                 host,
@@ -338,6 +356,16 @@ impl Client {
     pub async fn sit(&mut self, seat: Option<&str>) -> Result<(), Refusal> {
         let seat = seat.map(str::to_owned);
         self.request(|id| ClientMessage::Sit { id, seat }).await
+    }
+
+    pub async fn choose_game(&mut self, pack: Option<&str>) -> Result<(), Refusal> {
+        let pack = pack.map(str::to_owned);
+        self.request(|id| ClientMessage::ChooseGame { id, pack })
+            .await
+    }
+
+    pub async fn end_game(&mut self) -> Result<(), Refusal> {
+        self.request(|id| ClientMessage::EndGame { id }).await
     }
 
     pub async fn start(&mut self) -> Result<(), Refusal> {

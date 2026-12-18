@@ -1,14 +1,15 @@
 <script lang="ts">
-  // The page is either the home screen or a room, by the address: `#MIRU-KAFO`.
+  // The page is the home screen, a room, or the way into one, by the address: `#MIRU-KAFO`.
   import { onDestroy } from "svelte";
   import { Room } from "./lib/room.svelte";
   import { savedSeat, tidyCode } from "./lib/seats";
   import type { Joined } from "./lib/protocol";
   import Home from "./screens/Home.svelte";
+  import Invite from "./screens/Invite.svelte";
   import RoomScreen from "./screens/RoomScreen.svelte";
 
   let room = $state<Room | null>(null);
-  /** The room in the address, for the home screen to offer. */
+  /** The room in the address, when this browser isn't in it yet. */
   let code = $state("");
 
   function enter(joined: Joined) {
@@ -27,7 +28,7 @@
     history.replaceState(null, "", location.pathname);
   }
 
-  /** Goes where the address says: a room this browser sits in, or home with its code. */
+  /** Goes where the address says: a room this browser is in, or the way into one. */
   function follow() {
     const wanted = tidyCode(location.hash.slice(1)) ?? "";
     if (room && room.joined?.code === wanted) return;
@@ -49,8 +50,10 @@
 
 {#if room}
   <RoomScreen {room} onHome={home} />
-{:else}
+{:else if code}
   {#key code}
-    <Home {code} onEnter={enter} />
+    <Invite {code} onEnter={enter} onHome={home} />
   {/key}
+{:else}
+  <Home onEnter={enter} />
 {/if}

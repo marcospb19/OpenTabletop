@@ -631,7 +631,7 @@ async fn things_put_down_loose_lie_on_what_is_under_them() {
 async fn a_packs_assets_are_served_under_their_content() {
     let server = TestServer::start().await;
     let chess = &server.room("org.tabletop.chess", &["Ana"]).await[0];
-    // The board and twelve pieces, each where the welcome says.
+    // The board and twelve pieces, each where the room says.
     assert_eq!(chess.assets.len(), 13, "{:?}", chess.assets);
     let board = &chess.assets["board"];
     assert!(
@@ -725,4 +725,89 @@ fn packs_keep_to_their_own_folders_and_files() {
         (&b"<svg/>"[..], "image/svg+xml")
     );
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[tokio::test]
+async fn the_host_chooses_the_game_inside_the_room_and_everyone_follows() {
+    let server = TestServer::start().await;
+    let joined = server.open_empty("Ana").await.unwrap();
+    let code = joined.code.clone();
+    let mut ana = Client::connect(&server, joined).await;
+    let mut ben = Client::connect(&server, server.join(&code, "Ben").await.unwrap()).await;
+    ana.until(|c| c.members.len() == 2 && c.members.iter().all(|m| m.here))
+        .await;
+    assert!(ana.manifest.is_null());
+    assert_eq!(ana.stage, Some(Stage::Lobby));
+
+    // Anyone with the code may look in, without joining.
+    let (status, info) = server.peek(&code.to_lowercase()).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        info,
+        serde_json::json!({
+            "code": code, "game": null, "stage": "lobby", "host": "Ana",
+            "members": ["Ana", "Ben"], "full": false,
+        })
+    );
+    let (status, info) = server.peek("ZZZZ-ZZZZ").await;
+    assert_eq!(
+        (status, &info["error"]),
+        (404, &serde_json::json!("no_such_room"))
+    );
+
+    // Without a game there's nowhere to sit and nothing to start.
+    assert_eq!(ben.sit(Some("white")).await, Err(Refusal::NoSuchSeat));
+    assert_eq!(ana.start().await, Err(Refusal::NotNow));
+    assert_eq!(
+        ben.choose_game(Some("org.tabletop.chess")).await,
+        Err(Refusal::NotHost)
+    );
+    assert_eq!(
+        ana.choose_game(Some("org.tabletop.nope")).await,
+        Err(Refusal::NoSuchPack)
+    );
+
+    // The host chooses; everyone is told, and can sit.
+    assert_eq!(ana.choose_game(Some("org.tabletop.chess")).await, Ok(()));
+    ben.until(|c| c.manifest["name"] == "Chess").await;
+    assert!(ben.assets.contains_key("board"));
+    assert_eq!(server.peek(&code).await.1["game"], "Chess");
+    assert_eq!(ana.sit(Some("white")).await, Ok(()));
+    assert_eq!(ben.sit(Some("black")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    ben.until(|c| c.game.is_some()).await;
+    assert_eq!(ben.game_number(), 1);
+
+    // The host takes everyone back to the room, in their seats.
+    assert_eq!(ben.end_game().await, Err(Refusal::NotHost));
+    assert_eq!(ana.end_game().await, Ok(()));
+    ben.until(|c| c.stage == Some(Stage::Lobby)).await;
+    assert!(ben.members.iter().all(|m| m.seat.is_some()));
+    assert_eq!(ana.end_game().await, Err(Refusal::NotNow));
+    assert_eq!(ana.start().await, Ok(()));
+    ben.until(|c| c.game.as_ref().is_some_and(|g| g.game == 2))
+        .await;
+
+    // Another game, mid-match: the table and the seats go with the old one.
+    assert_eq!(
+        ana.choose_game(Some("org.tabletop.goofspiel")).await,
+        Ok(())
+    );
+    ben.until(|c| c.manifest["name"] == "Goofspiel" && c.stage == Some(Stage::Lobby))
+        .await;
+    assert!(ben.game.is_none());
+    assert!(ben.members.iter().all(|m| m.seat.is_none()));
+    assert_eq!(ben.sit(Some("white")).await, Err(Refusal::NoSuchSeat));
+    assert_eq!(ana.sit(Some("p1")).await, Ok(()));
+    assert_eq!(ben.sit(Some("p2")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    // Games are counted in the room, whatever they were.
+    ben.until(|c| c.game.as_ref().is_some_and(|g| g.game == 3))
+        .await;
+
+    // And back to choosing.
+    assert_eq!(ana.choose_game(None).await, Ok(()));
+    ben.until(|c| c.manifest.is_null() && c.stage == Some(Stage::Lobby))
+        .await;
+    assert!(server.peek(&code).await.1["game"].is_null());
 }

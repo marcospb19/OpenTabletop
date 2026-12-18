@@ -50,6 +50,11 @@ pub struct PackInfo {
     pub min_players: u32,
     #[cfg_attr(feature = "ts", ts(type = "Record<string, OptionDef>"))]
     pub options: Value,
+    /// The pack's art, as its manifest declares it.
+    #[cfg_attr(feature = "ts", ts(type = "Record<string, Asset>"))]
+    pub assets: Value,
+    /// Where the server has each asset, by name: as in `ServerMessage::Game`.
+    pub asset_urls: BTreeMap<String, String>,
 }
 
 /// Opens a room for a game, with its first member, who is its host.
@@ -57,8 +62,28 @@ pub struct PackInfo {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct NewRoom {
-    pub pack: String,
+    /// The game to set the room up for. Missing, the host chooses one inside.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub pack: Option<String>,
     pub nickname: String,
+}
+
+/// A look into a room without joining it: what `GET /api/rooms/{code}` gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RoomInfo {
+    /// The room's code, as it should be shown.
+    pub code: String,
+    /// The game's name, or `null` while the host chooses one.
+    pub game: Option<String>,
+    pub stage: Stage,
+    /// The host's nickname.
+    pub host: String,
+    /// Everyone's nickname, in the order they joined.
+    pub members: Vec<String>,
+    /// Whether there's no room for anyone else.
+    pub full: bool,
 }
 
 /// Asks to join a room. Everyone joins as a spectator, then takes a seat.
@@ -124,6 +149,13 @@ pub enum ClientMessage {
     SetRules { id: u32, rules: bool },
     /// Start a match with whoever is seated. Host only, between games.
     Start { id: u32 },
+    /// Set the room up for another game, or with `null`, for none while the
+    /// host chooses. Host only, at any time: a game being played ends, and
+    /// everyone gets up.
+    ChooseGame { id: u32, pack: Option<String> },
+    /// Stop the game being played, or the one just finished, and go back to
+    /// the room. Host only. Players keep their seats.
+    EndGame { id: u32 },
     Act {
         id: u32,
         /// The game this is for, from [`ServerMessage::Update`].
@@ -177,14 +209,20 @@ pub enum ServerMessage {
         you: MemberId,
         /// The room's code, as it should be shown.
         code: String,
-        /// How to draw the game: zones, prototypes, assets.
-        #[cfg_attr(feature = "ts", ts(type = "Manifest"))]
-        manifest: Value,
+    },
+    /// The game the room is set up for. After the welcome, and whenever the
+    /// host chooses another: then everything about the last one is gone, the
+    /// table and the seats too.
+    Game {
+        /// How to draw the game: zones, prototypes, assets. `null` while the
+        /// host chooses one.
+        #[cfg_attr(feature = "ts", ts(type = "Manifest | null"))]
+        manifest: Option<Value>,
         /// Where the pack's assets are, by name: the ones the server has.
         /// Anything whose asset isn't here, the client draws itself.
         assets: BTreeMap<String, String>,
     },
-    /// Who is in the room and where they sit. After the welcome, and after every
+    /// Who is in the room and where they sit. After the game, and after every
     /// change.
     Room {
         /// Who may choose options and start.
@@ -324,7 +362,7 @@ pub struct Member {
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Stage {
-    /// No match yet: take seats, choose options.
+    /// No match yet: choose the game, take seats, choose options.
     Lobby,
     Playing,
     /// The last match is over. Seats and options may change before the next.
@@ -347,6 +385,8 @@ pub enum Refusal {
     NotSeated,
     NoSuchSeat,
     SeatTaken,
+    /// The server has no game by that id.
+    NoSuchPack,
     NotEnoughPlayers,
     /// The request names a game that has ended.
     StaleGame,

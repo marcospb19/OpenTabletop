@@ -14,7 +14,7 @@ const SVG_SIDE = 2048;
 type Loading<T> = { done: false } | { done: true; value: T | null };
 
 export class Assets {
-  readonly #manifest: Manifest;
+  readonly #manifest: Pick<Manifest, "assets">;
   readonly #urls: Record<string, string>;
   readonly #changed: () => void;
   readonly #images = new Map<string, Loading<THREE.Texture>>();
@@ -23,7 +23,7 @@ export class Assets {
   #disposed = false;
 
   /** `changed` is called whenever something has come in. */
-  constructor(manifest: Manifest, urls: Record<string, string>, changed: () => void) {
+  constructor(manifest: Pick<Manifest, "assets">, urls: Record<string, string>, changed: () => void) {
     this.#manifest = manifest;
     this.#urls = urls;
     this.#changed = changed;

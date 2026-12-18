@@ -9,7 +9,7 @@
 {#if node.kind === "text"}
   <p class="text {node.tone ?? 'normal'}">{node.text}</p>
 {:else if node.kind === "button"}
-  <button class:primary={node.primary} disabled={node.disabled} onclick={() => press(node.id)}>{node.label}</button>
+  <button class="btn" class:primary={node.primary} disabled={node.disabled} onclick={() => press(node.id)}>{node.label}</button>
 {:else if node.kind === "row"}
   <div class="row">
     {#each node.children as child, i (i)}
@@ -49,6 +49,7 @@
   }
   .muted {
     color: var(--muted);
+    font-size: 0.9rem;
   }
   .strong {
     font-weight: 700;
@@ -72,19 +73,27 @@
   }
   th,
   td {
-    padding: 0.2rem 0.5rem;
+    padding: 0.3rem 0.5rem;
     border-bottom: 1px solid var(--line);
     text-align: left;
   }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
   th {
     color: var(--muted);
-    font-weight: 600;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
   .number {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  td :global(button) {
-    padding: 0.15em 0.6em;
+  td :global(.btn) {
+    min-height: 28px;
+    padding: 0.2em 0.7em;
+    font-size: 0.82rem;
   }
 </style>

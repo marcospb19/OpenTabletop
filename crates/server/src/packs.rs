@@ -126,12 +126,22 @@ impl Packs {
                     .get("options")
                     .cloned()
                     .unwrap_or_else(|| Value::Object(Default::default())),
+                assets: pack
+                    .manifest_json
+                    .get("assets")
+                    .cloned()
+                    .unwrap_or_else(|| Value::Object(Default::default())),
+                asset_urls: BTreeMap::new(),
             };
             let assets = match root {
                 Some(root) => packs.read_assets(name, &pack.manifest_json, root)?,
                 None => BTreeMap::new(),
             };
             let id = info.id.clone();
+            let info = PackInfo {
+                asset_urls: assets.clone(),
+                ..info
+            };
             let entry = PackSource {
                 source: source.into(),
                 manifest: pack.manifest,
