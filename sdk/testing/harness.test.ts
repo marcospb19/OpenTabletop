@@ -148,11 +148,25 @@ test("the engine's own refusals come before the rules", () => {
   assert.match(reason(h.move("b", handOf(h, "hand-a")[0]!, { zone: "table" })), /someone else's hand/);
   assert.match(reason(h.move("a", token(h), { zone: "grid", cell: { col: 2, row: 0 } })), /isn't a square/, "masked cell");
   assert.match(reason(h.move("a", token(h), { zone: "grid" })), /isn't a square/, "no cell");
+  assert.match(reason(h.move("a", token(h), { zone: "deck", cell: { col: 0, row: 0 } })), /isn't a square/, "a cell in a pile");
+  assert.match(reason(h.move("a", token(h), { zone: "nowhere" } as never)), /no such place/);
+  assert.match(reason(h.move("a", "o999" as ObjectId, { zone: "table" })), /No such object/);
   assert.match(reason(h.press("b", "arm")), /no "arm" button/, "not shown to b");
   assert.match(reason(h.press("a", "off")), /no "off" button/, "shown but disabled");
   assert.match(reason(h.act({ kind: "roll", seat: "a", dice: [token(h)] })), /Only dice/);
+  assert.match(reason(h.act({ kind: "roll", seat: "a", dice: [] })), /Only dice/);
+  assert.match(reason(h.act({ kind: "roll", seat: "a", dice: [dice(h)[0]!, dice(h)[0]!] })), /only be thrown once/);
   assert.match(reason(h.move("c" as never, token(h), { zone: "table" })), /aren't seated/);
   assert.deepEqual(h.state.seen, [], "the rules never heard of any of it");
+});
+
+test("flipping follows the same rules as taking", () => {
+  const h = harness(game);
+  const bottom = h.table.pile("deck").objects[0]!.id;
+  const mine = handOf(h, "hand-a")[0]!;
+  assert.match(reason(h.act({ kind: "flip", seat: "a", object: bottom })), /top of a pile/);
+  assert.match(reason(h.act({ kind: "flip", seat: "b", object: mine })), /someone else's hand/);
+  assert.ok(h.act({ kind: "flip", seat: "a", object: mine }).ok);
 });
 
 test("the engine fills in `from`; whatever the client says is ignored", () => {
@@ -198,6 +212,40 @@ test("zones turn faces as objects arrive", () => {
 });
 
 // ---------------------------------------------------------------- transactions
+
+test("only its owner sees how a hand is ordered", () => {
+  const h = harness(game);
+  const [one] = handOf(h, "hand-a");
+  const inHand = (v: "a" | "b" | null) =>
+    h
+      .view(v)
+      .filter((o) => "zone" in o.location && o.location.zone === "hand-a")
+      .map((o) => o.location);
+  assert.deepEqual(inHand("b"), [{ zone: "hand-a" }, { zone: "hand-a" }]);
+  assert.deepEqual(inHand(null), inHand("b"), "spectators neither");
+  assert.deepEqual(
+    inHand("a").map((l) => ("index" in l ? l.index : -1)).sort(),
+    [0, 1],
+  );
+  // Sorting the hand changes nothing anyone else sees.
+  const before = JSON.stringify([h.view("b"), h.view(null)]);
+  assert.ok(h.move("a", one!, { zone: "hand-a", index: 1 }).ok);
+  assert.equal(JSON.stringify([h.view("b"), h.view(null)]), before);
+});
+
+test("to anyone but its owner, a hand is a bag: what enters it can't be followed", () => {
+  const h = harness(game);
+  const [one, two] = handOf(h, "hand-a");
+  // A card leaves the hand face down, unseen by b throughout, and comes back.
+  assert.ok(h.move("a", one!, { zone: "deck" }).ok);
+  const outside = h.aliasOf("b", one!);
+  assert.ok(h.move("a", one!, { zone: "hand-a" }).ok);
+  const theirs = [h.aliasOf("b", one!), h.aliasOf("b", two!)];
+  assert.ok(!theirs.includes(outside), "b can't tell which one came back");
+  // Sorting it doesn't change anyone's aliases.
+  assert.ok(h.move("a", one!, { zone: "hand-a", index: 0 }).ok);
+  assert.deepEqual([h.aliasOf("b", one!), h.aliasOf("b", two!)], theirs);
+});
 
 test("a rejection after perform rolls everything back", () => {
   const h = harness(game);
@@ -401,4 +449,48 @@ test("players sit in seats; the rules see both", () => {
   const h = harness(game, { players: ["ana", "ben"] });
   assert.deepEqual(h.players, { a: "ana", b: "ben" });
   assert.deepEqual(h.active, ["a"]);
+});
+
+test("aliases and the order of a view say nothing about engine ids", () => {
+  // Face-down cards spawned in a known order, then shuffled: neither their new
+  // aliases nor the order of the view may follow the spawn order, which packs know.
+  const shuffler = defineGame(manifest, {
+    setup({ table }) {
+      for (let i = 0; i < 12; i++) table.spawn("x", { zone: "deck" });
+      return {};
+    },
+    handle(_, ctx) {
+      ctx.table.shuffle("deck");
+    },
+    ui: () => [{ id: "p", place: "bottom", body: [button("go", "Go")] }],
+  });
+  const h = harness(shuffler);
+  assert.ok(h.press("a", "go").ok);
+  const byId = h.table
+    .pile("deck")
+    .objects.map((o) => o.id)
+    .sort((x, y) => Number(x.slice(1)) - Number(y.slice(1)));
+  const aliases = byId.map((id) => h.aliasOf("a", id));
+  assert.notDeepEqual(aliases, [...aliases].sort(), "aliases don't increase with engine ids");
+  const view = h.view("a").map((o) => o.id);
+  assert.deepEqual(view, [...view].sort(), "a view is listed in alias order");
+});
+
+test("a broken setup is reported", () => {
+  const stranger = defineGame(manifest, {
+    setup({ setActive }) {
+      setActive(["z" as "a"]);
+      return {};
+    },
+  });
+  const array = defineGame(manifest, { setup: () => [] as never });
+  const masked = defineGame(manifest, {
+    setup({ table }) {
+      table.spawn("token", { zone: "grid", cell: { col: 2, row: 0 } });
+      return {};
+    },
+  });
+  assert.throws(() => harness(stranger), /isn't seated/);
+  assert.throws(() => harness(array), /JSON object/);
+  assert.throws(() => harness(masked), /not a usable cell/);
 });

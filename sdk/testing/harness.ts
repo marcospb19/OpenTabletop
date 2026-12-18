@@ -111,6 +111,8 @@ class Store implements Table<Names> {
   rolling: { seat: string; dice: ObjectId[] }[] = [];
   /** Who is acting, for `roll`. */
   actor = "";
+  /** Whether dice were thrown since the harness last cleared this: a reveal. */
+  rolled = false;
   /** Objects shuffled since views were last refreshed. */
   shuffled: ObjectId[] = [];
 
@@ -240,7 +242,14 @@ class Store implements Table<Names> {
   seenBy(seat: string | null): ReadonlyTable<Names, SeenObject> {
     const hidden = (o: Obj) => !this.visibleTo(o, seat);
     return this.reader((o): SeenObject => {
-      const s = this.snapshot(o);
+      let s = this.snapshot(o);
+      // A hand's order is its owner's business: anyone else sees only that an
+      // object is in the hand, not where. Otherwise sorting your hand, or the
+      // place you took a card from, could give it away.
+      if (o.where.kind === "list") {
+        const z = this.zone(o.where.zone);
+        if (z.kind === "hand" && z.owner !== seat) s = { ...s, location: { zone: o.where.zone } };
+      }
       return hidden(o) ? { ...s, proto: null, state: null, value: null } : s;
     }, hidden);
   }
@@ -275,6 +284,7 @@ class Store implements Table<Names> {
     const z = this.zone(to.zone);
     if (z.kind === "grid") {
       if (!("cell" in to)) throw new EngineError(`a move into grid "${to.zone}" needs a cell`);
+      if (!this.usable(to.zone, to.cell)) throw new EngineError(`(${to.cell.col}, ${to.cell.row}) is not a usable cell of grid "${to.zone}"`);
       o.where = { kind: "cell", zone: to.zone, cell: to.cell, seq: this.seq++ };
       return;
     }
@@ -347,7 +357,10 @@ class Store implements Table<Names> {
       if (this.inFlight(id)) throw new EngineError(`${id} is already rolling`);
       this.get(id).value = null;
     }
-    if (dice.length) this.rolling.push({ seat: this.actor, dice: [...dice] });
+    if (dice.length) {
+      this.rolling.push({ seat: this.actor, dice: [...dice] });
+      this.rolled = true;
+    }
   }
 }
 
@@ -403,6 +416,9 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   const rules = opts.enforce === false ? undefined : game.rules;
   const seats: Seat[] = opts.seats ?? manifest.seats.map((s) => s.id);
   const random = seededRandom(opts.seed ?? 1);
+  // Where dice land when nothing is rigged. On the server, physics decides; it
+  // never draws from the game's generator, so neither does this.
+  const physics = seededRandom(((opts.seed ?? 1) ^ 0x9e3779b9) >>> 0);
   const autoDice = (opts.dice ?? "auto") === "auto";
 
   // The table's options, checked against their choices.
@@ -480,6 +496,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     table,
     random,
     setActive: (s: readonly Seat[]) => {
+      const stranger = s.find((x) => !seats.includes(x));
+      if (stranger !== undefined) throw new EngineError(`setActive: "${stranger}" isn't seated`);
       active = [...s];
     },
   });
@@ -495,6 +513,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     resetAliases();
     for (const s of manifest.objects ?? []) store.spawn(s.proto, s.at, s);
     state = (game.rules ? game.rules.setup({ ...base(), ...commands() }) : {}) as S;
+    if (typeof state !== "object" || state === null || Array.isArray(state)) throw new EngineError("setup: the state must be a JSON object");
     refreshAliases();
   }
 
@@ -510,21 +529,27 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   // an object gets a new alias for a seat whenever its face stops being visible to
   // that seat, or it is shuffled. Otherwise a player could follow a card they once
   // saw into the stock, or through a shuffle, by its id.
+  //
+  // Aliases are opaque, from a generator of their own (aliasing never changes the
+  // game's random numbers), never a counter: a counter handed out in engine-id order
+  // would let a client match a reshuffled deck's new aliases to the order the cards
+  // were spawned in, which packs usually know. Views are listed in alias order for
+  // the same reason.
 
   const viewers: (Seat | null)[] = [...seats, null];
+  const aliasRandom = seededRandom(((opts.seed ?? 1) ^ 0xa11a5e5d) >>> 0);
   let aliases = new Map<Seat | null, Map<ObjectId, string>>();
   let wasVisible = new Map<Seat | null, Set<ObjectId>>();
-  let nextAlias = 0;
+  let wasInHands = new Map<Seat | null, Map<ObjectId, string>>();
 
   function resetAliases() {
     aliases = new Map(viewers.map((v) => [v, new Map()]));
     wasVisible = new Map(viewers.map((v) => [v, new Set()]));
+    wasInHands = new Map(viewers.map((v) => [v, new Map()]));
   }
 
   function aliasOf(viewer: Seat | null, id: ObjectId): string {
-    const m = aliases.get(viewer)!;
-    if (!m.has(id)) m.set(id, `v${nextAlias++}`);
-    return m.get(id)!;
+    return aliases.get(viewer)!.get(id)!;
   }
 
   /** Brings aliases up to date. Returns whether anything was revealed or shuffled. */
@@ -538,6 +563,29 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       for (const id of before) if (!now.has(id)) m.delete(id);
       for (const id of now) if (!before.has(id)) revealed = true;
       for (const id of shuffled) m.delete(id);
+      for (const id of [...m.keys()]) if (!store.objs.has(id)) m.delete(id);
+      // To anyone but its owner, a hand is a bag: whenever an object enters it,
+      // every object in it gets a new alias for them. Otherwise they could tell a
+      // card that went back into a hand from the rest, and see when it comes out.
+      const inHands = new Map<ObjectId, string>();
+      for (const o of store.objs.values()) {
+        if (o.where.kind !== "list") continue;
+        const z = store.zone(o.where.zone);
+        if (z.kind === "hand" && z.owner !== v) inHands.set(o.id, o.where.zone);
+      }
+      const was = wasInHands.get(v)!;
+      const entered = new Set([...inHands].filter(([id, zone]) => was.get(id) !== zone).map(([, zone]) => zone));
+      for (const [id, zone] of inHands) if (entered.has(zone)) m.delete(id);
+      wasInHands.set(v, inHands);
+      const taken = new Set(m.values());
+      for (const id of store.objs.keys()) {
+        if (m.has(id)) continue;
+        let alias: string;
+        do alias = aliasRandom.int(0, 0xffffffff).toString(16).padStart(8, "0");
+        while (taken.has(alias));
+        taken.add(alias);
+        m.set(id, alias);
+      }
       wasVisible.set(v, now);
     }
     return revealed;
@@ -579,19 +627,23 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     if (intent.kind === "roll") {
       if (!intent.dice.length || !intent.dice.every((d) => store.objs.has(d) && store.isDie(d))) return "Only dice can be rolled.";
       if (intent.dice.some((d) => store.inFlight(d))) return "Those dice are still rolling.";
+      if (new Set(intent.dice).size !== intent.dice.length) return "Each die can only be thrown once.";
     }
-    if (intent.kind === "move") {
+    if (intent.kind === "move" || intent.kind === "flip") {
+      // Turning something over is touching it, just like taking it.
       const o = store.get(intent.object);
       if (o.where.kind === "list") {
         const z = store.zone(o.where.zone);
         if (z.kind === "pile" && store.lists.get(o.where.zone)!.at(-1) !== o.id) return "Only the top of a pile can be taken.";
         if (z.kind === "hand" && (z.takeBy ?? "owner") === "owner" && z.owner !== intent.seat) return "That's someone else's hand.";
       }
+    }
+    if (intent.kind === "move" && "zone" in intent.to) {
       const to = intent.to;
-      if ("zone" in to) {
-        const z = store.zone(to.zone);
-        if (z.kind === "grid" && (!("cell" in to) || !store.usable(to.zone, to.cell))) return "That isn't a square of the grid.";
-      }
+      const z = manifest.zones[to.zone];
+      if (!z) return "There's no such place.";
+      const fits = z.kind === "grid" ? "cell" in to && store.usable(to.zone, to.cell) : !("cell" in to);
+      if (!fits) return "That isn't a square of the grid.";
     }
     if (intent.kind === "button") {
       const shown = buttonsIn(rules?.ui?.(intent.seat, viewCtx(intent.seat)) ?? []).find((b) => b.id === intent.button);
@@ -619,6 +671,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   function transaction(intent: Intent<N>, prepare: () => void, act: () => void): Verdict & { provisional?: boolean; revealed?: boolean } {
     const before = snap();
     random.used = false;
+    store.rolled = false;
     let provisional = !rules?.handle; // a sandbox can take back anything
     let performed = false;
     const perform = () => {
@@ -649,6 +702,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
           },
           end: (r) => {
             if (result) throw new EngineError("the game has already ended");
+            const stranger = [...r.winners, ...Object.keys(r.points ?? {})].find((s) => !seats.includes(s as Seat));
+            if (stranger !== undefined) throw new EngineError(`end: "${stranger}" isn't seated`);
             result = r;
           },
           timer: (id, ms) => {
@@ -670,7 +725,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       }
       throw e;
     }
-    const revealed = refreshAliases() || random.used || store.rolling.length > 0 || fromEngine;
+    const revealed = refreshAliases() || random.used || store.rolled || fromEngine;
 
     // Take-backs: only a provisional action, with nothing revealed and the game
     // still on, can be taken back; anything else makes everything before it final.
@@ -707,7 +762,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       const { seat, dice } = store.rolling[0]!;
       const values = dice.map((id) => {
         const a = manifest.prototypes[store.get(id).proto]!.appearance;
-        return { object: id, value: rigged.length ? rigged.shift()! : random.int(1, a.shape === "die" ? a.sides : 6) };
+        return { object: id, value: rigged.length ? rigged.shift()! : physics.int(1, a.shape === "die" ? a.sides : 6) };
       });
       transaction(
         { kind: "settled", seat: seat as Seat, dice: values },
@@ -757,7 +812,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   function clock(ms: number) {
     const until = now + ms;
     for (;;) {
-      const due = [...timers].filter(([, at]) => at <= until).sort((a, b) => a[1] - b[1])[0];
+      const due = [...timers].filter(([, at]) => at <= until).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))[0];
       if (!due || result) break;
       now = due[1];
       timers.delete(due[0]);
@@ -798,6 +853,10 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     get now() {
       return now;
     },
+    /** Throws still in the air, oldest first. */
+    get inFlight(): readonly { seat: Seat; dice: readonly ObjectId[] }[] {
+      return store.rolling.map((t) => ({ seat: t.seat as Seat, dice: [...t.dice] }));
+    },
     debugLines,
     /** Change the state directly, to set up a position in a test. */
     edit(change: (state: S) => void) {
@@ -832,10 +891,12 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     aliasOf(seat: Seat | null, object: ObjectId) {
       return aliasOf(seat, object);
     },
-    /** What `seat`'s client would be sent: aliases, and no face details it can't see. */
+    /** What `seat`'s client would be sent: aliases, no face details it can't see, in alias order. */
     view(seat: Seat | null): ClientObject[] {
       const seen = store.seenBy(seat);
-      return [...store.objs.values()].map((o) => ({ ...seen.object(o.id)!, id: aliasOf(seat, o.id) }));
+      return [...store.objs.values()]
+        .map((o) => ({ ...seen.object(o.id)!, id: aliasOf(seat, o.id) }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1));
     },
   };
 }

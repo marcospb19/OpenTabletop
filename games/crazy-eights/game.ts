@@ -187,7 +187,10 @@ export default defineGame(manifest, {
   hints(seat, object, { table, state }) {
     const card = table.object(object);
     if (!card || seat !== state.turn || state.choosing) return [];
-    if (zoneOf(card.location) === "stock") return canPlay(table, state, seat) ? [] : [{ zone: hand(seat) }];
+    if (zoneOf(card.location) === "stock") {
+      const top = table.pile("stock").top()?.id === card.id;
+      return top && !canPlay(table, state, seat) ? [{ zone: hand(seat) }] : [];
+    }
     if (zoneOf(card.location) === hand(seat) && playable(table, state, card.proto)) return [{ zone: "discard" }];
     return [];
   },

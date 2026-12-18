@@ -1,0 +1,126 @@
+{
+  "id": "org.tabletop.checkers",
+  "name": "Checkers",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#222",
+      "side": 0
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#c22",
+      "side": 180
+    }
+  ],
+  "assets": {
+    "board": {
+      "kind": "image",
+      "path": "board.png"
+    }
+  },
+  "prototypes": {
+    "board": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          44,
+          44
+        ],
+        "thickness": 1.5,
+        "image": "board"
+      },
+      "fixed": true
+    },
+    "black-piece": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4,
+        "height": 0.8,
+        "color": "#222"
+      },
+      "states": {
+        "man": {},
+        "king": {
+          "height": 1.6
+        }
+      },
+      "physics": false
+    },
+    "red-piece": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4,
+        "height": 0.8,
+        "color": "#c22"
+      },
+      "states": {
+        "man": {},
+        "king": {
+          "height": 1.6
+        }
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "board": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 8,
+      "rows": 8,
+      "cell": 5,
+      "mask": [
+        "x.x.x.x.",
+        ".x.x.x.x",
+        "x.x.x.x.",
+        ".x.x.x.x",
+        "x.x.x.x.",
+        ".x.x.x.x",
+        "x.x.x.x.",
+        ".x.x.x.x"
+      ]
+    },
+    "taken-by-black": {
+      "kind": "area",
+      "at": [
+        28,
+        10
+      ],
+      "size": [
+        10,
+        20
+      ]
+    },
+    "taken-by-red": {
+      "kind": "area",
+      "at": [
+        -28,
+        -10
+      ],
+      "size": [
+        10,
+        20
+      ]
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "id": "org.tabletop.chess",
+  "name": "Chess",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#eee",
+      "side": 0
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#222",
+      "side": 180
+    }
+  ],
+  "assets": {
+    "board": {
+      "kind": "image",
+      "path": "board.png"
+    },
+    "white-pawn": {
+      "kind": "model",
+      "path": "white-pawn.glb"
+    },
+    "white-knight": {
+      "kind": "model",
+      "path": "white-knight.glb"
+    },
+    "white-bishop": {
+      "kind": "model",
+      "path": "white-bishop.glb"
+    },
+    "white-rook": {
+      "kind": "model",
+      "path": "white-rook.glb"
+    },
+    "white-queen": {
+      "kind": "model",
+      "path": "white-queen.glb"
+    },
+    "white-king": {
+      "kind": "model",
+      "path": "white-king.glb"
+    },
+    "black-pawn": {
+      "kind": "model",
+      "path": "black-pawn.glb"
+    },
+    "black-knight": {
+      "kind": "model",
+      "path": "black-knight.glb"
+    },
+    "black-bishop": {
+      "kind": "model",
+      "path": "black-bishop.glb"
+    },
+    "black-rook": {
+      "kind": "model",
+      "path": "black-rook.glb"
+    },
+    "black-queen": {
+      "kind": "model",
+      "path": "black-queen.glb"
+    },
+    "black-king": {
+      "kind": "model",
+      "path": "black-king.glb"
+    }
+  },
+  "prototypes": {
+    "board": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          44,
+          44
+        ],
+        "thickness": 1.5,
+        "image": "board"
+      },
+      "fixed": true
+    },
+    "white-pawn": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-pawn"
+      },
+      "physics": false
+    },
+    "white-knight": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-knight"
+      },
+      "physics": false
+    },
+    "white-bishop": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-bishop"
+      },
+      "physics": false
+    },
+    "white-rook": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-rook"
+      },
+      "physics": false
+    },
+    "white-queen": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-queen"
+      },
+      "physics": false
+    },
+    "white-king": {
+      "appearance": {
+        "shape": "model",
+        "model": "white-king"
+      },
+      "physics": false
+    },
+    "black-pawn": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-pawn"
+      },
+      "physics": false
+    },
+    "black-knight": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-knight"
+      },
+      "physics": false
+    },
+    "black-bishop": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-bishop"
+      },
+      "physics": false
+    },
+    "black-rook": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-rook"
+      },
+      "physics": false
+    },
+    "black-queen": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-queen"
+      },
+      "physics": false
+    },
+    "black-king": {
+      "appearance": {
+        "shape": "model",
+        "model": "black-king"
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "board": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 8,
+      "rows": 8,
+      "cell": 5
+    },
+    "taken-by-white": {
+      "kind": "area",
+      "at": [
+        30,
+        10
+      ],
+      "size": [
+        10,
+        20
+      ]
+    },
+    "taken-by-black": {
+      "kind": "area",
+      "at": [
+        -30,
+        -10
+      ],
+      "size": [
+        10,
+        20
+      ]
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "options": {
+    "clock": {
+      "label": "Clock (minutes + seconds a move)",
+      "choices": [
+        "none",
+        "3+2",
+        "5+0",
+        "10+5"
+      ],
+      "default": "none"
+    },
+    "series": {
+      "label": "Games, swapping colours",
+      "choices": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "default": 1
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "id": "org.tabletop.backgammon",
+  "name": "Backgammon",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#eee",
+      "side": 0
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#222",
+      "side": 180
+    }
+  ],
+  "assets": {
+    "board": {
+      "kind": "image",
+      "path": "board.png"
+    }
+  },
+  "prototypes": {
+    "board": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          56,
+          30
+        ],
+        "thickness": 1.5,
+        "image": "board"
+      },
+      "fixed": true
+    },
+    "white-checker": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 3.4,
+        "height": 0.6,
+        "color": "#eee"
+      },
+      "physics": false
+    },
+    "black-checker": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 3.4,
+        "height": 0.6,
+        "color": "#222"
+      },
+      "physics": false
+    },
+    "die": {
+      "appearance": {
+        "shape": "die",
+        "sides": 6,
+        "size": 1.5
+      }
+    }
+  },
+  "zones": {
+    "points": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 13,
+      "rows": 2,
+      "cell": 4,
+      "capacity": 15,
+      "mask": [
+        "xxxxxx.xxxxxx",
+        "xxxxxx.xxxxxx"
+      ]
+    },
+    "bar-white": {
+      "kind": "area",
+      "at": [
+        0,
+        4
+      ],
+      "size": [
+        3,
+        6
+      ]
+    },
+    "bar-black": {
+      "kind": "area",
+      "at": [
+        0,
+        -4
+      ],
+      "size": [
+        3,
+        6
+      ]
+    },
+    "off-white": {
+      "kind": "area",
+      "at": [
+        30,
+        8
+      ],
+      "size": [
+        4,
+        14
+      ]
+    },
+    "off-black": {
+      "kind": "area",
+      "at": [
+        30,
+        -8
+      ],
+      "size": [
+        4,
+        14
+      ]
+    },
+    "dice": {
+      "kind": "area",
+      "at": [
+        13,
+        0
+      ],
+      "size": [
+        16,
+        6
+      ]
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "options": {
+    "matchLength": {
+      "label": "Match to",
+      "choices": [
+        1,
+        3,
+        5,
+        7,
+        11
+      ],
+      "default": 1
+    }
+  }
+}

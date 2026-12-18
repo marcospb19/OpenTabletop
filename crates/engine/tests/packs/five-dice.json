@@ -1,0 +1,68 @@
+{
+  "id": "org.tabletop.five-dice",
+  "name": "Five Dice",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#2a6",
+      "side": 0
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#26a",
+      "side": 90
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#a62",
+      "side": 180
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#a26",
+      "side": 270
+    }
+  ],
+  "minPlayers": 1,
+  "assets": {},
+  "prototypes": {
+    "die": {
+      "appearance": {
+        "shape": "die",
+        "sides": 6,
+        "size": 2,
+        "color": "#fff"
+      }
+    }
+  },
+  "zones": {
+    "tray": {
+      "kind": "area",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        40,
+        30
+      ]
+    },
+    "kept": {
+      "kind": "area",
+      "at": [
+        0,
+        22
+      ],
+      "size": [
+        30,
+        6
+      ]
+    }
+  }
+}

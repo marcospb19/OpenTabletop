@@ -1,0 +1,16 @@
+[package]
+name = "opentabletop-engine"
+description = "The table, its rules hooks and the engine's own rules, without I/O"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+
+[lints]
+workspace = true

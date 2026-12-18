@@ -5,10 +5,12 @@
   "scripts": {
     "typecheck": "tsc -p . && tsc -p tsconfig.test.json",
     "test": "node --test 'sdk/**/*.test.ts' 'games/**/*.test.ts'",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "fixtures": "node scripts/write-fixtures.ts"
   },
   "devDependencies": {
     "@types/node": "*",
+    "esbuild": "^0.28.2",
     "typescript": "^6.0.3"
   }
 }
