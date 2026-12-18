@@ -1,0 +1,50 @@
+// Every pack in games/, by folder name, and the files the Rust crates' tests read:
+// each manifest as `manifest.json` would have it, and each pack bundled into one
+// script, as the server will load it.
+
+import { buildSync } from "esbuild";
+import backgammon from "../games/backgammon/game.ts";
+import checkers from "../games/checkers/game.ts";
+import chess from "../games/chess/game.ts";
+import crazyEights from "../games/crazy-eights/game.ts";
+import fiveDice from "../games/five-dice/game.ts";
+import goofspiel from "../games/goofspiel/game.ts";
+
+export const packs = {
+  backgammon,
+  checkers,
+  chess,
+  "crazy-eights": crazyEights,
+  "five-dice": fiveDice,
+  goofspiel,
+};
+
+export type PackName = keyof typeof packs;
+export const packNames = Object.keys(packs) as PackName[];
+
+/** Where the engine's tests read the manifests from. */
+export const manifests = new URL("../crates/engine/tests/packs/", import.meta.url);
+/** Where the script host's tests read the bundles from. */
+export const bundles = new URL("../crates/script/tests/packs/", import.meta.url);
+
+export const manifestJson = (name: PackName) => JSON.stringify(packs[name].manifest, null, 2) + "\n";
+
+/**
+ * The pack as one plain script: running it sets `globalThis.pack` to the entry
+ * module's exports, whose `default` is the game. Not minified, so a pack's errors
+ * point at readable code.
+ */
+export function bundle(name: PackName): string {
+  const out = buildSync({
+    entryPoints: [new URL(`../games/${name}/game.ts`, import.meta.url).pathname],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "pack",
+    platform: "neutral",
+    target: "es2023",
+    charset: "utf8",
+    legalComments: "none",
+  });
+  return out.outputFiles[0]!.text;
+}

@@ -1,0 +1,17 @@
+[package]
+name = "opentabletop-script"
+description = "Runs packs' TypeScript rules in QuickJS, behind the engine's Rules trait"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+opentabletop-engine = { path = "../engine" }
+rquickjs = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+
+[lints]
+workspace = true
