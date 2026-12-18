@@ -249,6 +249,30 @@ impl Manifest {
         Ok(m)
     }
 
+    /// Every option, as chosen or by default. An option the pack doesn't have, or a
+    /// value that isn't one of its choices, is refused with a reason.
+    pub fn options_with_defaults(
+        &self,
+        given: &serde_json::Map<String, serde_json::Value>,
+    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+        if let Some(name) = given.keys().find(|n| !self.options.contains_key(*n)) {
+            return Err(format!("the pack has no option {name:?}"));
+        }
+        let mut options = serde_json::Map::new();
+        for (name, def) in &self.options {
+            let value = given.get(name).unwrap_or(&def.default);
+            if !def.choices.contains(value) {
+                let choices: Vec<String> = def.choices.iter().map(|c| c.to_string()).collect();
+                return Err(format!(
+                    "option {name}: {value} is not one of {}",
+                    choices.join(", ")
+                ));
+            }
+            options.insert(name.clone(), value.clone());
+        }
+        Ok(options)
+    }
+
     pub fn from_value(json: serde_json::Value) -> Result<Self, ManifestError> {
         let m: Manifest = serde_json::from_value(json).map_err(|e| ManifestError(e.to_string()))?;
         m.validate()?;

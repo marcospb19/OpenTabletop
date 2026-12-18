@@ -116,17 +116,21 @@ struct Snapshot {
 }
 
 /// What one seat's client is sent about one object.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClientObject {
     /// This viewer's alias for the object.
     pub id: String,
-    /// `None` when the face is hidden from this viewer; so are `state` and `value`.
+    /// Missing (`null`) when the face is hidden from this viewer; so are `state`
+    /// and `value`.
     pub proto: Option<String>,
     pub owner: Option<String>,
     pub state: Option<String>,
     pub face_up: bool,
     pub value: Option<u32>,
+    /// The SDK's type: a hand shows only its zone to everyone but its owner.
+    #[cfg_attr(feature = "ts", ts(type = "Location"))]
     pub location: Location,
 }
 
@@ -185,23 +189,9 @@ impl Room {
         };
         let seats: Vec<String> = order.iter().map(|&i| seats[i].clone()).collect();
 
-        let mut options = Map::new();
-        for name in config.options.keys() {
-            if !manifest.options.contains_key(name) {
-                return Err(Error::Config(format!("the pack has no option {name:?}")));
-            }
-        }
-        for (name, def) in &manifest.options {
-            let value = config.options.get(name).unwrap_or(&def.default);
-            if !def.choices.contains(value) {
-                let choices: Vec<String> = def.choices.iter().map(Value::to_string).collect();
-                return Err(Error::Config(format!(
-                    "option {name}: {value} is not one of {}",
-                    choices.join(", ")
-                )));
-            }
-            options.insert(name.clone(), value.clone());
-        }
+        let options = manifest
+            .options_with_defaults(&config.options)
+            .map_err(Error::Config)?;
 
         let table = Table::new(manifest.clone());
         let mut room = Room {
@@ -213,13 +203,7 @@ impl Room {
             rng: Rng::new(config.seed),
             now: 0,
             started: 0,
-            game: Game {
-                table,
-                state: json!({}),
-                result: None,
-                active: Vec::new(),
-                timers: BTreeMap::new(),
-            },
+            game: Game::new(table),
             undo: Vec::new(),
             log: Vec::new(),
             debug: RefCell::new(Vec::new()),
@@ -616,6 +600,11 @@ impl Room {
     /// Dice in the air, oldest throw first: the server's physics lands them.
     pub fn in_flight(&self) -> &[Throw] {
         self.game.table.rolling()
+    }
+
+    /// How many faces a die has (`None`: not a die).
+    pub fn die_sides(&self, die: ObjectId) -> Option<u32> {
+        self.game.table.die_sides(die)
     }
 
     /// The oldest throw lands with these faces, one per die, in the throw's order.

@@ -387,18 +387,9 @@ export interface HarnessOptions<N extends Names> {
   enforce?: boolean;
 }
 
-/** What one seat's client is sent about one object. */
-export interface ClientObject {
-  /** This seat's alias for the object; see "per-seat object ids". */
-  id: string;
-  /** null when the face is hidden from this seat. */
-  proto: string | null;
-  state: string | null;
-  value: number | null;
-  faceUp: boolean;
-  owner: string | null;
-  location: Location;
-}
+/** What one seat's client is sent about one object: the protocol's type. */
+import type { ClientObject } from "../client/protocol.ts";
+export type { ClientObject };
 
 const deepFreeze = <T>(x: T): T => {
   if (x && typeof x === "object") {

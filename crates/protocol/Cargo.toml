@@ -1,0 +1,25 @@
+[package]
+name = "opentabletop-protocol"
+description = "The messages between an OpenTabletop server and its clients"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+opentabletop-engine = { path = "../engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ts-rs = { version = "12", optional = true, default-features = false, features = ["serde-compat", "no-serde-warnings"] }
+
+[features]
+# See the same feature in `opentabletop-engine`
+ts = ["dep:ts-rs", "opentabletop-engine/ts"]
+
+[dev-dependencies]
+# Itself, with the types for the SDK's copy of the protocol
+opentabletop-protocol = { path = ".", features = ["ts"] }
+ts-rs = { version = "12", default-features = false, features = ["serde-compat", "no-serde-warnings"] }
+
+[lints]
+workspace = true

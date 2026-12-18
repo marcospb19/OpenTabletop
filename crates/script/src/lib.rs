@@ -61,6 +61,8 @@ pub enum LoadError {
 /// as a sandbox).
 pub struct Pack {
     pub manifest: Arc<Manifest>,
+    /// The manifest as the pack wrote it, for clients.
+    pub manifest_json: Arc<Value>,
     pub rules: Option<ScriptRules>,
 }
 
@@ -70,12 +72,16 @@ impl Pack {
     pub fn load(source: &str, limits: Limits) -> Result<Pack, LoadError> {
         let host = Host::new(limits).map_err(|e| LoadError::Script(e.to_string()))?;
         let init = host.load(source)?;
-        let manifest = Arc::new(Manifest::from_value(init.manifest)?);
+        let manifest = Arc::new(Manifest::from_value(init.manifest.clone())?);
         let rules = init.hooks.rules.then(|| ScriptRules {
             host,
             has: init.hooks,
         });
-        Ok(Pack { manifest, rules })
+        Ok(Pack {
+            manifest,
+            manifest_json: Arc::new(init.manifest),
+            rules,
+        })
     }
 }
 

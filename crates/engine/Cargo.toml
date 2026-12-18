@@ -11,6 +11,11 @@ indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
+ts-rs = { version = "12", optional = true, default-features = false, features = ["serde-compat", "no-serde-warnings"] }
+
+[features]
+# TypeScript for what reaches a client. Only for a test in `protocol`
+ts = ["dep:ts-rs"]
 
 [lints]
 workspace = true

@@ -635,7 +635,7 @@
     "unclaimed": {
       "kind": "pile",
       "at": [
-        8,
+        14,
         0
       ],
       "faces": "up"
@@ -656,8 +656,9 @@
       "kind": "pile",
       "at": [
         0,
-        -12
+        20
       ],
+      "rotation": 0,
       "faces": "up",
       "visibility": "owner",
       "capacity": 1
@@ -666,8 +667,9 @@
       "kind": "pile",
       "at": [
         0,
-        -12
+        -20
       ],
+      "rotation": 180,
       "faces": "up",
       "visibility": "owner",
       "capacity": 1
@@ -675,9 +677,10 @@
     "bid-p3": {
       "kind": "pile",
       "at": [
-        0,
-        -12
+        -20,
+        0
       ],
+      "rotation": 90,
       "faces": "up",
       "visibility": "owner",
       "capacity": 1
@@ -685,72 +688,78 @@
     "spent-p1": {
       "kind": "pile",
       "at": [
-        6,
-        -12
+        7,
+        20
       ],
+      "rotation": 0,
       "faces": "up",
       "fan": [
-        0.6,
+        0.4,
         0
       ]
     },
     "spent-p2": {
       "kind": "pile",
       "at": [
-        6,
-        -12
+        -7,
+        -20
       ],
+      "rotation": 180,
       "faces": "up",
       "fan": [
-        0.6,
+        0.4,
         0
       ]
     },
     "spent-p3": {
       "kind": "pile",
       "at": [
-        6,
-        -12
+        -20,
+        7
       ],
+      "rotation": 90,
       "faces": "up",
       "fan": [
-        0.6,
+        0.4,
         0
       ]
     },
     "won-p1": {
       "kind": "pile",
       "at": [
-        -6,
-        -12
+        -7,
+        20
       ],
+      "rotation": 0,
       "faces": "up",
       "fan": [
-        0.6,
+        -0.4,
         0
       ]
     },
     "won-p2": {
       "kind": "pile",
       "at": [
-        -6,
-        -12
+        7,
+        -20
       ],
+      "rotation": 180,
       "faces": "up",
       "fan": [
-        0.6,
+        -0.4,
         0
       ]
     },
     "won-p3": {
       "kind": "pile",
       "at": [
-        -6,
-        -12
+        -20,
+        -7
       ],
+      "rotation": 90,
       "faces": "up",
       "fan": [
-        0.6,
+        -0.4,
         0
       ]
     }

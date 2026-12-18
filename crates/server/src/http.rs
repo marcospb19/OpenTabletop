@@ -1,0 +1,56 @@
+use crate::App;
+use axum::Json;
+use axum::Router;
+use axum::extract::{Path, State, WebSocketUpgrade};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use opentabletop_protocol::{JoinError, JoinRefused, JoinRoom, Joined, NewRoom, PackInfo};
+use std::sync::Arc;
+
+pub(crate) fn router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/api/packs", get(packs))
+        .route("/api/rooms", post(new_room))
+        .route("/api/rooms/{code}/members", post(join_room))
+        .route("/ws", get(websocket))
+        .with_state(app)
+}
+
+async fn packs(State(app): State<Arc<App>>) -> Json<Vec<PackInfo>> {
+    Json(app.packs.infos())
+}
+
+async fn new_room(State(app): State<Arc<App>>, Json(body): Json<NewRoom>) -> Response {
+    answer(app.open_room(&body.pack, body.nickname).await)
+}
+
+async fn join_room(
+    State(app): State<Arc<App>>,
+    Path(code): Path<String>,
+    Json(body): Json<JoinRoom>,
+) -> Response {
+    answer(app.join_room(&code, body.nickname).await)
+}
+
+fn answer(joined: Result<Joined, JoinError>) -> Response {
+    match joined {
+        Ok(joined) => (StatusCode::CREATED, Json(joined)).into_response(),
+        Err(error) => {
+            let status = match error {
+                JoinError::BadNickname => StatusCode::BAD_REQUEST,
+                JoinError::NicknameTaken | JoinError::RoomFull => StatusCode::CONFLICT,
+                JoinError::NoSuchRoom | JoinError::NoSuchPack => StatusCode::NOT_FOUND,
+                JoinError::ServerFull => StatusCode::SERVICE_UNAVAILABLE,
+            };
+            (status, Json(JoinRefused { error })).into_response()
+        }
+    }
+}
+
+async fn websocket(State(app): State<Arc<App>>, upgrade: WebSocketUpgrade) -> Response {
+    let tasks = app.tasks.clone();
+    upgrade
+        .max_message_size(app.settings.max_message_bytes)
+        .on_upgrade(move |socket| tasks.track_future(crate::connection::serve(app, socket)))
+}

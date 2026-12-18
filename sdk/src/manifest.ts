@@ -100,7 +100,10 @@ export type Visibility =
 interface ZoneBase {
   /** Centre of the zone on the table. */
   readonly at: Vec2;
-  /** Degrees about +Y. */
+  /**
+   * Degrees clockwise seen from above, as `SeatDef.side`: a zone with its seat's
+   * side faces that seat. Its cells, fan and contents turn with it.
+   */
   readonly rotation?: number;
 }
 
@@ -131,7 +134,7 @@ export interface PileZone extends ZoneBase {
   readonly visibility?: Visibility;
   /** Turn objects this way as they arrive. Omitted: leave them as they are. */
   readonly faces?: "up" | "down";
-  /** Spread the pile out along this vector instead of stacking it. */
+  /** Spread the pile out along this vector (in the zone's frame) instead of stacking it. */
   readonly fan?: Vec2;
   readonly capacity?: number;
 }

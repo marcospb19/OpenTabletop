@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { Layout, toward } from "./layout.ts";
+import type { ClientObject, Location, Manifest } from "./protocol";
+
+const manifest = (pack: string): Manifest =>
+  JSON.parse(readFileSync(new URL(`../../../crates/engine/tests/packs/${pack}.json`, import.meta.url), "utf8"));
+
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} isn't ${b}`);
+
+test("seats sit clockwise from the +Z edge", () => {
+  const [x0, z0] = toward(0);
+  near(x0, 0);
+  near(z0, 1);
+  const [x90, z90] = toward(90);
+  near(x90, -1);
+  near(z90, 0);
+  const [x270] = toward(270);
+  near(x270, 1);
+});
+
+test("a chess board: white's pieces are on the +Z side, the a-file on white's left", () => {
+  const layout = new Layout(manifest("chess"));
+  const [x, z] = layout.cellCentre("board", 0, 0);
+  near(x, -17.5);
+  near(z, 17.5);
+  // The board is 1.5 thick, so pieces stand on it.
+  near(layout.floor(x, z), 1.5);
+  near(layout.floor(40, 40), 0);
+});
+
+test("pieces stand on the board, in their cells, and the board on the table", () => {
+  const m = manifest("chess");
+  const layout = new Layout(m);
+  const piece = (id: string, proto: string, location: Location): ClientObject => ({
+    id,
+    proto,
+    owner: null,
+    state: null,
+    faceUp: true,
+    value: null,
+    location,
+  });
+  const spots = layout.place(
+    [
+      piece("b", "board", { free: [0, 0, 0] }),
+      piece("k", "white-king", { zone: "board", cell: { col: 4, row: 0 } }),
+      piece("q", "black-queen", { zone: "board", cell: { col: 3, row: 7 } }),
+    ],
+    "white",
+  );
+  near(spots.get("b")!.y, 0);
+  const king = spots.get("k")!;
+  near(king.x, 2.5);
+  near(king.z, 17.5);
+  near(king.y, 1.5 + 2.5);
+  const queen = spots.get("q")!;
+  near(queen.x, -2.5);
+  near(queen.z, -17.5);
+});
+
+test("a drop anywhere along a backgammon point is that point", () => {
+  const layout = new Layout(manifest("backgammon"));
+  for (const [z, row] of [[1, 0], [8, 0], [14, 0], [-1, 1], [-8, 1], [-14, 1]] as const) {
+    assert.deepEqual(layout.locate(-24, z, "white", 0), { zone: "points", cell: { col: 0, row } }, `z ${z}`);
+  }
+  assert.ok(!("cell" in layout.locate(-24, 16, "white", 0)));
+});
+
+test("every grid cell, pile and area is found again where it is drawn", () => {
+  for (const pack of ["chess", "checkers", "backgammon", "crazy-eights", "five-dice", "goofspiel"]) {
+    const m = manifest(pack);
+    const layout = new Layout(m);
+    for (const [id, zone] of Object.entries(m.zones)) {
+      if (zone.kind === "grid") {
+        for (let col = 0; col < zone.cols; col++) {
+          for (let row = 0; row < zone.rows; row++) {
+            if (zone.mask?.[row]?.[col] === ".") continue;
+            const [x, z] = layout.cellCentre(id, col, row);
+            assert.deepEqual(layout.locate(x, z, null, 0), { zone: id, cell: { col, row } }, `${pack} ${id}`);
+          }
+        }
+      } else if (zone.kind !== "hand") {
+        const at = layout.anchor({ zone: id })!;
+        const found = layout.locate(at[0], at[2], null, 0);
+        // Where a zone lies on a grid (backgammon's dice, on the points), the grid wins.
+        if ("cell" in found) continue;
+        assert.deepEqual(found, { zone: id }, `${pack} ${id}`);
+      }
+    }
+  }
+});
+
+test("goofspiel's piles are in front of their seats, and don't overlap", () => {
+  const m = manifest("goofspiel");
+  const layout = new Layout(m);
+  const [x, , z] = layout.anchor({ zone: "bid-p3" })!;
+  near(x, -20);
+  near(z, 0);
+  // Far apart enough for a card, whichever way it lies.
+  const piles = Object.entries(m.zones).filter(([, zone]) => zone.kind === "pile");
+  for (const [a] of piles) {
+    for (const [b] of piles) {
+      if (a >= b) continue;
+      const pa = layout.anchor({ zone: a })!;
+      const pb = layout.anchor({ zone: b })!;
+      assert.ok(Math.hypot(pa[0] - pb[0], pa[2] - pb[2]) >= 6.3, `${a} and ${b}`);
+    }
+  }
+});
+
+test("a hand lies along its owner's edge; its owner can drop into it by position", () => {
+  const m = manifest("crazy-eights");
+  const layout = new Layout(m);
+  const card = (id: string, location: Location): ClientObject => ({
+    id,
+    proto: "AS",
+    owner: "p1",
+    state: null,
+    faceUp: true,
+    value: null,
+    location,
+  });
+  const hand = [0, 1, 2, 3, 4].map((i) => card(`v${i}`, { zone: "hand-p1", index: i }));
+  const spots = layout.place(hand, "p1");
+  const xs = hand.map((o) => spots.get(o.id)!.x);
+  assert.deepEqual([...xs].sort((a, b) => a - b), xs, "left to right, in order");
+  for (const o of hand) assert.ok(spots.get(o.id)!.z > layout.reach, "beyond the table's contents");
+  const third = spots.get("v2")!;
+  assert.deepEqual(layout.locate(third.x, third.z, "p1", 5), { zone: "hand-p1", index: 2 });
+  // Not someone else's hand.
+  assert.notEqual(layout.locate(third.x, third.z, "p2", 5).hasOwnProperty("index"), true);
+  // p2 sits at the -Z edge.
+  const theirs = layout.place([card("w", { zone: "hand-p2" })], "p1");
+  assert.ok(theirs.get("w")!.z < -layout.reach);
+});
+
+test("objects in an area stay inside it", () => {
+  const m = manifest("five-dice");
+  const layout = new Layout(m);
+  const die = m.prototypes.die!.appearance;
+  for (let i = 0; i < 5; i++) {
+    const [x, , z] = layout.areaSpot("kept", i, die, 5);
+    assert.ok(Math.abs(x) <= 15 && Math.abs(z - 22) <= 3, `${i}: ${x}, ${z}`);
+  }
+  // Two dice sit either side of the middle.
+  const [a] = layout.areaSpot("kept", 0, die, 2);
+  const [b] = layout.areaSpot("kept", 1, die, 2);
+  near(a + b, 0);
+  assert.ok(b > a);
+});
+
+test("a backgammon point lines its checkers up away from the middle", () => {
+  const m = manifest("backgammon");
+  const layout = new Layout(m);
+  const checker = m.prototypes["white-checker"]!.appearance;
+  const near0 = layout.stackSpot("points", 0, 0, 0, checker);
+  const far0 = layout.stackSpot("points", 0, 0, 3, checker);
+  assert.ok(far0[2] > near0[2], "row 0 runs toward +Z");
+  const near1 = layout.stackSpot("points", 0, 1, 0, checker);
+  const far1 = layout.stackSpot("points", 0, 1, 3, checker);
+  assert.ok(far1[2] < near1[2], "row 1 runs toward -Z");
+  assert.ok(Math.abs(far0[2]) + 1.7 < 15, "on the board");
+});

@@ -24,7 +24,7 @@
 // Hooks must be deterministic: no Math.random (use ctx.random), no Date (use
 // ctx.now), no timers (use ctx.timer), no I/O, no console (use ctx.debug).
 
-import type { Cell, Location, Names } from "./manifest.ts";
+import type { Location, Names } from "./manifest.ts";
 import type { ObjectId, SeenTable, Table } from "./table.ts";
 import type { Panel } from "./ui.ts";
 

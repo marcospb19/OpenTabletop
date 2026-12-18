@@ -43,6 +43,19 @@ export const PAUSE = 2500;
 
 const CARD_SIZE = [6.3, 8.8] as const;
 
+/** Where each seat sits, in degrees (see SeatDef.side). */
+const SIDE: Record<Seat, number> = { p1: 0, p2: 180, p3: 90 };
+
+/**
+ * A spot in front of a seat: `[x, z]` as the seat at side 0 (the +Z edge) would
+ * have it, turned to this seat's side of the table.
+ */
+const before = (s: Seat, [x, z]: readonly [number, number]): [number, number] => {
+  const a = (SIDE[s] * Math.PI) / 180;
+  const round = (n: number) => Math.round(n * 100) / 100 + 0;
+  return [round(x * Math.cos(a) - z * Math.sin(a)), round(x * Math.sin(a) + z * Math.cos(a))];
+};
+
 /** One zone per seat, named `${prefix}-${seat}`. */
 const perSeat = <P extends string, Z>(prefix: P, zone: (s: Seat) => Z) =>
   Object.fromEntries(SEATS.map((s) => [`${prefix}-${s}`, zone(s)])) as Record<`${P}-${Seat}`, Z>;
@@ -53,9 +66,9 @@ const manifest = defineManifest({
   version: "0.1.0",
   sdk: 0,
   seats: [
-    { id: "p1", name: "Spades", color: "#222", side: 0 },
-    { id: "p2", name: "Hearts", color: "#c22", side: 180 },
-    { id: "p3", name: "Clubs", color: "#2a6", side: 90 },
+    { id: "p1", name: "Spades", color: "#222", side: SIDE.p1 },
+    { id: "p2", name: "Hearts", color: "#c22", side: SIDE.p2 },
+    { id: "p3", name: "Clubs", color: "#2a6", side: SIDE.p3 },
   ],
   minPlayers: 2,
   assets: {
@@ -75,13 +88,15 @@ const manifest = defineManifest({
     /** The prize being played for: more than one after tied rounds, with "carry". */
     prize: { kind: "pile", at: [0, 0], faces: "up", fan: [1.5, 0] },
     /** Prizes no one won. */
-    unclaimed: { kind: "pile", at: [8, 0], faces: "up" },
+    unclaimed: { kind: "pile", at: [14, 0], faces: "up" },
     ...perSeat("hand", (s): HandZone => ({ kind: "hand", owner: s })),
     /** This round's bid: face up, but only its owner sees the face until the reveal. */
-    ...perSeat("bid", (): PileZone => ({ kind: "pile", at: [0, -12], faces: "up", visibility: "owner", capacity: 1 })),
+    // In front of each player: the bid, with what they spent on their right and
+    // what they won on their left.
+    ...perSeat("bid", (s): PileZone => ({ kind: "pile", at: before(s, [0, 20]), rotation: SIDE[s], faces: "up", visibility: "owner", capacity: 1 })),
     /** Bids once shown, and every bid spent before them. */
-    ...perSeat("spent", (): PileZone => ({ kind: "pile", at: [6, -12], faces: "up", fan: [0.6, 0] })),
-    ...perSeat("won", (): PileZone => ({ kind: "pile", at: [-6, -12], faces: "up", fan: [0.6, 0] })),
+    ...perSeat("spent", (s): PileZone => ({ kind: "pile", at: before(s, [7, 20]), rotation: SIDE[s], faces: "up", fan: [0.4, 0] })),
+    ...perSeat("won", (s): PileZone => ({ kind: "pile", at: before(s, [-7, 20]), rotation: SIDE[s], faces: "up", fan: [-0.4, 0] })),
   },
   options: {
     ties: { label: "A tied prize", choices: ["is set aside", "carries over"], default: "is set aside" },

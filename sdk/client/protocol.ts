@@ -1,0 +1,210 @@
+// Made from the Rust types in crates/protocol and crates/engine. Don't edit this by hand:
+//   UPDATE_TYPES=1 cargo test -p opentabletop-protocol --test typescript
+
+import type {
+  GameRecord,
+  GameResult,
+  Location,
+  Manifest,
+  OptionDef,
+  OptionValue,
+  Panel,
+  SeatDef,
+} from "../src/index.ts";
+
+/**
+ * What a seated player does. Objects are named by this client's aliases.
+ */
+export type ClientAction = { "kind": "move", object: string, to: Location, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
+
+/**
+ * What a client may send. Every request with an `id` is answered by a message
+ * with the same `id`: [`ServerMessage::Accepted`], [`ServerMessage::Refused`],
+ * [`ServerMessage::Hints`] or [`ServerMessage::Pong`].
+ */
+export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "start", id: number, } | { "type": "act", id: number, 
+/**
+ * The game this is for, from [`ServerMessage::Update`].
+ */
+game: number, action: ClientAction, } | { "type": "undo", id: number, game: number, } | { "type": "hints", id: number, game: number, object: string, } | { "type": "ping", id: number, } | { "type": "leave" };
+
+/**
+ * What one seat's client is sent about one object.
+ */
+export type ClientObject = { 
+/**
+ * This viewer's alias for the object.
+ */
+id: string, 
+/**
+ * Missing (`null`) when the face is hidden from this viewer; so are `state`
+ * and `value`.
+ */
+proto: string | null, owner: string | null, state: string | null, faceUp: boolean, value: number | null, 
+/**
+ * The SDK's type: a hand shows only its zone to everyone but its owner.
+ */
+location: Location, };
+
+export type JoinError = "bad_nickname" | "nickname_taken" | "no_such_room" | "no_such_pack" | "room_full" | "server_full";
+
+/**
+ * The body of every refused HTTP request.
+ */
+export type JoinRefused = { error: JoinError, };
+
+/**
+ * Asks to join a room. Everyone joins as a spectator, then takes a seat.
+ */
+export type JoinRoom = { nickname: string, };
+
+export type Joined = { 
+/**
+ * The room's code, e.g. `MIRU-KAFO`. Case, spaces and hyphens don't matter
+ * when it is typed in.
+ */
+code: string, you: number, 
+/**
+ * This member's secret. Keep it to reconnect.
+ */
+token: Token, };
+
+/**
+ * How the log changed: keep the first `keep` lines, then add these. Taking
+ * something back can take lines away.
+ */
+export type LogChange = { keep: number, add: Array<string>, };
+
+export type Member = { id: number, nickname: string, 
+/**
+ * Connected now.
+ */
+here: boolean, seat: string | null, };
+
+/**
+ * Opens a room for a game, with its first member, who is its host.
+ */
+export type NewRoom = { pack: string, nickname: string, };
+
+/**
+ * A game the server has.
+ */
+export type PackInfo = { 
+/**
+ * What [`NewRoom::pack`] names, e.g. `org.tabletop.chess`.
+ */
+id: string, name: string, version: string, seats: SeatDef[], 
+/**
+ * How many seats must be taken to start.
+ */
+minPlayers: number, options: Record<string, OptionDef>, };
+
+/**
+ * Why a request changed nothing.
+ */
+export type Refusal = { "kind": "malformed" } | { "kind": "too_fast" } | { "kind": "not_host" } | { "kind": "not_now" } | { "kind": "not_seated" } | { "kind": "no_such_seat" } | { "kind": "seat_taken" } | { "kind": "not_enough_players" } | { "kind": "stale_game" } | { "kind": "no_such_object" } | { "kind": "bad_options", reason: string, } | { "kind": "rules", reason: string, } | { "kind": "broken", reason: string, };
+
+/**
+ * One throw of dice still in the air.
+ */
+export type Rolling = { seat: string, dice: Array<string>, };
+
+/**
+ * What the server sends.
+ */
+export type ServerMessage = { "type": "welcome", you: number, 
+/**
+ * The room's code, as it should be shown.
+ */
+code: string, 
+/**
+ * How to draw the game: zones, prototypes, assets.
+ */
+manifest: Manifest, } | { "type": "room", 
+/**
+ * Who may choose options and start.
+ */
+host: number, 
+/**
+ * Everyone, in the order they joined.
+ */
+members: Array<Member>, stage: Stage, options: Record<string, OptionValue>, } | { "type": "update" } & Update | { "type": "accepted", id: number, } | { "type": "refused", 
+/**
+ * The request's, if it could be read.
+ */
+id: number | null, reason: Refusal, } | { "type": "hints", id: number, object: string, to: Location[], } | { "type": "pong", id: number, 
+/**
+ * The game's clock, if a game is on.
+ */
+now: number | null, };
+
+export type Stage = "lobby" | "playing" | "finished";
+
+/**
+ * Proves that a connection belongs to a member. Whoever has it can play as them,
+ * so it never goes in a URL.
+ */
+export type Token = string;
+
+/**
+ * The game, as one member sees it. The parts that are `undefined` haven't
+ * changed since the last update to this connection.
+ */
+export type Update = { 
+/**
+ * Counts the games played in this room, from 1. Requests name it, so that
+ * one meant for a game that has ended is refused.
+ */
+game: number, 
+/**
+ * The game's clock in ms, which timers and clocks in the rules use.
+ */
+now: number, 
+/**
+ * The seat this member plays, or `null` to watch.
+ */
+seat: string | null, 
+/**
+ * Whose move it is. Anyone may be: more than one, or nobody.
+ */
+active: Array<string>, 
+/**
+ * How the game ended, once it has.
+ */
+result: GameResult | null, 
+/**
+ * Whether [`ClientMessage::Undo`] would do something.
+ */
+canUndo: boolean, 
+/**
+ * A line for the top of the screen.
+ */
+status: string, 
+/**
+ * Dice in the air, oldest throw first. They land on their own.
+ */
+rolling: Array<Rolling>, 
+/**
+ * Every object this member knows about, in alias order.
+ */
+objects?: Array<ClientObject>, panels?: Array<Panel>, log?: LogChange, 
+/**
+ * Who plays which seat, by nickname.
+ */
+players?: { [key in string]: string }, 
+/**
+ * The match's finished games.
+ */
+history?: Array<GameRecord>, };
+
+/** WebSocket close codes */
+export const CLOSE = {
+  left: 1000,
+  shutdown: 1001,
+  abuse: 1008,
+  failed: 1011,
+  replaced: 4001,
+  noEntry: 4002,
+  tooSlow: 4003,
+  closed: 4004,
+} as const;

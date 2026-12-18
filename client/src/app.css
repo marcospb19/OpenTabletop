@@ -1,0 +1,76 @@
+:root {
+  color-scheme: dark;
+  --bg: #15191d;
+  --panel: rgba(24, 28, 33, 0.88);
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #eceae4;
+  --muted: #9aa0a6;
+  --accent: #7cf29c;
+  --bad: #ff7b72;
+  --good: #7cf29c;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45em 0.9em;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary {
+  background: #2f8f57;
+  border-color: #3fae6d;
+}
+
+button.primary:hover:not(:disabled) {
+  background: #38a866;
+}
+
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45em 0.7em;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  padding: 0.8rem 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
