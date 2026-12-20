@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::aliases::Aliases;
-use crate::location::{Location, ObjectId};
+use crate::location::{Cell, Location, ObjectId};
 use crate::manifest::{Manifest, ManifestError, TakeBy, Zone};
 use crate::rng::Rng;
 use crate::rules::{
@@ -805,6 +805,8 @@ impl Room {
 
     /// What a viewer's client is sent: aliases, no face details it can't see, and
     /// in alias order, so not even the order says anything about engine ids.
+    /// Except that a stack on a cell comes bottom first, in the places its
+    /// aliases gave it: which is on top is there on the table for all to see.
     pub fn view(&self, viewer: Option<&str>) -> Vec<ClientObject> {
         let v = Viewer::of(viewer);
         let seen: TableView<'_> = self.game.table.seen_by(v.clone());
@@ -830,6 +832,35 @@ impl Room {
             })
             .collect();
         out.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut stacks: BTreeMap<(String, i32, i32), Vec<usize>> = BTreeMap::new();
+        for (i, o) in out.iter().enumerate() {
+            if let Location::Cell { zone, cell } = &o.location {
+                stacks
+                    .entry((zone.clone(), cell.col, cell.row))
+                    .or_default()
+                    .push(i);
+            }
+        }
+        for ((zone, col, row), slots) in stacks {
+            if slots.len() < 2 {
+                continue;
+            }
+            let bottom_up: Vec<&str> = seen
+                .grid_at(&zone, Cell::new(col, row))
+                .expect("a cell of a grid")
+                .iter()
+                .map(|o| {
+                    self.aliases
+                        .alias_of(&v, o.id)
+                        .expect("every object has an alias")
+                })
+                .collect();
+            let mut stack: Vec<ClientObject> = slots.iter().map(|&i| out[i].clone()).collect();
+            stack.sort_by_key(|o| bottom_up.iter().position(|a| *a == o.id));
+            for (slot, o) in slots.into_iter().zip(stack) {
+                out[slot] = o;
+            }
+        }
         out
     }
 }

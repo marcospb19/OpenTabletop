@@ -1,8 +1,10 @@
 // The table in 3D: the cloth, the pack's zones, and its objects where the
 // server says they are. Players pick objects up with the left button (drag, or
 // click then click where to), turn the camera with the right one, and zoom with
-// the wheel. Rules live on the server: this only shows where things may go and
-// asks.
+// the wheel. On a touch screen, a finger on an object picks it up and a finger
+// anywhere else turns the camera; two fingers zoom and slide it; a double tap
+// flips or throws. Rules live on the server: this only shows where things may
+// go and asks.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -11,6 +13,7 @@ import {
   type Spot,
   appearanceOf,
   hiddenAppearance,
+  isUpright,
   toward,
   turn,
   yawOf,
@@ -27,7 +30,23 @@ export interface Hooks {
   move(object: string, to: Location, turn?: number): Promise<boolean>;
   flip(object: string): void;
   roll(dice: string[]): void;
+  /** What's chosen now, and what can be done to it there and then. */
+  chosen?(choice: Choice | null): void;
 }
+
+/** Something chosen with a click or a tap. */
+export interface Choice {
+  alias: string;
+  /** A card, which can be turned over. */
+  flip: boolean;
+  /** A die, which can be thrown (with the others beside it). */
+  roll: boolean;
+}
+
+/** How far around a tap to look for something, in CSS pixels: fingers are wide. */
+const FINGER = 14;
+/** Two taps this close together are a double tap. */
+const DOUBLE_TAP_MS = 350;
 
 interface Item {
   object: ClientObject;
@@ -94,7 +113,17 @@ export class TableScene {
   #hover: string | null = null;
   /** How what's carried is turned, in degrees clockwise. */
   #heldTurn = 0;
-  #press: { alias: string; x: number; y: number; dragging: boolean } | null = null;
+  /** A marked loose spot the pack turns, that what's held is over: it shows turned so. */
+  #heldSnap: number | null = null;
+  /** The hints the markers show. */
+  #shown: readonly Location[] = [];
+  /** Held up against an upright grid: facing it this way (radians), standing on edge. */
+  #heldWall: number | null = null;
+  #press: { alias: string; x: number; y: number; dragging: boolean; pointer: number; touch: boolean } | null = null;
+  /** The last tap on something, for double taps. */
+  #lastTap: { alias: string; at: number } | null = null;
+  /** When a finger last left the table: the double click some browsers send after it isn't one. */
+  #touchedAt = -Infinity;
   #selected: string | null = null;
   #hints: Promise<Location[]> | null = null;
   #hintsFor: string | null = null;
@@ -135,6 +164,7 @@ export class TableScene {
     canvas.addEventListener("pointerdown", this.#down);
     canvas.addEventListener("pointermove", this.#move);
     canvas.addEventListener("pointerup", this.#up);
+    canvas.addEventListener("pointercancel", this.#cancel);
     canvas.addEventListener("dblclick", this.#double);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", this.#key);
@@ -249,6 +279,54 @@ export class TableScene {
     for (const [id, zone] of Object.entries(this.#manifest.zones)) {
       switch (zone.kind) {
         case "grid": {
+          if (zone.upright) {
+            // Faint outlines of the cells standing in the wall, for a pack with no frame of its own.
+            const points: number[] = [];
+            const half = zone.cell / 2;
+            const [rx, rz] = turn([1, 0], zone.rotation ?? 0);
+            for (let col = 0; col < zone.cols; col++) {
+              for (let row = 0; row < zone.rows; row++) {
+                if (zone.mask?.[row]?.[col] === ".") continue;
+                const [x, z] = layout.cellCentre(id, col, row);
+                const y = (zone.elevation ?? 0) + (row + 0.5) * zone.cell;
+                const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + rx * a! * half, y + b! * half, z + rz * a! * half]);
+                for (let k = 0; k < 4; k++) points.push(...corners[k]!, ...corners[(k + 1) % 4]!);
+              }
+            }
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+            this.#scene.add(
+              new THREE.LineSegments(
+                geometry,
+                new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.09, depthWrite: false }),
+              ),
+            );
+            break;
+          }
+          if (zone.shape === "hex") {
+            // Faint outlines of the cells, so it's clear where a tile can go.
+            const r = zone.cell / Math.sqrt(3);
+            const points: number[] = [];
+            for (let col = 0; col < zone.cols; col++) {
+              for (let row = 0; row < zone.rows; row++) {
+                if (zone.mask?.[row]?.[col] === ".") continue;
+                const [x, z] = layout.cellCentre(id, col, row);
+                for (let k = 0; k < 6; k++) {
+                  const a = (k * Math.PI) / 3 + yawOf(zone.rotation ?? 0);
+                  const b = a + Math.PI / 3;
+                  points.push(x + r * Math.sin(a), 0.03, z + r * Math.cos(a), x + r * Math.sin(b), 0.03, z + r * Math.cos(b));
+                }
+              }
+            }
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+            const lines = new THREE.LineSegments(
+              geometry,
+              new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.09, depthWrite: false }),
+            );
+            this.#scene.add(lines);
+            break;
+          }
           const stacking = (zone.capacity ?? 1) > 1;
           // Squares and points of my own, until the board under them shows its art.
           const cells = new THREE.Group();
@@ -308,9 +386,11 @@ export class TableScene {
           break;
       }
     }
-    // Each seat's name at its edge, in its colour.
+    // Each seat's name at its edge, in its colour; seats sharing an edge side by side.
     for (const seat of this.#manifest.seats) {
-      const [x, z] = turn([0, layout.handDistance + layout.card[1] * 0.75 + 1], seat.side);
+      const beside = this.#manifest.seats.filter((s) => s.side === seat.side);
+      const along = (beside.indexOf(seat) - (beside.length - 1) / 2) * 14;
+      const [x, z] = turn([along, layout.handDistance + layout.card[1] * 0.75 + 1], seat.side);
       const { texture, aspect } = label(seat.name, seat.color);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(2.4 * aspect, 2.4),
@@ -329,8 +409,20 @@ export class TableScene {
     // With hands, back far enough to see one's own and everyone else's.
     const hands = Object.values(this.#manifest.zones).some((z) => z.kind === "hand");
     const r = hands ? this.#layout.handDistance : this.#layout.reach * 0.85;
-    this.#camera.position.set(dx * (r * 1.6 + 26), r * 1.55 + 24, dz * (r * 1.6 + 26));
-    this.#controls.target.set(dx * r * 0.16, 0, dz * r * 0.16);
+    // A tall, narrow screen sees less across, so it looks from farther and
+    // more from above. A short one (a phone on its side) has the top bar over
+    // the far edge, so it backs off a little.
+    const aspect = this.#camera.aspect || 1;
+    const shape = this.#shape();
+    const far = shape === "tall" ? Math.min(2.1, 0.95 / aspect) : shape === "short" ? 1.2 : 1;
+    const out = (r * 1.6 + 26) * (shape === "tall" ? far * 0.7 : far);
+    // An upright grid is looked at more from the front, and at its middle.
+    const wall = this.#layout.wallHeight;
+    const high = wall ? 0.7 : 1;
+    // On a tall screen, back off further, to see all of the wall across.
+    const back = wall && shape === "tall" ? out * 1.3 : out;
+    this.#camera.position.set(dx * back, (r * 1.55 + 24) * far * high + wall * 0.5, dz * back);
+    this.#controls.target.set(dx * r * 0.16, wall * 0.45, dz * r * 0.16);
     this.#controls.update();
   }
 
@@ -338,8 +430,17 @@ export class TableScene {
     const { clientWidth: w, clientHeight: h } = container;
     if (!w || !h) return;
     this.#renderer.setSize(w, h);
+    const was = this.#shape();
     this.#camera.aspect = w / h;
     this.#camera.updateProjectionMatrix();
+    // A phone turned on its side wants the camera elsewhere, and back again.
+    if (this.#shape() !== was && this.#viewer !== undefined) this.#look(this.#viewer);
+  }
+
+  /** What kind of screen the table is on, as far as the camera cares. */
+  #shape(): "tall" | "short" | "usual" {
+    if (this.#camera.aspect < 0.9) return "tall";
+    return this.#renderer.domElement.clientHeight < 520 ? "short" : "usual";
   }
 
   // ---------------------------------------------------------------- objects
@@ -468,7 +569,10 @@ export class TableScene {
         // Flat while carried, turned as the carrier turns it; a die that
         // landed keeps the face it shows.
         if (!this.#posedDie(item.object)) {
-          const flat = quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#heldTurn) }, this.#isCard(item.object));
+          const flat =
+            this.#heldWall === null
+              ? quaternion({ ...item.target, tilt: 0, yaw: yawOf(this.#heldSnap ?? this.#heldTurn) }, this.#isCard(item.object))
+              : quaternion({ ...item.target, tilt: Math.PI / 2, yaw: this.#heldWall }, this.#isCard(item.object));
           root.quaternion.slerp(flat, 1 - Math.exp(-dt * 20));
         }
         continue;
@@ -523,10 +627,30 @@ export class TableScene {
 
   // ---------------------------------------------------------------- the pointer
 
-  #pointer(e: PointerEvent | MouseEvent) {
+  #pointer(e: PointerEvent | MouseEvent, dx = 0, dy = 0) {
     const rect = this.#renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    const x = e.clientX + dx;
+    const y = e.clientY + dy;
+    const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     this.#ray.setFromCamera(ndc, this.#camera);
+  }
+
+  /**
+   * What `find` finds under a finger: right under it, or else a little way
+   * around. A mouse is exact.
+   */
+  #nearFinger<T>(e: PointerEvent, find: () => T | null): T | null {
+    const around = e.pointerType === "touch" ? [[0, 0], [0, -FINGER], [0, FINGER], [-FINGER, 0], [FINGER, 0]] : [[0, 0]];
+    for (const [dx, dy] of around) {
+      this.#pointer(e, dx, dy);
+      const found = find();
+      if (found !== null) {
+        this.#pointer(e);
+        return found;
+      }
+    }
+    this.#pointer(e);
+    return null;
   }
 
   /** The object under the pointer, if it can be picked up. */
@@ -559,6 +683,12 @@ export class TableScene {
     return top.object.id;
   }
 
+  /** Where the pointer meets an upright grid from in front, if it does. */
+  #onWall() {
+    const { origin: o, direction: d } = this.#ray.ray;
+    return this.#layout.onWall([o.x, o.y, o.z], [d.x, d.y, d.z]);
+  }
+
   /** The point on the table under the pointer, at height `y`. */
   #onTable(y: number): THREE.Vector3 | null {
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
@@ -571,72 +701,103 @@ export class TableScene {
   }
 
   #down = (e: PointerEvent) => {
-    if (e.button !== 0 || !this.#canAct) return;
+    // A second finger is for the camera, as is any finger when nothing can be done.
+    if (e.button !== 0 || !e.isPrimary || this.#press || !this.#canAct) return;
     this.#pointer(e);
     // With something chosen, a click on a marked place moves it there.
-    const marked = this.#selected ? this.#markerAt() : null;
+    const marked = this.#selected ? this.#nearFinger(e, () => this.#markerAt()) : null;
     if (marked && this.#selected) {
       const alias = this.#selected;
       this.#clearSelection();
       void this.#send(alias, marked);
       return;
     }
-    const alias = this.#pick();
+    const alias = this.#nearFinger(e, () => this.#pick());
     if (!alias) {
       this.#clearSelection();
       return;
     }
-    this.#press = { alias, x: e.clientX, y: e.clientY, dragging: false };
+    const touch = e.pointerType === "touch";
+    this.#press = { alias, x: e.clientX, y: e.clientY, dragging: false, pointer: e.pointerId, touch };
+    // The finger carries the object, so the camera stays put.
+    this.#controls.enabled = false;
     this.#renderer.domElement.setPointerCapture(e.pointerId);
     this.#askHints(alias);
   };
 
-  #move = (e: PointerEvent) => {
-    this.#pointer(e);
+  #cancel = (e: PointerEvent) => {
     const press = this.#press;
+    if (!press || press.pointer !== e.pointerId) return;
+    this.#press = null;
+    this.#controls.enabled = true;
+    this.#drop(this.#items.get(press.alias));
+  };
+
+  #move = (e: PointerEvent) => {
+    const press = this.#press;
+    if (press && press.pointer !== e.pointerId) return;
+    this.#pointer(e);
     if (!press) {
+      if (e.pointerType === "touch") return;
       const over = this.#canAct ? this.#pick() : null;
       this.#hover = over;
       this.#renderer.domElement.style.cursor = over ? "grab" : "";
       return;
     }
-    if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
+    const still = press.touch ? 10 : 5;
+    if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) < still) return;
     press.dragging = true;
     this.#renderer.domElement.style.cursor = "grabbing";
     const item = this.#items.get(press.alias);
-    const at = this.#onTable(LIFT);
+    const wall = this.#onWall();
+    const at = wall ? new THREE.Vector3(...wall.point) : this.#onTable(LIFT);
     if (item && at) {
       // Picked up turned as it lay loose, or the right way round for whoever carries it.
       if (!item.held) {
         const pose = this.#poses[press.alias];
         this.#heldTurn = pose ? turnOf(pose) : this.#layout.seatSide(this.#viewer ?? null);
       }
+      this.#heldWall = wall?.yaw ?? null;
+      this.#heldSnap = wall ? null : this.#snapTurn(press.alias, at);
       item.held = at;
     }
   };
 
   #up = async (e: PointerEvent) => {
     const press = this.#press;
+    if (!press || press.pointer !== e.pointerId) return;
     this.#press = null;
-    if (!press) return;
+    this.#controls.enabled = true;
     this.#renderer.domElement.style.cursor = "";
+    if (press.touch) this.#touchedAt = performance.now();
     if (!press.dragging) {
+      // A double tap flips or throws, as a double click does.
+      const last = this.#lastTap;
+      const item = this.#items.get(press.alias);
+      if (press.touch && item && last?.alias === press.alias && performance.now() - last.at < DOUBLE_TAP_MS) {
+        this.#lastTap = null;
+        this.#clearSelection();
+        this.#act(item);
+        return;
+      }
+      if (press.touch) this.#lastTap = { alias: press.alias, at: performance.now() };
       // A click chooses: the markers show where it may go.
-      this.#selected = press.alias;
+      this.#choose(press.alias);
       return;
     }
     this.#pointer(e);
     const item = this.#items.get(press.alias);
+    const wall = this.#onWall();
     const at = this.#onTable(0);
-    if (!item || !at) return this.#drop(item);
-    const to = await this.#where(press.alias, at);
+    if (!item || (!wall && !at)) return this.#drop(item);
+    const to = wall ? await this.#inColumn(press.alias, wall.location) : await this.#where(press.alias, at!);
     if (!to || sameLocation(to, item.object.location) || (sameZone(to, item.object.location) && !("cell" in to) && !this.#isHand(to))) {
       this.#drop(item);
       this.#clearSelection();
       return;
     }
     this.#clearSelection();
-    await this.#send(press.alias, to, "free" in to ? this.#heldTurn : undefined);
+    await this.#send(press.alias, to, "free" in to ? (to.turn ?? this.#heldTurn) : undefined);
   };
 
   #isHand(location: Location) {
@@ -660,10 +821,11 @@ export class TableScene {
   async #where(alias: string, at: THREE.Vector3): Promise<Location | null> {
     const hints = (this.#hintsFor === alias && this.#hints ? await this.#hints : []) ?? [];
     let best: { location: Location; distance: number } | null = null;
+    const held = this.#lookOf(alias);
     for (const hint of hints) {
       const anchor = this.#layout.anchor(hint, this.#count(hint));
       if (!anchor) continue;
-      const [w, d] = this.#layout.markerSize(hint);
+      const [w, d] = this.#layout.markerSize(hint, held);
       const distance = Math.hypot(anchor[0] - at.x, anchor[2] - at.z);
       if (distance <= Math.max(w, d) / 2 + 1.5 && (!best || distance < best.distance)) best = { location: hint, distance };
     }
@@ -672,15 +834,46 @@ export class TableScene {
     return this.#layout.locate(at.x, at.z, this.#viewer ?? null, handCount);
   }
 
+  /** What an object looks like, as far as this viewer knows. */
+  #lookOf(alias: string) {
+    const item = this.#items.get(alias);
+    return item ? (appearanceOf(this.#manifest, item.object) ?? hiddenAppearance(this.#manifest)) : null;
+  }
+
+  /** The turn of the marked loose spot under what's held, if the pack turns it. */
+  #snapTurn(alias: string, at: THREE.Vector3): number | null {
+    if (this.#hintsFor !== alias) return null;
+    const held = this.#lookOf(alias);
+    for (const hint of this.#shown) {
+      if (!("free" in hint) || hint.turn === undefined) continue;
+      const [w, d] = this.#layout.markerSize(hint, held);
+      if (Math.hypot(hint.free[0] - at.x, hint.free[2] - at.z) <= Math.max(w, d) / 2 + 1.5) return hint.turn;
+    }
+    return null;
+  }
+
+  /** A drop on an upright grid's column: on the cell marked in it, if one is. */
+  async #inColumn(alias: string, location: Location): Promise<Location> {
+    if (!("cell" in location)) return location;
+    const hints = (this.#hintsFor === alias && this.#hints ? await this.#hints : []) ?? [];
+    const marked = hints.find((h) => "cell" in h && h.zone === location.zone && h.cell.col === location.cell.col);
+    return marked ?? location;
+  }
+
   #ownHand(location: Location) {
     if (!("zone" in location)) return false;
     const zone = this.#layout.zone(location.zone);
     return zone?.kind === "hand" && zone.owner === this.#viewer;
   }
 
+  /** How many things are already where `location` is: in its pile, or on its cell. */
   #count(location: Location): number {
     if (!("zone" in location)) return 0;
-    return [...this.#items.values()].filter((i) => "zone" in i.object.location && i.object.location.zone === location.zone).length;
+    return [...this.#items.values()].filter((i) => {
+      const at = i.object.location;
+      if (!("zone" in at) || at.zone !== location.zone) return false;
+      return !("cell" in location) || ("cell" in at && at.cell.col === location.cell.col && at.cell.row === location.cell.row);
+    }).length;
   }
 
   #askHints(alias: string) {
@@ -693,35 +886,68 @@ export class TableScene {
 
   #showHints(hints: readonly Location[]) {
     this.#markers.clear();
+    this.#shown = hints;
+    const held = this.#hintsFor ? this.#lookOf(this.#hintsFor) : null;
     for (const hint of hints) {
       const anchor = this.#layout.anchor(hint, this.#count(hint));
       if (!anchor) continue;
-      const [w, d] = this.#layout.markerSize(hint);
+      const [w, d] = this.#layout.markerSize(hint, held);
+      const hex = "cell" in hint && this.#layout.zone(hint.zone)?.kind === "grid" && (this.#layout.zone(hint.zone) as { shape?: string }).shape === "hex";
       const marker = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, d),
+        // A hex cell's marker is a hexagon, corners toward ±Z like the cell.
+        hex ? new THREE.CircleGeometry(w / Math.sqrt(3), 6, Math.PI / 6) : new THREE.PlaneGeometry(w, d),
         new THREE.MeshBasicMaterial({ color: "#8dffb0", transparent: true, opacity: 0.55, depthWrite: false }),
       );
-      marker.rotation.x = -Math.PI / 2;
+      // In an upright grid, it stands in front of its cell; elsewhere it lies flat.
+      const wall = "cell" in hint && isUpright(this.#layout.zone(hint.zone));
+      if (wall) marker.position.z = 1;
+      else marker.rotation.x = -Math.PI / 2;
       marker.userData.location = hint;
       const holder = new THREE.Group();
       holder.add(marker);
       holder.position.set(anchor[0], anchor[1] + 0.08, anchor[2]);
       const zone = "zone" in hint ? this.#layout.zone(hint.zone) : undefined;
-      const rotation = zone?.kind === "hand" ? this.#layout.seatSide(zone.owner) : zone && "rotation" in zone ? (zone.rotation ?? 0) : 0;
+      const rotation =
+        "free" in hint
+          ? (hint.turn ?? 0)
+          : zone?.kind === "hand"
+            ? this.#layout.seatSide(zone.owner)
+            : zone && "rotation" in zone
+              ? (zone.rotation ?? 0)
+              : 0;
       holder.rotation.y = yawOf(rotation);
       this.#markers.add(holder);
     }
   }
 
+  /** Chooses an object, and says what can be done to it. */
+  #choose(alias: string) {
+    this.#selected = alias;
+    const item = this.#items.get(alias);
+    const shape = item ? appearanceOf(this.#manifest, item.object)?.shape : undefined;
+    this.#hooks.chosen?.({ alias, flip: shape === "card", roll: shape === "die" });
+  }
+
+  /** Flips or throws what's chosen, for buttons outside the table. */
+  actOnChosen() {
+    const item = this.#selected ? this.#items.get(this.#selected) : undefined;
+    if (!item || !this.#canAct) return;
+    this.#clearSelection();
+    this.#act(item);
+  }
+
   #clearSelection() {
+    if (this.#selected) this.#hooks.chosen?.(null);
     this.#selected = null;
     this.#hintsFor = null;
     this.#hints = null;
+    this.#shown = [];
     this.#markers.clear();
   }
 
   #double = (e: MouseEvent) => {
-    if (!this.#canAct) return;
+    // Touch screens get double taps of their own (some send this too).
+    if (!this.#canAct || performance.now() - this.#touchedAt < 1000) return;
     this.#pointer(e);
     const alias = this.#pick();
     const item = alias ? this.#items.get(alias) : undefined;

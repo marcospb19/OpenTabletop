@@ -7,16 +7,22 @@ import backgammon from "../games/backgammon/game.ts";
 import checkers from "../games/checkers/game.ts";
 import chess from "../games/chess/game.ts";
 import crazyEights from "../games/crazy-eights/game.ts";
+import dominoes from "../games/dominoes/game.ts";
 import fiveDice from "../games/five-dice/game.ts";
+import fourInARow from "../games/four-in-a-row/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
+import hexbugs from "../games/hexbugs/game.ts";
 
 export const packs = {
   backgammon,
   checkers,
   chess,
   "crazy-eights": crazyEights,
+  dominoes,
   "five-dice": fiveDice,
+  "four-in-a-row": fourInARow,
   goofspiel,
+  hexbugs,
 };
 
 export type PackName = keyof typeof packs;

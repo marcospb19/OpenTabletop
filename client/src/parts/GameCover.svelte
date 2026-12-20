@@ -1,6 +1,6 @@
 <script lang="ts">
-  // A game's box art, from its own: a fan of its cards, its board on the
-  // table, or, with no art at all, dice.
+  // A game's box art: its own `cover` image if it has one; else, from its own
+  // art, a fan of its cards, its board on the table, or, with no art, dice.
   import type { PackInfo } from "../lib/protocol";
 
   let { pack }: { pack: PackInfo } = $props();
@@ -21,6 +21,9 @@
     }
     return null;
   });
+
+  /** A picture the pack made for the purpose. */
+  const cover = $derived(pack.assets.cover?.kind === "image" ? (pack.assetUrls.cover ?? null) : null);
 
   const board = $derived.by(() => {
     for (const [name, asset] of Object.entries(pack.assets)) {
@@ -55,7 +58,9 @@
 </script>
 
 <div class="cover" aria-hidden="true">
-  {#if sheet}
+  {#if cover}
+    <img class="own" src={cover} alt="" loading="lazy" />
+  {:else if sheet}
     <div class="fan">
       {#if sheet.back}
         <span class="card back" style:background-image="url({sheet.back})" style:--i="-2"></span>
@@ -94,6 +99,19 @@
       linear-gradient(160deg, #23704d, #134530);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15), inset 0 -20px 40px -20px rgba(0, 0, 0, 0.4);
     perspective: 700px;
+  }
+
+  .own {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 8px;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :global(.game:hover) .own {
+    transform: scale(1.06) rotate(-2deg);
   }
 
   .fan {

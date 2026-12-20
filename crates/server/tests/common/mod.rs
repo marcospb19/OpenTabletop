@@ -7,7 +7,7 @@ use opentabletop_protocol::{
     ClientAction, ClientMessage, ClientObject, JoinRefused, JoinRoom, Joined, Location, Member,
     NewRoom, Panel, Refusal, ServerMessage, Stage, Update,
 };
-use opentabletop_server::{Packs, Settings, serve};
+use opentabletop_server::{Packs, PerAddress, Settings, serve};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -27,7 +27,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 6] = [
+pub const PACKS: [(&str, &str); 9] = [
     (
         "backgammon",
         include_str!("../../../script/tests/packs/backgammon.js"),
@@ -45,12 +45,24 @@ pub const PACKS: [(&str, &str); 6] = [
         include_str!("../../../script/tests/packs/crazy-eights.js"),
     ),
     (
+        "dominoes",
+        include_str!("../../../script/tests/packs/dominoes.js"),
+    ),
+    (
         "five-dice",
         include_str!("../../../script/tests/packs/five-dice.js"),
     ),
     (
+        "four-in-a-row",
+        include_str!("../../../script/tests/packs/four-in-a-row.js"),
+    ),
+    (
         "goofspiel",
         include_str!("../../../script/tests/packs/goofspiel.js"),
+    ),
+    (
+        "hexbugs",
+        include_str!("../../../script/tests/packs/hexbugs.js"),
     ),
 ];
 
@@ -58,6 +70,13 @@ pub fn settings() -> Settings {
     Settings {
         dice_time: 0.05,
         room_threads: 2,
+        // Every test comes from one address, and some open many rooms.
+        per_address: PerAddress {
+            rooms_per_minute: 10_000,
+            joins_per_minute: 10_000,
+            connections: 10_000,
+            ..PerAddress::default()
+        },
         ..Settings::default()
     }
 }
@@ -400,7 +419,7 @@ impl Client {
     /// Puts something down loose on the table, turned this way.
     pub async fn put(&mut self, object: &str, [x, z]: [f64; 2], turn: f32) -> Result<(), Refusal> {
         let object = object.into();
-        let to = Location::Free { free: [x, 0.0, z] };
+        let to = Location::free([x, 0.0, z]);
         self.act(ClientAction::Move {
             object,
             to,

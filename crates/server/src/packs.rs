@@ -118,6 +118,7 @@ impl Packs {
             let info = PackInfo {
                 id: m.id.clone(),
                 name: m.name.clone(),
+                about: m.about.clone(),
                 version: m.version.clone(),
                 seats: pack.manifest_json["seats"].clone(),
                 min_players: m.min_players.unwrap_or(m.seats.len() as u32),

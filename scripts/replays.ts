@@ -30,6 +30,10 @@ export const scenarios: Scenario[] = [
   { name: "five-dice", pack: "five-dice", seed: 1, seats: ["p1", "p2"], steps: 200 },
   { name: "goofspiel", pack: "goofspiel", seed: 1, seats: ["p1", "p2"], steps: 200 },
   { name: "goofspiel-three-carry", pack: "goofspiel", seed: 2, options: { ties: "carries over" }, steps: 250 },
+  { name: "hexbugs", pack: "hexbugs", seed: 1, steps: 200 },
+  { name: "hexbugs-sandbox", pack: "hexbugs", seed: 2, enforce: false, steps: 40 },
+  { name: "four-in-a-row", pack: "four-in-a-row", seed: 1, steps: 120 },
+  { name: "dominoes", pack: "dominoes", seed: 1, steps: 150 },
 ];
 
 /** What a step does. Actions are as a client sends them: no `from`. */

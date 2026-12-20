@@ -175,3 +175,71 @@ test("a drop near an area snaps into it, and one away from everything lies loose
   assert.deepEqual(layout.locate(0, 16, null, 0), { zone: "tray" });
   assert.deepEqual(layout.locate(0, 14, null, 0), { zone: "tray" });
 });
+
+test("a hex grid: rows interleave, every centre finds its own cell, and stacks rise straight up", () => {
+  const layout = new Layout(manifest("hexbugs"));
+  const [x0, z0] = layout.cellCentre("board", 7, 6);
+  // A quarter of a cell left of the middle: odd rows sit half a cell right.
+  near(x0, -1.05);
+  near(z0, 0);
+  // The next row is half a cell over and √3/2 of a cell away.
+  const [x1, z1] = layout.cellCentre("board", 7, 7);
+  near(x1 - x0, 2.1);
+  near(z0 - z1, 4.2 * (Math.sqrt(3) / 2));
+  for (const [col, row] of [[0, 0], [7, 6], [7, 7], [14, 12], [3, 9]] as const) {
+    const [x, z] = layout.cellCentre("board", col, row);
+    for (const [dx, dz] of [[0, 0], [1.6, 0], [-1, 1.4], [0, -2.2]] as const) {
+      assert.deepEqual(layout.locate(x + dx, z + dz, "white", 0), { zone: "board", cell: { col, row } }, `${col},${row} +${dx},${dz}`);
+    }
+  }
+  // Between the board's edge and the next cell out is nowhere.
+  const [xe, ze] = layout.cellCentre("board", 0, 6);
+  assert.ok(!("cell" in layout.locate(xe - 3, ze, "white", 0)));
+  const tile = layout.manifest.prototypes["white-beetle"]!.appearance;
+  const [, y0] = layout.stackSpot("board", 7, 6, 0, tile);
+  const [sx, y1, sz] = layout.stackSpot("board", 7, 6, 1, tile);
+  near(y1 - y0, 1.1);
+  near(sx, x0);
+  near(sz, z0);
+});
+
+test("an upright grid: discs stand in the wall, and a ray from in front finds their column", () => {
+  const m = manifest("four-in-a-row");
+  const layout = new Layout(m);
+  const disc = (id: string, location: Location): ClientObject => ({
+    id,
+    proto: "red-disc",
+    owner: "red",
+    state: "disc",
+    faceUp: true,
+    value: null,
+    location,
+  });
+  // The frame is 7 × 6 cells of 5 cm, standing at z = -4, its holes from 2 cm up.
+  const spot = layout.place([disc("a", { zone: "frame", cell: { col: 3, row: 0 } }), disc("b", { zone: "frame", cell: { col: 0, row: 5 } })], "red");
+  const a = spot.get("a")!;
+  near(a.x, 0);
+  near(a.z, -4);
+  near(a.y, 2 + 2.5);
+  near(a.tilt, Math.PI / 2);
+  const b = spot.get("b")!;
+  near(b.x, -15);
+  near(b.y, 2 + 5.5 * 5);
+  assert.deepEqual(layout.anchor({ zone: "frame", cell: { col: 3, row: 0 } }), [0, 4.5, -4]);
+  assert.equal(layout.wallHeight, 32);
+
+  // Level rays, from the players' side, straight at the frame.
+  const ray = (x: number, y: number, dz = -1) => layout.onWall([x, y, 30], [0, 0, dz]);
+  assert.deepEqual(ray(0, 4.5)?.location, { zone: "frame", cell: { col: 3, row: 0 } });
+  assert.deepEqual(ray(-16, 20)?.location, { zone: "frame", cell: { col: 0, row: 3 } });
+  const held = ray(7, 10)!;
+  assert.deepEqual(held.location, { zone: "frame", cell: { col: 4, row: 1 } });
+  near(held.point[2], -2);
+  // Above the frame is the top of a column; too far above, beside it or from behind, nothing.
+  assert.deepEqual(ray(0, 38)?.location, { zone: "frame", cell: { col: 3, row: 5 } });
+  assert.equal(ray(0, 50), null);
+  assert.equal(ray(20, 10), null);
+  assert.equal(layout.onWall([0, 10, -30], [0, 0, 1]), null);
+  // On the table, the frame's cells are never found: drops on it come from in front.
+  assert.ok(!("cell" in layout.locate(0, -4, "red", 0)));
+});

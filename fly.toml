@@ -1,0 +1,43 @@
+# Rooms only exist in the memory of one server, so there can't be a second one:
+#   fly deploy --ha=false
+# A deploy ends every game being played.
+
+app = "opentabletop"
+primary_region = "gru"
+kill_signal = "SIGTERM"
+kill_timeout = "10s"
+
+[experimental]
+  # Arguments after the Dockerfile's. Traffic costs money: 2 GB an hour is at
+  # most about $60 a month.
+  cmd = [
+    "--max-rooms", "200",
+    "--max-connections", "1000",
+    "--client-address-header", "fly-client-ip",
+    "--traffic", "10000",
+    "--traffic-per-hour", "2000",
+  ]
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 1000
+    hard_limit = 1200
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  # Each room runs its game's script and, with dice, physics.
+  memory = "512mb"

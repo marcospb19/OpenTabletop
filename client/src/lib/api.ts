@@ -51,5 +51,6 @@ export const JOIN_ERRORS: Record<JoinError | "offline", string> = {
   no_such_pack: "This server doesn't have that game.",
   room_full: "That room is full.",
   server_full: "The server is full. Try again later.",
+  too_fast: "That's a lot of rooms in a minute. Wait a moment and try again.",
   offline: "The server can't be reached.",
 };

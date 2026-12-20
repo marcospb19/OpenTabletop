@@ -36,6 +36,56 @@ export function turn([x, z]: Vec2, degrees: number): [number, number] {
 /** The unit vector from the centre toward a seat. */
 export const toward = (side: number): [number, number] => turn([0, 1], side);
 
+type GridZone = Extract<Zone, { kind: "grid" }>;
+
+/** Whether a grid's cells stand in a wall rather than lie on the table. */
+export const isUpright = (zone: Zone | undefined): zone is GridZone & { upright: true } => zone?.kind === "grid" && !!zone.upright;
+
+/** How high the middle of an upright grid's row is. */
+const rowHeight = (zone: GridZone, row: number) => (zone.elevation ?? 0) + (row + 0.5) * zone.cell;
+
+/** A drop on an upright grid: the cell, and where the pointer is in front of it. */
+export interface WallHit {
+  location: Location;
+  /** On the grid's plane, a little in front of it. */
+  point: [number, number, number];
+  /** Radians about +Y, facing the grid's front. */
+  yaw: number;
+}
+
+/** How far a dragged object is held in front of an upright grid. */
+const IN_FRONT = 2;
+
+/** How far apart a hex grid's rows are, in cells. */
+const HEX_ROW = Math.sqrt(3) / 2;
+
+/** A grid cell's centre in the zone's own frame. */
+function cellLocal(zone: GridZone, col: number, row: number): Vec2 {
+  // An upright grid's columns run along its plane, which goes through its centre.
+  if (zone.upright) return [(col - (zone.cols - 1) / 2) * zone.cell, 0];
+  if (zone.shape === "hex") {
+    // Odd rows sit half a cell toward higher columns.
+    return [(col + (row & 1) / 2 - (zone.cols - 0.5) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell * HEX_ROW];
+  }
+  return [(col - (zone.cols - 1) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell];
+}
+
+/** The hex cell whose hexagon holds this point of the zone's frame, if any. */
+function hexAt(zone: GridZone, lx: number, lz: number): { col: number; row: number } | null {
+  const near = Math.round((zone.rows - 1) / 2 - lz / (zone.cell * HEX_ROW));
+  let best: { col: number; row: number; d: number } | null = null;
+  for (let row = near - 1; row <= near + 1; row++) {
+    const guess = Math.round(lx / zone.cell + (zone.cols - 0.5) / 2 - (row & 1) / 2);
+    for (let col = guess - 1; col <= guess + 1; col++) {
+      const [x, z] = cellLocal(zone, col, row);
+      const d = Math.hypot(lx - x, lz - z);
+      if (!best || d < best.d) best = { col, row, d };
+    }
+  }
+  // Nearest centre is the hexagon it's in, as long as it's in one at all.
+  return best && best.d <= zone.cell / Math.sqrt(3) ? { col: best.col, row: best.row } : null;
+}
+
 /** What an object looks like: its prototype, with its state's changes. */
 export function appearanceOf(manifest: Manifest, object: Pick<ClientObject, "proto" | "state">): Appearance | null {
   if (object.proto === null) return null;
@@ -73,7 +123,7 @@ export function footprint(a: Appearance): [number, number] {
 export function thickness(a: Appearance): number {
   switch (a.shape) {
     case "card":
-      return 0.06;
+      return a.thickness ?? 0.06;
     case "token":
       return a.height;
     case "board":
@@ -94,11 +144,18 @@ export class Layout {
   readonly card: Vec2;
   /** Boards' tops, for what sits on them. */
   readonly #boards: { x: number; z: number; w: number; d: number; top: number }[] = [];
+  /** How high one tile stands, for what's put on top of a stack. */
+  readonly #tile: number;
+  /** Whether the "cards" are tiles (dominoes), which stand side by side in a hand. */
+  readonly #tiles: boolean;
 
   constructor(manifest: Manifest) {
     this.manifest = manifest;
     const hidden = hiddenAppearance(manifest);
     this.card = hidden.shape === "card" ? hidden.size : [6.3, 8.8];
+    this.#tiles = hidden.shape === "card" && !!hidden.thickness;
+    const tiles = Object.values(manifest.prototypes).map((p) => (p.appearance.shape === "token" ? p.appearance.height : 0));
+    this.#tile = Math.max(1, ...tiles);
     let reach = 20;
     const grow = (x: number, z: number, w: number, d: number) => {
       reach = Math.max(reach, Math.abs(x) + w / 2, Math.abs(z) + d / 2);
@@ -111,9 +168,11 @@ export class Layout {
     for (const spawn of manifest.objects ?? []) {
       const a = appearanceOf(manifest, { proto: spawn.proto, state: spawn.state ?? null });
       if (a?.shape === "board" && "free" in spawn.at) {
-        const [x, , z] = spawn.at.free;
-        this.#boards.push({ x, z, w: a.size[0], d: a.size[1], top: spawn.at.free[1] + a.thickness });
-        grow(x, z, a.size[0], a.size[1]);
+        const [x, y, z] = spawn.at.free;
+        // A board standing up is only as deep as it is thick, and as high as it is tall.
+        const [d, h] = a.upright ? [a.thickness, a.size[1]] : [a.size[1], a.thickness];
+        this.#boards.push({ x, z, w: a.size[0], d, top: y + h });
+        grow(x, z, a.size[0], d);
       }
     }
     if (manifest.table) reach = Math.max(reach, manifest.table.size[0] / 2, manifest.table.size[1] / 2);
@@ -129,6 +188,9 @@ export class Layout {
     const zone = this.zone(id);
     switch (zone?.kind) {
       case "grid":
+        // Standing up, it takes no room on the table to speak of.
+        if (zone.upright) return [zone.cols * zone.cell, 1];
+        if (zone.shape === "hex") return [(zone.cols + 0.5) * zone.cell, ((zone.rows - 1) * HEX_ROW + 2 / Math.sqrt(3)) * zone.cell];
         return [zone.cols * zone.cell, zone.rows * zone.cell];
       case "area":
         return zone.size;
@@ -164,8 +226,7 @@ export class Layout {
   cellCentre(zoneId: string, col: number, row: number): [number, number] {
     const zone = this.zone(zoneId);
     if (zone?.kind !== "grid") return [0, 0];
-    const local: Vec2 = [(col - (zone.cols - 1) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell];
-    const [x, z] = turn(local, zone.rotation ?? 0);
+    const [x, z] = turn(cellLocal(zone, col, row), zone.rotation ?? 0);
     return [zone.at[0] + x, zone.at[1] + z];
   }
 
@@ -223,6 +284,8 @@ export class Layout {
     const zone = this.zone(zoneId);
     const [cx, cz] = this.cellCentre(zoneId, col, row);
     if (zone?.kind !== "grid") return [cx, 0, cz];
+    // A hex grid's tiles pile straight up.
+    if (zone.shape === "hex") return [cx, this.floor(cx, cz) + (index + 0.5) * thickness(a), cz];
     // Lines of four, running from the cell away from the grid's middle, as on a
     // backgammon point; then another layer on top.
     const [, d] = footprint(a);
@@ -267,7 +330,7 @@ export class Layout {
         const [x, y, z] = loc.free;
         // A board is the floor itself; anything else lies on whatever is there.
         const at = a.shape === "board" ? y : Math.max(y, this.floor(x, z)) + thickness(a) / 2;
-        spots.set(o.id, lying(x, at, z));
+        spots.set(o.id, lying(x, at, z, loc.turn ?? 0));
         continue;
       }
       const zone = this.zone(loc.zone);
@@ -279,7 +342,12 @@ export class Layout {
         const key = `${loc.zone} ${loc.cell.col} ${loc.cell.row}`;
         const n = inCell.get(key) ?? 0;
         inCell.set(key, n + 1);
-        if (zone.kind === "grid" && (zone.capacity ?? 1) > 1) {
+        if (isUpright(zone)) {
+          // Standing on edge in the wall, its face (its top) toward the front.
+          const [x, z] = this.cellCentre(loc.zone, loc.cell.col, loc.cell.row);
+          const y = rowHeight(zone, loc.cell.row);
+          spots.set(o.id, { x, y, z, yaw: yawOf(rotation), tilt: Math.PI / 2, faceUp: o.faceUp });
+        } else if (zone.kind === "grid" && (zone.capacity ?? 1) > 1) {
           const [x, y, z] = this.stackSpot(loc.zone, loc.cell.col, loc.cell.row, n, a);
           spots.set(o.id, lying(x, y, z, rotation));
         } else {
@@ -322,7 +390,8 @@ export class Layout {
     const side = zone?.kind === "hand" ? this.seatSide(zone.owner) : 0;
     const [w, d] = this.card;
     const room = this.reach * 1.6;
-    const gap = Math.min(w * (mine ? 0.8 : 0.45), room / Math.max(count, 1));
+    // Tiles are too thick to overlap: they stand side by side.
+    const gap = Math.min(w * (this.#tiles ? 1.1 : mine ? 0.8 : 0.45), room / Math.max(count, 1));
     const offset = (index - (count - 1) / 2) * gap;
     const tilt = mine ? 1.05 : 0.5;
     const [x, z] = turn([offset, this.handDistance], side);
@@ -345,7 +414,10 @@ export class Layout {
     if (!zone) return null;
     if ("cell" in location) {
       const [x, z] = this.cellCentre(location.zone, location.cell.col, location.cell.row);
-      return [x, this.floor(x, z), z];
+      if (isUpright(zone)) return [x, rowHeight(zone, location.cell.row), z];
+      // On top of a hex grid's stack.
+      const on = zone.kind === "grid" && zone.shape === "hex" ? count * this.#tile : 0;
+      return [x, this.floor(x, z) + on, z];
     }
     switch (zone.kind) {
       case "pile": {
@@ -366,13 +438,16 @@ export class Layout {
     }
   }
 
-  /** The size of a hint's marker. */
-  markerSize(location: Location): Vec2 {
-    if ("free" in location) return [3, 3];
+  /**
+   * The size of a hint's marker. A loose spot the pack turns is marked with the
+   * outline of what's `held`, turned as it will lie.
+   */
+  markerSize(location: Location, held?: Appearance | null): Vec2 {
+    if ("free" in location) return held && location.turn !== undefined ? footprint(held) : [3, 3];
     const zone = this.zone(location.zone);
     switch (zone?.kind) {
       case "grid":
-        return [zone.cell * 0.9, zone.cell * 0.9];
+        return zone.shape === "hex" ? [zone.cell * 0.92, zone.cell * 0.92] : [zone.cell * 0.9, zone.cell * 0.9];
       case "area":
         return zone.size;
       case "pile":
@@ -396,7 +471,7 @@ export class Layout {
       const [lx, lz] = turn([x, z], -side);
       if (lz > this.handDistance - this.card[1] * 0.8) {
         const [w] = this.card;
-        const gap = Math.min(w * 0.8, (this.reach * 1.6) / Math.max(handCount, 1));
+        const gap = Math.min(w * (this.#tiles ? 1.1 : 0.8), (this.reach * 1.6) / Math.max(handCount, 1));
         const index = Math.round(lx / gap + (handCount - 1) / 2);
         return { zone: id, index: Math.min(Math.max(index, 0), Math.max(handCount - 1, 0)) };
       }
@@ -406,9 +481,15 @@ export class Layout {
       if (!best || distance < best.distance) best = { location, distance };
     };
     for (const [id, zone] of Object.entries(this.manifest.zones)) {
-      if (zone.kind === "hand") continue;
+      // Upright grids are dropped on from in front: see `onWall`.
+      if (zone.kind === "hand" || isUpright(zone)) continue;
       const [lx, lz] = turn([x - zone.at[0], z - zone.at[1]], -(zone.rotation ?? 0));
-      if (zone.kind === "grid") {
+      if (zone.kind === "grid" && zone.shape === "hex") {
+        const cell = hexAt(zone, lx, lz);
+        if (cell && cell.col >= 0 && cell.col < zone.cols && cell.row >= 0 && cell.row < zone.rows && zone.mask?.[cell.row]?.[cell.col] !== ".") {
+          consider({ zone: id, cell }, 0);
+        }
+      } else if (zone.kind === "grid") {
         const col = Math.floor(lx / zone.cell + zone.cols / 2);
         let row = Math.floor(zone.rows / 2 - lz / zone.cell);
         // A stacking grid's outer cells run on along their points.
@@ -439,5 +520,46 @@ export class Layout {
       }
     }
     return best ? (best as { location: Location }).location : { free: [x, 0, z] };
+  }
+
+  /**
+   * Where a ray from the camera meets an upright grid from in front, if it
+   * does: over a column, or up to two cells above it (the top cell, then).
+   */
+  onWall(origin: readonly [number, number, number], direction: readonly [number, number, number]): WallHit | null {
+    let best: (WallHit & { t: number }) | null = null;
+    for (const [id, zone] of Object.entries(this.manifest.zones)) {
+      if (!isUpright(zone)) continue;
+      const rotation = zone.rotation ?? 0;
+      const [nx, nz] = toward(rotation);
+      // Only from in front: the ray must be heading into the wall.
+      const into = direction[0] * nx + direction[2] * nz;
+      if (into >= 0) continue;
+      const t = ((zone.at[0] - origin[0]) * nx + (zone.at[1] - origin[2]) * nz) / into;
+      if (t <= 0 || (best && t >= best.t)) continue;
+      const [px, py, pz] = [origin[0] + t * direction[0], origin[1] + t * direction[1], origin[2] + t * direction[2]];
+      const [lx] = turn([px - zone.at[0], pz - zone.at[1]], -rotation);
+      const col = Math.floor(lx / zone.cell + zone.cols / 2);
+      const up = (py - (zone.elevation ?? 0)) / zone.cell;
+      if (col < 0 || col >= zone.cols || up < -0.5 || up > zone.rows + 2) continue;
+      const row = Math.min(Math.max(Math.floor(up), 0), zone.rows - 1);
+      if (zone.mask?.[row]?.[col] === ".") continue;
+      best = {
+        t,
+        location: { zone: id, cell: { col, row } },
+        point: [px + nx * IN_FRONT, py, pz + nz * IN_FRONT],
+        yaw: yawOf(rotation),
+      };
+    }
+    return best && { location: best.location, point: best.point, yaw: best.yaw };
+  }
+
+  /** The upright grids' tallest top, or 0 if there are none: for the camera. */
+  get wallHeight(): number {
+    let top = 0;
+    for (const zone of Object.values(this.manifest.zones)) {
+      if (isUpright(zone)) top = Math.max(top, (zone.elevation ?? 0) + zone.rows * zone.cell);
+    }
+    return top;
   }
 }

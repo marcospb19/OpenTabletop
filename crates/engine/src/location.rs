@@ -62,8 +62,13 @@ pub enum Location {
     Cell { zone: String, cell: Cell },
     /// A position in a pile or hand (or area); 0 is the bottom, or first.
     Index { zone: String, index: usize },
-    /// Anywhere else on the table, in centimetres.
-    Free { free: [f64; 3] },
+    /// Anywhere else on the table, in centimetres; `turn`, if given, is how it's
+    /// turned, in degrees clockwise seen from above.
+    Free {
+        free: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn: Option<f64>,
+    },
     /// An area, or the top of a pile or end of a hand when moving there.
     Zone { zone: String },
 }
@@ -95,6 +100,14 @@ impl Location {
     pub fn zone_of(zone: impl Into<String>) -> Self {
         Location::Zone { zone: zone.into() }
     }
+
+    /// Anywhere on the table, turned as whoever puts it there likes.
+    pub fn free(at: [f64; 3]) -> Self {
+        Location::Free {
+            free: at,
+            turn: None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -116,8 +129,13 @@ mod tests {
             (json!({"zone": "tray"}), Location::zone_of("tray")),
             (
                 json!({"free": [1.0, 0.0, -2.5]}),
+                Location::free([1.0, 0.0, -2.5]),
+            ),
+            (
+                json!({"free": [1.0, 0.0, -2.5], "turn": 90.0}),
                 Location::Free {
                     free: [1.0, 0.0, -2.5],
+                    turn: Some(90.0),
                 },
             ),
         ] {

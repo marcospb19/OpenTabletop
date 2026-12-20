@@ -3,18 +3,21 @@
 
 use std::sync::Arc;
 
-use opentabletop_engine::manifest::{TakeBy, Zone};
+use opentabletop_engine::manifest::{GridShape, TakeBy, Zone};
 use opentabletop_engine::{
     Action, Cell, Filter, Location, Manifest, Room, RoomConfig, SpawnOptions, Verdict,
 };
 
-const PACKS: [(&str, &str); 6] = [
+const PACKS: [(&str, &str); 9] = [
     ("backgammon", include_str!("packs/backgammon.json")),
     ("checkers", include_str!("packs/checkers.json")),
     ("chess", include_str!("packs/chess.json")),
     ("crazy-eights", include_str!("packs/crazy-eights.json")),
+    ("dominoes", include_str!("packs/dominoes.json")),
     ("five-dice", include_str!("packs/five-dice.json")),
+    ("four-in-a-row", include_str!("packs/four-in-a-row.json")),
     ("goofspiel", include_str!("packs/goofspiel.json")),
+    ("hexbugs", include_str!("packs/hexbugs.json")),
 ];
 
 fn pack(name: &str) -> Arc<Manifest> {
@@ -104,4 +107,46 @@ fn a_sandbox_chess_set_plays_by_the_engine_rules_only() {
         Verdict::Rejected("That can't be picked up.".into())
     );
     assert!(room.can_undo("black"));
+}
+
+#[test]
+fn a_stack_on_a_cell_is_sent_bottom_first() {
+    let hexbugs = pack("hexbugs");
+    let Zone::Grid(board) = &hexbugs.zones["board"] else {
+        panic!("a grid")
+    };
+    assert_eq!(board.shape, GridShape::Hex);
+    // Each in turn on one cell, then the view in every seat's own aliases.
+    let mut room = Room::new(hexbugs, None, RoomConfig::default()).unwrap();
+    let mut placed = Vec::new();
+    for proto in [
+        "white-queen",
+        "black-beetle",
+        "white-beetle",
+        "black-beetle",
+    ] {
+        room.edit(|t, _| {
+            let o = t
+                .spawn(
+                    proto,
+                    &Location::cell("board", 7, 6),
+                    &SpawnOptions::default(),
+                )
+                .unwrap();
+            placed.push(o.id);
+        });
+    }
+    for seat in [Some("white"), Some("black"), None] {
+        let on_cell: Vec<String> = room
+            .view(seat)
+            .into_iter()
+            .filter(|o| o.location == Location::cell("board", 7, 6))
+            .map(|o| o.id)
+            .collect();
+        let bottom_up: Vec<String> = placed
+            .iter()
+            .map(|&id| room.alias_of(seat, id).unwrap().to_owned())
+            .collect();
+        assert_eq!(on_cell, bottom_up, "{seat:?}");
+    }
 }

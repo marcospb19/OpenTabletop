@@ -59,7 +59,7 @@ proto: string | null, owner: string | null, state: string | null, faceUp: boolea
  */
 location: Location, };
 
-export type JoinError = "bad_nickname" | "nickname_taken" | "no_such_room" | "no_such_pack" | "room_full" | "server_full";
+export type JoinError = "bad_nickname" | "nickname_taken" | "no_such_room" | "no_such_pack" | "room_full" | "server_full" | "too_fast";
 
 /**
  * The body of every refused HTTP request.
@@ -110,7 +110,11 @@ export type PackInfo = {
 /**
  * What [`NewRoom::pack`] names, e.g. `org.tabletop.chess`.
  */
-id: string, name: string, version: string, seats: SeatDef[], 
+id: string, name: string, 
+/**
+ * One line about the game: where it comes from, say.
+ */
+about?: string, version: string, seats: SeatDef[], 
 /**
  * How many seats must be taken to start.
  */

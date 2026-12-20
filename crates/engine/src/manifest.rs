@@ -12,6 +12,9 @@ use crate::location::{Cell, Location};
 pub struct Manifest {
     pub id: String,
     pub name: String,
+    /// One line about the game, shown with its name.
+    #[serde(default)]
+    pub about: Option<String>,
     pub version: String,
     pub sdk: u32,
     pub seats: Vec<SeatDef>,
@@ -73,16 +76,28 @@ pub enum Appearance {
         color: Option<String>,
         #[serde(default)]
         image: Option<String>,
+        /// A tile with straight sides (6: a hexagon) instead of a disc.
+        #[serde(default)]
+        sides: Option<u32>,
     },
     Board {
         size: [f64; 2],
         thickness: f64,
         image: String,
+        /// Its edges' colour; only the client cares.
+        #[serde(default)]
+        color: Option<String>,
+        /// Stands on its bottom edge: `size` is then its width and height.
+        #[serde(default)]
+        upright: bool,
     },
     Card {
         size: [f64; 2],
         sheet: String,
         index: u32,
+        /// A tile rather than a card (a domino): this thick.
+        #[serde(default)]
+        thickness: Option<f64>,
     },
     Die {
         sides: u32,
@@ -159,11 +174,30 @@ pub struct GridZone {
     pub rotation: Option<f64>,
     pub cols: u32,
     pub rows: u32,
+    /// Square cells, or hexagons. The engine only tells them apart by name: a
+    /// cell is a cell, and which are neighbours is the rules' business.
+    #[serde(default)]
+    pub shape: GridShape,
     pub cell: f64,
     #[serde(default)]
     pub capacity: Option<u32>,
     #[serde(default)]
     pub mask: Option<Vec<String>>,
+    /// The cells stand in a wall facing the zone's rotation, instead of lying
+    /// on the table. Only the client cares where; to the engine a cell is a cell.
+    #[serde(default)]
+    pub upright: bool,
+    /// How high an upright grid's bottom edge is.
+    #[serde(default)]
+    pub elevation: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GridShape {
+    #[default]
+    Square,
+    Hex,
 }
 
 impl GridZone {
@@ -302,12 +336,31 @@ impl Manifest {
             {
                 return fail(format!("prototype {id:?}: a die can't have {sides} sides"));
             }
+            if let Appearance::Token {
+                sides: Some(sides), ..
+            } = p.appearance
+                && !(3..=12).contains(&sides)
+            {
+                return fail(format!(
+                    "prototype {id:?}: a tile has 3 to 12 sides, not {sides}"
+                ));
+            }
         }
         for (id, z) in &self.zones {
             match z {
                 Zone::Grid(g) => {
                     if g.cols == 0 || g.rows == 0 {
                         return fail(format!("grid {id:?} has no cells"));
+                    }
+                    if g.upright && (g.shape == GridShape::Hex || g.capacity() > 1) {
+                        return fail(format!(
+                            "grid {id:?}: an upright grid has square cells, one object each"
+                        ));
+                    }
+                    if g.elevation.is_some() && !g.upright {
+                        return fail(format!(
+                            "grid {id:?}: only an upright grid has an elevation"
+                        ));
                     }
                     if let Some(mask) = &g.mask {
                         let fits = mask.len() == g.rows as usize
@@ -366,10 +419,45 @@ mod tests {
             rotation: None,
             cols: 3,
             rows: 2,
+            shape: GridShape::Square,
             cell: 1.0,
             capacity: None,
             mask: mask.map(|m| m.iter().map(|r| r.to_string()).collect()),
+            upright: false,
+            elevation: None,
         }
+    }
+
+    /// A one-seat pack with one grid, as given.
+    fn with_grid(grid: serde_json::Value) -> Result<Manifest, ManifestError> {
+        Manifest::from_value(serde_json::json!({
+            "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0,
+            "seats": [{"id": "a", "name": "A", "color": "#000", "side": 0}],
+            "assets": {}, "prototypes": {},
+            "zones": {"wall": grid},
+        }))
+    }
+
+    #[test]
+    fn upright_grids_are_square_with_one_object_a_cell() {
+        let base =
+            serde_json::json!({"kind": "grid", "at": [0, 0], "cols": 7, "rows": 6, "cell": 5});
+        let with = |extra: serde_json::Value| {
+            let mut g = base.clone();
+            g.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            with_grid(g)
+        };
+        let ok = with(serde_json::json!({"upright": true, "elevation": 2})).unwrap();
+        let Zone::Grid(g) = &ok.zones["wall"] else {
+            panic!("not a grid")
+        };
+        assert!(g.upright);
+        assert_eq!(g.elevation, Some(2.0));
+        assert!(with(serde_json::json!({"upright": true, "shape": "hex"})).is_err());
+        assert!(with(serde_json::json!({"upright": true, "capacity": 2})).is_err());
+        assert!(with(serde_json::json!({"elevation": 2})).is_err());
     }
 
     #[test]

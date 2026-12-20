@@ -1,4 +1,5 @@
 use crate::App;
+use crate::limits::Connected;
 use crate::names::tidy_code;
 use crate::room::ToRoom;
 use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket};
@@ -73,8 +74,9 @@ impl Allowance {
 type Sink = SplitSink<WebSocket, Message>;
 type Stream = SplitStream<WebSocket>;
 
-/// Serves a WebSocket until either side closes it.
-pub(crate) async fn serve(app: Arc<App>, socket: WebSocket) {
+/// Serves a WebSocket until either side closes it. It counts against its
+/// address until then.
+pub(crate) async fn serve(app: Arc<App>, socket: WebSocket, connected: Connected) {
     let (mut sink, mut stream) = socket.split();
     let entered = tokio::select! {
         entered = enter(&app, &mut stream) => entered,
@@ -90,7 +92,7 @@ pub(crate) async fn serve(app: Arc<App>, socket: WebSocket) {
     };
 
     let kick = connection.kick.clone();
-    let mut writing = pin!(write(Arc::clone(&app), sink, outbox, kick));
+    let mut writing = pin!(write(Arc::clone(&app), sink, outbox, kick, &connected));
     let writer_is_done = tokio::select! {
         () = read(&app, &mut stream, &connection, &room) => false,
         () = &mut writing => true,
@@ -209,6 +211,7 @@ async fn write(
     mut sink: Sink,
     mut outbox: mpsc::Receiver<Outgoing>,
     kick: CancellationToken,
+    connected: &Connected,
 ) {
     let mut heartbeat = interval(app.settings.heartbeat.max(Duration::from_millis(1)));
     heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -217,7 +220,10 @@ async fn write(
             biased;
             () = kick.cancelled() => break close::TOO_SLOW,
             outgoing = outbox.recv() => match outgoing {
-                Some(Outgoing::Text(json)) => Message::Text(json.into()),
+                Some(Outgoing::Text(json)) => {
+                    app.limits.spend(connected.address, json.len());
+                    Message::Text(json.into())
+                }
                 Some(Outgoing::Close(code)) => break code,
                 // Nobody is left to send anything, without having said goodbye.
                 None => break close::FAILED,

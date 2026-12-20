@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160">
+<rect x="61.5" y="146" width="177" height="10" rx="3" fill="#163a80"/>
+<rect x="75.5" y="20" width="149" height="130" rx="8" fill="#2456b0"/>
+<circle cx="93" cy="132.5" r="7.5" fill="#d23a32"/>
+<circle cx="93" cy="132.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="93" cy="132.5" r="5.6" fill="none" stroke="#fff" stroke-width="1.8"/>
+<circle cx="93" cy="113.5" r="7.5" fill="#f0c23a"/>
+<circle cx="93" cy="113.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="93" cy="94.5" r="7.5" fill="#10264f"/>
+<circle cx="93" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="93" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="93" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="112" cy="132.5" r="7.5" fill="#f0c23a"/>
+<circle cx="112" cy="132.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="112" cy="113.5" r="7.5" fill="#d23a32"/>
+<circle cx="112" cy="113.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="112" cy="113.5" r="5.6" fill="none" stroke="#fff" stroke-width="1.8"/>
+<circle cx="112" cy="94.5" r="7.5" fill="#10264f"/>
+<circle cx="112" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="112" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="112" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="131" cy="132.5" r="7.5" fill="#f0c23a"/>
+<circle cx="131" cy="132.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="131" cy="113.5" r="7.5" fill="#d23a32"/>
+<circle cx="131" cy="113.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="131" cy="94.5" r="7.5" fill="#d23a32"/>
+<circle cx="131" cy="94.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="131" cy="94.5" r="5.6" fill="none" stroke="#fff" stroke-width="1.8"/>
+<circle cx="131" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="131" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="131" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="150" cy="132.5" r="7.5" fill="#d23a32"/>
+<circle cx="150" cy="132.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="150" cy="113.5" r="7.5" fill="#f0c23a"/>
+<circle cx="150" cy="113.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="150" cy="94.5" r="7.5" fill="#f0c23a"/>
+<circle cx="150" cy="94.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="150" cy="75.5" r="7.5" fill="#d23a32"/>
+<circle cx="150" cy="75.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="150" cy="75.5" r="5.6" fill="none" stroke="#fff" stroke-width="1.8"/>
+<circle cx="150" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="150" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="132.5" r="7.5" fill="#f0c23a"/>
+<circle cx="169" cy="132.5" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="169" cy="113.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="94.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="132.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="113.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="94.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="188" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="132.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="113.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="94.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="75.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="56.5" r="7.5" fill="#10264f"/>
+<circle cx="207" cy="37.5" r="7.5" fill="#10264f"/>
+<circle cx="169" cy="9" r="7.5" fill="#f0c23a"/>
+</svg>

@@ -43,6 +43,10 @@ pub struct PackInfo {
     /// What [`NewRoom::pack`] names, e.g. `org.tabletop.chess`.
     pub id: String,
     pub name: String,
+    /// One line about the game: where it comes from, say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub about: Option<String>,
     pub version: String,
     #[cfg_attr(feature = "ts", ts(type = "SeatDef[]"))]
     pub seats: Value,
@@ -122,8 +126,12 @@ pub enum JoinError {
     NoSuchRoom,
     NoSuchPack,
     RoomFull,
-    /// The server has as many rooms as it allows.
+    /// The server has as many rooms as it allows, or has sent as much as it
+    /// may for now.
     ServerFull,
+    /// This address has opened or joined too many rooms just now, or downloaded
+    /// too much: it should wait a minute.
+    TooFast,
 }
 
 /// What a client may send. Every request with an `id` is answered by a message

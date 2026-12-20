@@ -47,3 +47,21 @@ export function nextSeat<S extends string>(seats: readonly S[], seat: S): S {
 export function cellName(cell: Cell): string {
   return String.fromCharCode(97 + cell.col) + (cell.row + 1);
 }
+
+/**
+ * The six cells around a cell of a hex grid, going round: right, then up-right
+ * (toward row - 1) and so on. Some may be off the grid; check `usable`.
+ */
+export function hexNeighbours(cell: Cell): Cell[] {
+  const { col, row } = cell;
+  // Odd rows sit half a cell toward higher columns.
+  const o = row & 1;
+  return [
+    { col: col + 1, row },
+    { col: col + o, row: row - 1 },
+    { col: col - 1 + o, row: row - 1 },
+    { col: col - 1, row },
+    { col: col - 1 + o, row: row + 1 },
+    { col: col + o, row: row + 1 },
+  ];
+}

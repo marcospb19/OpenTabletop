@@ -2,9 +2,16 @@
   // The 3D table, fed by the room's view.
   import { untrack } from "svelte";
   import type { Room } from "../lib/room.svelte";
-  import { TableScene } from "../three/scene";
+  import { type Choice, TableScene } from "../three/scene";
 
-  let { room }: { room: Room } = $props();
+  let {
+    room,
+    onChoice = () => {},
+  }: {
+    room: Room;
+    /** What's chosen on the table, and how to flip or throw it from outside. */
+    onChoice?: (choice: Choice | null, act: () => void) => void;
+  } = $props();
 
   let container: HTMLDivElement;
   let scene = $state.raw<TableScene | null>(null);
@@ -18,9 +25,11 @@
       move: (object, to, turn) => room.act({ kind: "move", object, to, ...(turn === undefined ? {} : { turn }) }),
       flip: (object) => void room.act({ kind: "flip", object }),
       roll: (dice) => void room.act({ kind: "roll", dice }),
+      chosen: (choice) => onChoice(choice, () => made.actOnChosen()),
     });
     scene = made;
     return () => {
+      onChoice(null, () => {});
       made.dispose();
       scene = null;
     };

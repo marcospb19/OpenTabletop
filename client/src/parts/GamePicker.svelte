@@ -44,7 +44,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, 40%), 1fr));
     gap: 0.6rem;
   }
   .game {

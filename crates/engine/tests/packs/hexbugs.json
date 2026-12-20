@@ -1,0 +1,216 @@
+{
+  "id": "org.tabletop.hexbugs",
+  "name": "Hexbugs",
+  "about": "Plays like Hive, a game by John Yianni.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#eee",
+      "side": 0
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#222",
+      "side": 180
+    }
+  ],
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    },
+    "white-queen": {
+      "kind": "image",
+      "path": "white-queen.svg"
+    },
+    "white-beetle": {
+      "kind": "image",
+      "path": "white-beetle.svg"
+    },
+    "white-spider": {
+      "kind": "image",
+      "path": "white-spider.svg"
+    },
+    "white-grasshopper": {
+      "kind": "image",
+      "path": "white-grasshopper.svg"
+    },
+    "white-ant": {
+      "kind": "image",
+      "path": "white-ant.svg"
+    },
+    "black-queen": {
+      "kind": "image",
+      "path": "black-queen.svg"
+    },
+    "black-beetle": {
+      "kind": "image",
+      "path": "black-beetle.svg"
+    },
+    "black-spider": {
+      "kind": "image",
+      "path": "black-spider.svg"
+    },
+    "black-grasshopper": {
+      "kind": "image",
+      "path": "black-grasshopper.svg"
+    },
+    "black-ant": {
+      "kind": "image",
+      "path": "black-ant.svg"
+    }
+  },
+  "prototypes": {
+    "white-queen": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#ece3cf",
+        "image": "white-queen"
+      },
+      "physics": false
+    },
+    "white-beetle": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#ece3cf",
+        "image": "white-beetle"
+      },
+      "physics": false
+    },
+    "white-spider": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#ece3cf",
+        "image": "white-spider"
+      },
+      "physics": false
+    },
+    "white-grasshopper": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#ece3cf",
+        "image": "white-grasshopper"
+      },
+      "physics": false
+    },
+    "white-ant": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#ece3cf",
+        "image": "white-ant"
+      },
+      "physics": false
+    },
+    "black-queen": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#2a2825",
+        "image": "black-queen"
+      },
+      "physics": false
+    },
+    "black-beetle": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#2a2825",
+        "image": "black-beetle"
+      },
+      "physics": false
+    },
+    "black-spider": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#2a2825",
+        "image": "black-spider"
+      },
+      "physics": false
+    },
+    "black-grasshopper": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#2a2825",
+        "image": "black-grasshopper"
+      },
+      "physics": false
+    },
+    "black-ant": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.61,
+        "height": 1.1,
+        "sides": 6,
+        "color": "#2a2825",
+        "image": "black-ant"
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "board": {
+      "kind": "grid",
+      "shape": "hex",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 15,
+      "rows": 13,
+      "cell": 4.2,
+      "capacity": 5
+    },
+    "white-bugs": {
+      "kind": "area",
+      "at": [
+        0,
+        33
+      ],
+      "size": [
+        44,
+        12
+      ]
+    },
+    "black-bugs": {
+      "kind": "area",
+      "at": [
+        0,
+        -33
+      ],
+      "size": [
+        44,
+        12
+      ],
+      "rotation": 180
+    }
+  }
+}

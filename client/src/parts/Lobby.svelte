@@ -61,6 +61,7 @@
       <p class="eyebrow">Room <span class="code">{code}</span></p>
       {#if !choosing && manifest}
         <h2>{manifest.name}</h2>
+        {#if manifest.about}<p class="credit">{manifest.about}</p>{/if}
       {:else if room.isHost}
         <h2>{manifest ? "Choose another game" : "Choose a game"}</h2>
       {:else}
@@ -211,7 +212,7 @@
   .lobby {
     width: min(34rem, calc(100vw - 2rem));
     transition: width 0.25s ease;
-    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
     overflow-y: auto;
     padding: 1.6rem 1.7rem 1.4rem;
     display: grid;
@@ -223,17 +224,24 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: start;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.6rem 1rem;
   }
   .head-buttons {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.3rem;
   }
   h2 {
     font-size: 2rem;
     margin-top: 0.15rem;
+  }
+  .credit {
+    font-size: 0.85rem;
+    font-style: italic;
+    color: var(--ink-2);
   }
   .code {
     font-family: var(--mono);
@@ -478,13 +486,61 @@
     }
   }
 
-  @media (max-width: 520px) {
+  /* A phone: the top bar stays above the card, and nothing is wider than the screen. */
+  @media (max-width: 640px), (max-height: 520px) {
+    .lobby {
+      width: min(34rem, 100%);
+    }
+    .lobby.wide {
+      width: min(46rem, 100%);
+    }
+    .lobby,
+    .lobby.wide {
+      max-height: calc(100dvh - 4.75rem);
+      padding: 1.1rem 1rem 1rem;
+      gap: 1.1rem;
+    }
+    h2 {
+      font-size: 1.6rem;
+    }
+    header > div:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .head-buttons {
+      order: 1;
+    }
+    .head-buttons .btn {
+      padding: 0.45rem 0.8rem;
+      font-size: 0.88rem;
+    }
     .slot {
-      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding-left: 0.7rem;
+    }
+    .side {
+      min-width: 0;
+      flex: 1;
+    }
+    .slot .empty {
+      display: none;
+    }
+    .slot .btn {
+      white-space: nowrap;
+    }
+    .who {
+      flex: 2;
+    }
+    .settings {
+      padding: 0.85rem 0.9rem;
+    }
+    .setting select {
+      min-width: 5.5rem;
     }
     footer {
       flex-direction: column;
       align-items: stretch;
+      text-align: center;
     }
   }
 </style>

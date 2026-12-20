@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="340" viewBox="0 0 390 340">
+<defs><mask id="holes"><rect width="390" height="340" fill="#fff"/>
+<circle cx="45" cy="295" r="21" fill="#000"/>
+<circle cx="45" cy="245" r="21" fill="#000"/>
+<circle cx="45" cy="195" r="21" fill="#000"/>
+<circle cx="45" cy="145" r="21" fill="#000"/>
+<circle cx="45" cy="95" r="21" fill="#000"/>
+<circle cx="45" cy="45" r="21" fill="#000"/>
+<circle cx="95" cy="295" r="21" fill="#000"/>
+<circle cx="95" cy="245" r="21" fill="#000"/>
+<circle cx="95" cy="195" r="21" fill="#000"/>
+<circle cx="95" cy="145" r="21" fill="#000"/>
+<circle cx="95" cy="95" r="21" fill="#000"/>
+<circle cx="95" cy="45" r="21" fill="#000"/>
+<circle cx="145" cy="295" r="21" fill="#000"/>
+<circle cx="145" cy="245" r="21" fill="#000"/>
+<circle cx="145" cy="195" r="21" fill="#000"/>
+<circle cx="145" cy="145" r="21" fill="#000"/>
+<circle cx="145" cy="95" r="21" fill="#000"/>
+<circle cx="145" cy="45" r="21" fill="#000"/>
+<circle cx="195" cy="295" r="21" fill="#000"/>
+<circle cx="195" cy="245" r="21" fill="#000"/>
+<circle cx="195" cy="195" r="21" fill="#000"/>
+<circle cx="195" cy="145" r="21" fill="#000"/>
+<circle cx="195" cy="95" r="21" fill="#000"/>
+<circle cx="195" cy="45" r="21" fill="#000"/>
+<circle cx="245" cy="295" r="21" fill="#000"/>
+<circle cx="245" cy="245" r="21" fill="#000"/>
+<circle cx="245" cy="195" r="21" fill="#000"/>
+<circle cx="245" cy="145" r="21" fill="#000"/>
+<circle cx="245" cy="95" r="21" fill="#000"/>
+<circle cx="245" cy="45" r="21" fill="#000"/>
+<circle cx="295" cy="295" r="21" fill="#000"/>
+<circle cx="295" cy="245" r="21" fill="#000"/>
+<circle cx="295" cy="195" r="21" fill="#000"/>
+<circle cx="295" cy="145" r="21" fill="#000"/>
+<circle cx="295" cy="95" r="21" fill="#000"/>
+<circle cx="295" cy="45" r="21" fill="#000"/>
+<circle cx="345" cy="295" r="21" fill="#000"/>
+<circle cx="345" cy="245" r="21" fill="#000"/>
+<circle cx="345" cy="195" r="21" fill="#000"/>
+<circle cx="345" cy="145" r="21" fill="#000"/>
+<circle cx="345" cy="95" r="21" fill="#000"/>
+<circle cx="345" cy="45" r="21" fill="#000"/>
+</mask></defs>
+<g mask="url(#holes)">
+<rect width="390" height="340" fill="#2456b0"/>
+<rect x="10" y="10" width="370" height="320" rx="6" fill="none" stroke="#1b4390" stroke-width="3"/>
+<circle cx="45" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="45" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="45" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="45" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="45" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="45" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="95" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="145" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="195" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="245" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="295" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="295" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="245" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="195" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="145" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="95" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+<circle cx="345" cy="45" r="22.5" fill="none" stroke="#3d72d0" stroke-width="3"/>
+</g>
+</svg>

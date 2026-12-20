@@ -65,7 +65,8 @@ enum Place {
     List {
         zone: String,
     },
-    Free([f64; 3]),
+    /// Loose on the table, turned as the pack said, if it did.
+    Free([f64; 3], Option<f64>),
 }
 
 #[derive(Clone, Debug)]
@@ -253,7 +254,10 @@ impl Table {
                 zone: zone.clone(),
                 cell: *cell,
             },
-            Place::Free(at) => Location::Free { free: *at },
+            Place::Free(at, turn) => Location::Free {
+                free: *at,
+                turn: *turn,
+            },
             Place::List { zone } => match self.manifest.zones[zone] {
                 Zone::Area(_) => Location::Zone { zone: zone.clone() },
                 _ => Location::Index {
@@ -350,12 +354,12 @@ impl Table {
     /// the zone says. Checks the destination first, so a failure moves nothing.
     fn place(&mut self, id: ObjectId, to: &Location) -> Result<()> {
         enum Dest {
-            Free([f64; 3]),
+            Free([f64; 3], Option<f64>),
             Cell(String, Cell),
             List(String, Option<usize>, Option<bool>),
         }
         let dest = match to {
-            Location::Free { free } => Dest::Free(*free),
+            Location::Free { free, turn } => Dest::Free(*free, turn.map(|t| t.rem_euclid(360.0))),
             Location::Cell { zone, cell } => match self.zone(zone)? {
                 Zone::Grid(g) if g.usable(*cell) => Dest::Cell(zone.clone(), *cell),
                 Zone::Grid(_) => {
@@ -386,7 +390,7 @@ impl Table {
         let seq = self.seq;
         let o = self.objs.get_mut(&id).ok_or(TableError::NoObject(id))?;
         match dest {
-            Dest::Free(at) => o.place = Place::Free(at),
+            Dest::Free(at, turn) => o.place = Place::Free(at, turn),
             Dest::Cell(zone, cell) => o.place = Place::Cell { zone, cell, seq },
             Dest::List(zone, index, faces) => {
                 o.place = Place::List { zone: zone.clone() };
@@ -442,7 +446,7 @@ impl Table {
             state,
             face_up: opts.face_up.unwrap_or(true),
             value: None,
-            place: Place::Free([0.0; 3]),
+            place: Place::Free([0.0; 3], None),
         };
         self.objs.insert(id, o);
         if let Err(e) = self.place(id, at) {
@@ -647,7 +651,7 @@ impl<'a> TableView<'a> {
                         .is_none_or(|s| !self.hidden(o) && o.state == *s)
                     && f.zone.as_ref().is_none_or(|z| match &o.place {
                         Place::Cell { zone, .. } | Place::List { zone } => zone == z,
-                        Place::Free(_) => false,
+                        Place::Free(..) => false,
                     })
             })
             .map(|o| self.show(o))

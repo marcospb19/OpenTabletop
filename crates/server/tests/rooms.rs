@@ -29,8 +29,16 @@ async fn the_server_lists_its_packs() {
         .iter()
         .map(|p| p["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids.len(), 6);
+    assert_eq!(ids.len(), 9);
     assert!(ids.contains(&"org.tabletop.goofspiel"), "{ids:?}");
+    // A pack's line about where its game comes from goes out with it.
+    let hexbugs = packs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Hexbugs")
+        .unwrap();
+    assert_eq!(hexbugs["about"], "Plays like Hive, a game by John Yianni.");
     let goofspiel = packs
         .as_array()
         .unwrap()

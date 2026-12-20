@@ -18,31 +18,37 @@ export interface Art {
 const material = (color: THREE.ColorRepresentation, roughness = 0.6) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
 
-/** A card, lying face up with its top edge toward -Z. */
+/**
+ * A card, lying face up with its top edge toward -Z. With a thickness it's a
+ * tile (a domino): a block, its face on top and the sheet's back underneath.
+ */
 function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, art: Art): THREE.Object3D {
   const [w, d] = a.size;
   const group = new THREE.Group();
   const aspect = d / w;
   const back = art.back(a.sheet) ?? cardBack(aspect);
+  const thick = a.thickness ?? 0.04;
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
     new THREE.MeshStandardMaterial({
       map: proto ? (art.card(a.sheet, a.index) ?? cardFace(proto, aspect)) : back,
-      roughness: 0.8,
+      roughness: a.thickness ? 0.45 : 0.8,
       transparent: true,
       alphaTest: 0.5,
     }),
   );
   face.rotation.x = -Math.PI / 2;
-  face.position.y = 0.021;
+  face.position.y = thick / 2 + 0.001;
   const under = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
     new THREE.MeshStandardMaterial({ map: back, roughness: 0.8, transparent: true, alphaTest: 0.5 }),
   );
   under.rotation.x = Math.PI / 2;
-  under.position.y = -0.021;
+  under.position.y = -thick / 2 - 0.001;
   // Thinner than the faces are apart, so that from afar they don't fight its top.
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
+  const edge = a.thickness
+    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick, d * 0.995), material("#f3f1ea", 0.45))
+    : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
   group.add(face, under, edge);
   return group;
 }
@@ -55,7 +61,9 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   const side = material(color, 0.45);
   // Its image on top, if it has one; then it needs no ring.
   const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.5 }), side] : side;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.height, 40), faces);
+  const geometry = new THREE.CylinderGeometry(r, r, a.height, a.sides ?? 40);
+  if (top) upright(geometry, r);
+  const body = new THREE.Mesh(geometry, faces);
   group.add(body);
   if (top) return group;
   // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
@@ -67,6 +75,25 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   ring.position.y = a.height / 2;
   group.add(ring);
   return group;
+}
+
+/**
+ * Maps a cylinder's top cap so its image reads upright from the +Z edge: the
+ * image's top away from that seat, its right to +X. (three.js maps the cap with
+ * the image's top toward +X.) A tile's corners at ±Z land on the image's top and
+ * bottom middle, so a hexagon tile shows a pointy-topped hexagon drawn in a square.
+ */
+function upright(geometry: THREE.CylinderGeometry, r: number) {
+  const cap = geometry.groups[1];
+  const index = geometry.index;
+  if (!cap || !index) return;
+  const position = geometry.getAttribute("position");
+  const uv = geometry.getAttribute("uv");
+  for (let i = cap.start; i < cap.start + cap.count; i++) {
+    const v = index.getX(i);
+    uv.setXY(v, position.getX(v) / (2 * r) + 0.5, -position.getZ(v) / (2 * r) + 0.5);
+  }
+  uv.needsUpdate = true;
 }
 
 /** Which face of a d6 points up: +y is 1, and the opposite sides add up to 7. */
@@ -116,15 +143,30 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
 
 function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Object3D {
   const [w, d] = a.size;
+  if (a.upright) {
+    // Standing on its bottom edge, its image on its front (+Z) and its back.
+    // Where the image is transparent there's a hole, and what's in it shows.
+    const image = art.image(a.image);
+    const face = image
+      ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.5, alphaTest: 0.5, side: THREE.DoubleSide })
+      : material("#a8794c", 0.7);
+    const edge = material(a.color ?? "#6b4426");
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, d, a.thickness), [edge, edge, edge, edge, face, face]);
+    mesh.position.y = d / 2;
+    const group = new THREE.Group();
+    group.add(mesh);
+    return group;
+  }
   // Its image is its top, the top of the image toward -Z.
   const image = art.image(a.image);
+  const edge = material(a.color ?? "#6b4426");
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, a.thickness, d), [
-    material("#6b4426"),
-    material("#6b4426"),
+    edge,
+    edge,
     image ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.6 }) : material("#a8794c", 0.7),
-    material("#6b4426"),
-    material("#6b4426"),
-    material("#6b4426"),
+    edge,
+    edge,
+    edge,
   ]);
   // Boards stand on the table: their origin is their bottom.
   mesh.position.y = a.thickness / 2;

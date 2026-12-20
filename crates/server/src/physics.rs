@@ -27,10 +27,26 @@ fn appearance(room: &Room, id: ObjectId) -> Option<&Appearance> {
 /// An object's shape, as the client draws it.
 fn shape(appearance: &Appearance) -> Shape {
     match *appearance {
-        Appearance::Card { size, .. } => Shape::Block([size[0] as f32, CARD, size[1] as f32]),
-        Appearance::Board {
+        Appearance::Card {
             size, thickness, ..
+        } => Shape::Block([
+            size[0] as f32,
+            thickness.map_or(CARD, |t| t as f32),
+            size[1] as f32,
+        ]),
+        Appearance::Board {
+            size,
+            thickness,
+            upright: false,
+            ..
         } => Shape::Block([size[0] as f32, thickness as f32, size[1] as f32]),
+        // A frame, standing on its bottom edge.
+        Appearance::Board {
+            size,
+            thickness,
+            upright: true,
+            ..
+        } => Shape::Block([size[0] as f32, size[1] as f32, thickness as f32]),
         Appearance::Token {
             diameter, height, ..
         } => Shape::Cylinder {
@@ -69,13 +85,20 @@ fn placed(
             if zone.is_none_or(|z| at.zone() == z) {
                 placed.push(Placed { shape, pose: *pose });
             }
-        } else if let (Appearance::Board { thickness, .. }, Location::Free { free: [x, y, z] }) =
-            (look, &object.location)
+        } else if let (
+            Appearance::Board { .. },
+            Location::Free {
+                free: [x, y, z], ..
+            },
+        ) = (look, &object.location)
         {
-            // Boards lie where the pack puts them, their base at `y`.
+            // Boards lie (or stand) where the pack puts them, their base at `y`.
+            let Shape::Block([_, h, _]) = shape else {
+                continue;
+            };
             let pose = [
                 *x as f32,
-                (y + thickness / 2.0) as f32,
+                *y as f32 + h / 2.0,
                 *z as f32,
                 0.0,
                 0.0,
@@ -139,7 +162,12 @@ fn tray(room: &Room, poses: &Poses, location: Option<&Location>) -> Tray {
         (Some(Zone::Area(a)), _) => (a.at, [a.size[0] as f32, a.size[1] as f32], a.rotation),
         (Some(Zone::Grid(g)), _) => (g.at, [LOOSE; 2], g.rotation),
         (Some(Zone::Pile(p)), _) => (p.at, [LOOSE; 2], p.rotation),
-        (_, Some(Location::Free { free: [x, _, z] })) => ([*x, *z], [LOOSE; 2], None),
+        (
+            _,
+            Some(Location::Free {
+                free: [x, _, z], ..
+            }),
+        ) => ([*x, *z], [LOOSE; 2], None),
         // A hand, or nowhere: the middle of the table.
         _ => ([0.0, 0.0], [LOOSE; 2], None),
     };
@@ -212,10 +240,11 @@ fn lies_on(top: &Placed, under: &Placed) -> bool {
 }
 
 /// Gives everything lying loose on the table a pose: what was just put down
-/// settles on what's under it, turned as it was put down (`turns`, else square
-/// to the table). In id order, so a stack builds the same way every time.
-/// Boards (fixed) stay where the pack puts them, and dice keep to their
-/// locations, which say which face they show.
+/// settles on what's under it, turned as the pack said (its location's `turn`),
+/// or as it was put down (`turns`), or else square to the table. In id order,
+/// so a stack builds the same way every time. Boards (fixed) stay where the
+/// pack puts them, and dice keep to their locations, which say which face
+/// they show.
 pub fn settle_loose(room: &Room, poses: &mut Poses, turns: &HashMap<ObjectId, f32>) {
     let table = room.table();
     let mut loose: Vec<(ObjectId, Location)> = table
@@ -235,7 +264,14 @@ pub fn settle_loose(room: &Room, poses: &mut Poses, turns: &HashMap<ObjectId, f3
     loose.sort_by_key(|(id, _)| *id);
     let manifest = room.manifest();
     for (id, at) in loose {
-        let (Some(look), Location::Free { free: [x, _, z] }) = (appearance(room, id), &at) else {
+        let (
+            Some(look),
+            Location::Free {
+                free: [x, _, z],
+                turn,
+            },
+        ) = (appearance(room, id), &at)
+        else {
             continue;
         };
         let proto = table
@@ -246,7 +282,8 @@ pub fn settle_loose(room: &Room, poses: &mut Poses, turns: &HashMap<ObjectId, f3
         let pose = physics::settle(&Drop {
             shape: shape(look),
             at: [*x as f32, *z as f32],
-            turn: turns.get(&id).copied().unwrap_or(0.0),
+            // As the pack turned it, else as it was put down.
+            turn: turn.map_or_else(|| turns.get(&id).copied().unwrap_or(0.0), |t| t as f32),
             around: &around,
             // Packs may ask for things to be kept level.
             level: proto.is_some_and(|p| p.physics == Some(false)),

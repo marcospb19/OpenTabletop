@@ -14,6 +14,11 @@ export interface Manifest {
   /** Stable, unique id, e.g. "org.example.checkers". */
   readonly id: string;
   readonly name: string;
+  /**
+   * One line about the game, shown with its name: where it comes from, say
+   * ("Plays like X, a game by Y").
+   */
+  readonly about?: string;
   /** The pack's own semver. */
   readonly version: string;
   /** SDK major version the pack was built against. */
@@ -69,9 +74,45 @@ export type Asset =
 
 /** What an object looks like. A prototype's `states` override parts of it. */
 export type Appearance =
-  | { readonly shape: "token"; readonly diameter: number; readonly height: number; readonly color?: string; readonly image?: string }
-  | { readonly shape: "board"; readonly size: Vec2; readonly thickness: number; readonly image: string }
-  | { readonly shape: "card"; readonly size: Vec2; readonly sheet: string; readonly index: number }
+  | {
+      readonly shape: "token";
+      /** Across, corner to corner when it has `sides`. */
+      readonly diameter: number;
+      readonly height: number;
+      readonly color?: string;
+      readonly image?: string;
+      /**
+       * A tile with this many straight sides instead of a disc. 6 is a hexagon
+       * with corners toward ±Z, as the cells of a hex grid are.
+       */
+      readonly sides?: number;
+    }
+  | {
+      readonly shape: "board";
+      /** Width and depth; standing up, width and height. */
+      readonly size: Vec2;
+      readonly thickness: number;
+      /** Its top; standing up, its front and back. Transparent parts are holes. */
+      readonly image: string;
+      /** Its edges' colour. Default: wood. */
+      readonly color?: string;
+      /**
+       * Stands on its bottom edge instead of lying flat, its front toward +Z (the
+       * seat at side 0): a frame for an upright grid in the same place.
+       */
+      readonly upright?: boolean;
+    }
+  | {
+      readonly shape: "card";
+      readonly size: Vec2;
+      readonly sheet: string;
+      readonly index: number;
+      /**
+       * A tile rather than a card, this thick: a domino. It is still dealt,
+       * held and hidden as cards are, and its sheet's back is its underside.
+       */
+      readonly thickness?: number;
+    }
   | { readonly shape: "die"; readonly sides: 4 | 6 | 8 | 10 | 12 | 20; readonly size: number; readonly color?: string }
   | { readonly shape: "model"; readonly model: string; readonly scale?: number };
 
@@ -112,10 +153,30 @@ export interface GridZone extends ZoneBase {
   readonly kind: "grid";
   readonly cols: number;
   readonly rows: number;
-  /** Edge length of one square cell. */
+  /**
+   * "square" (the default) or "hex": hexagons with corners toward ±Z, so the
+   * cells of a row share flat sides; odd rows sit half a cell toward higher
+   * columns. `hexNeighbours` gives a hex cell's six neighbours.
+   */
+  readonly shape?: "square" | "hex";
+  /** Edge length of one square cell; for hexagons, the distance between neighbours' centres. */
   readonly cell: number;
-  /** Objects per cell; more than 1 stacks them. Default 1. Enforced by the engine. */
+  /**
+   * Objects per cell; more than 1 stacks them (along a point on a square grid,
+   * as in backgammon; straight up on a hex one). Default 1. Enforced by the engine.
+   */
   readonly capacity?: number;
+  /**
+   * The cells stand in a wall instead of lying on the table: a vertical plane
+   * through `at`, facing the zone's rotation (the +Z edge at 0). Row 0 is at
+   * the bottom, columns run left to right seen from the front, and what's in a
+   * cell stands on edge in the plane, facing the front. A drop anywhere over a
+   * column, even above it, is a drop on that column (the top cell, if above).
+   * Square grids only, one object a cell.
+   */
+  readonly upright?: boolean;
+  /** For an upright grid: how high above the table its bottom edge is. Default 0. */
+  readonly elevation?: number;
   /**
    * Which cells can hold anything: one string per row, starting at row 0,
    * "x" usable and "." not. Objects never snap to an unusable cell.
@@ -174,7 +235,11 @@ export type Location<Z extends string = string> =
   | { readonly zone: Z; readonly cell: Cell } // grid
   | { readonly zone: Z; readonly index: number } // pile or hand; 0 = bottom / first
   | { readonly zone: Z } // area (or the top of a pile, when moving there)
-  | { readonly free: Vec3 }; // anywhere else on the table
+  /**
+   * Anywhere else on the table. `turn`: degrees clockwise seen from above, as a
+   * pack lays a domino. Omitted: as the player put it down, or facing them.
+   */
+  | { readonly free: Vec3; readonly turn?: number };
 
 export interface Spawn {
   readonly proto: string;

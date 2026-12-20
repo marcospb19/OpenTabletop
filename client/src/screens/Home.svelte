@@ -136,6 +136,7 @@
               <h3>{pack.name}</h3>
               <p class="muted">{players(pack)}</p>
             </div>
+            {#if pack.about}<p class="credit">{pack.about}</p>{/if}
             <button
               class="btn primary"
               disabled={busy !== null}
@@ -329,6 +330,13 @@
     font-weight: 600;
     white-space: nowrap;
   }
+  .credit {
+    margin-top: -0.35rem;
+    padding: 0 0.3rem;
+    font-size: 0.8rem;
+    font-style: italic;
+    color: var(--ink-2);
+  }
   .game .btn {
     margin: auto 0.3rem 0;
   }
@@ -355,6 +363,39 @@
       order: -1;
       height: 300px;
       margin: 0 -1.5rem;
+    }
+  }
+  /* Two games to a row on a phone, each smaller. */
+  @media (max-width: 560px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.7rem;
+    }
+    .game {
+      padding: 0.5rem 0.5rem 0.65rem;
+      gap: 0.5rem;
+    }
+    .game :global(.cover) {
+      height: 96px;
+    }
+    .game :global(.cover > *) {
+      scale: 0.66;
+    }
+    .about {
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0 0.2rem;
+    }
+    .about h3 {
+      font-size: 1.1rem;
+    }
+    .about p {
+      font-size: 0.78rem;
+    }
+    .game .btn {
+      margin: auto 0 0;
+      padding: 0.55rem 0.6rem;
+      font-size: 0.88rem;
     }
   }
 </style>

@@ -86,7 +86,7 @@ export function seededRandom(seed: number): SeededRandom {
 type Where =
   | { kind: "cell"; zone: string; cell: Cell; seq: number }
   | { kind: "list"; zone: string } // pile, hand, area: order lives in `lists`
-  | { kind: "free"; at: Vec3 };
+  | { kind: "free"; at: Vec3; turn?: number };
 
 interface Obj {
   id: ObjectId;
@@ -156,7 +156,7 @@ class Store implements Table<Names> {
 
   location(o: Obj): Location {
     if (o.where.kind === "cell") return { zone: o.where.zone, cell: o.where.cell };
-    if (o.where.kind === "free") return { free: o.where.at };
+    if (o.where.kind === "free") return o.where.turn === undefined ? { free: o.where.at } : { free: o.where.at, turn: o.where.turn };
     if (this.zone(o.where.zone).kind === "area") return { zone: o.where.zone };
     return { zone: o.where.zone, index: this.lists.get(o.where.zone)!.indexOf(o.id) };
   }
@@ -278,7 +278,8 @@ class Store implements Table<Names> {
       list.splice(list.indexOf(o.id), 1);
     }
     if ("free" in to) {
-      o.where = { kind: "free", at: to.free };
+      // Turned as the engine keeps it: 0 up to 360.
+      o.where = to.turn === undefined ? { kind: "free", at: to.free } : { kind: "free", at: to.free, turn: ((to.turn % 360) + 360) % 360 };
       return;
     }
     const z = this.zone(to.zone);
@@ -882,12 +883,31 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     aliasOf(seat: Seat | null, object: ObjectId) {
       return aliasOf(seat, object);
     },
-    /** What `seat`'s client would be sent: aliases, no face details it can't see, in alias order. */
+    /**
+     * What `seat`'s client would be sent: aliases, no face details it can't see, in
+     * alias order; except that a stack on a cell comes bottom first, in the places
+     * its aliases gave it (which is on top is there for all to see).
+     */
     view(seat: Seat | null): ClientObject[] {
       const seen = store.seenBy(seat);
-      return [...store.objs.values()]
+      const out = [...store.objs.values()]
         .map((o) => ({ ...seen.object(o.id)!, id: aliasOf(seat, o.id) }))
         .sort((a, b) => (a.id < b.id ? -1 : 1));
+      const stacks = new Map<string, number[]>();
+      out.forEach((o, i) => {
+        if (!("cell" in o.location)) return;
+        const key = `${o.location.zone} ${o.location.cell.col} ${o.location.cell.row}`;
+        stacks.set(key, [...(stacks.get(key) ?? []), i]);
+      });
+      for (const slots of stacks.values()) {
+        if (slots.length < 2) continue;
+        const o = out[slots[0]!]!;
+        const loc = o.location as { zone: string; cell: Cell };
+        const bottomUp = store.inCell(loc.zone, loc.cell).map((x) => aliasOf(seat, x.id));
+        const stack = slots.map((i) => out[i]!).sort((a, b) => bottomUp.indexOf(a.id) - bottomUp.indexOf(b.id));
+        slots.forEach((slot, k) => (out[slot] = stack[k]!));
+      }
+      return out;
     },
   };
 }

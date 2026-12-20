@@ -1,0 +1,9 @@
+# Only what the Dockerfile needs.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!client
+!sdk
+client/node_modules
+client/dist

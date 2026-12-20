@@ -1,0 +1,457 @@
+{
+  "id": "org.tabletop.dominoes",
+  "name": "Dominoes",
+  "about": "A traditional game: the Draw Game, played with a double-six set.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#c0392b",
+      "side": 0
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#2c6fbb",
+      "side": 180
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#2a9d5c",
+      "side": 90
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#c98a1a",
+      "side": 270
+    }
+  ],
+  "minPlayers": 2,
+  "options": {
+    "target": {
+      "label": "Play to",
+      "choices": [
+        50,
+        100,
+        150
+      ],
+      "default": 100
+    }
+  },
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    },
+    "faces": {
+      "kind": "cardSheet",
+      "path": "tiles.svg",
+      "cols": 7,
+      "rows": 4,
+      "back": "back"
+    },
+    "back": {
+      "kind": "image",
+      "path": "back.svg"
+    }
+  },
+  "prototypes": {
+    "6-6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 0
+      },
+      "physics": false
+    },
+    "6-5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 1
+      },
+      "physics": false
+    },
+    "6-4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 2
+      },
+      "physics": false
+    },
+    "6-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 3
+      },
+      "physics": false
+    },
+    "6-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 4
+      },
+      "physics": false
+    },
+    "6-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 5
+      },
+      "physics": false
+    },
+    "6-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 6
+      },
+      "physics": false
+    },
+    "5-5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 7
+      },
+      "physics": false
+    },
+    "5-4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 8
+      },
+      "physics": false
+    },
+    "5-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 9
+      },
+      "physics": false
+    },
+    "5-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 10
+      },
+      "physics": false
+    },
+    "5-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 11
+      },
+      "physics": false
+    },
+    "5-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 12
+      },
+      "physics": false
+    },
+    "4-4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 13
+      },
+      "physics": false
+    },
+    "4-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 14
+      },
+      "physics": false
+    },
+    "4-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 15
+      },
+      "physics": false
+    },
+    "4-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 16
+      },
+      "physics": false
+    },
+    "4-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 17
+      },
+      "physics": false
+    },
+    "3-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 18
+      },
+      "physics": false
+    },
+    "3-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 19
+      },
+      "physics": false
+    },
+    "3-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 20
+      },
+      "physics": false
+    },
+    "3-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 21
+      },
+      "physics": false
+    },
+    "2-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 22
+      },
+      "physics": false
+    },
+    "2-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 23
+      },
+      "physics": false
+    },
+    "2-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 24
+      },
+      "physics": false
+    },
+    "1-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 25
+      },
+      "physics": false
+    },
+    "1-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 26
+      },
+      "physics": false
+    },
+    "0-0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          3,
+          6
+        ],
+        "thickness": 1,
+        "sheet": "faces",
+        "index": 27
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "boneyard": {
+      "kind": "area",
+      "at": [
+        -34,
+        33
+      ],
+      "size": [
+        20,
+        15
+      ]
+    },
+    "hand-p1": {
+      "kind": "hand",
+      "owner": "p1"
+    },
+    "hand-p2": {
+      "kind": "hand",
+      "owner": "p2"
+    },
+    "hand-p3": {
+      "kind": "hand",
+      "owner": "p3"
+    },
+    "hand-p4": {
+      "kind": "hand",
+      "owner": "p4"
+    }
+  }
+}

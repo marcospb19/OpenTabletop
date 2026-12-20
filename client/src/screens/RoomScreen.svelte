@@ -6,8 +6,28 @@
   import PanelView from "../parts/PanelView.svelte";
   import Players from "../parts/Players.svelte";
   import TableView from "../parts/TableView.svelte";
+  import type { Choice } from "../three/scene";
 
   let { room, onHome }: { room: Room; onHome: () => void } = $props();
+
+  // A phone: panels go into a drawer at the bottom rather than down the sides.
+  const phone = matchMedia("(max-width: 640px), (max-height: 520px)");
+  let narrow = $state(phone.matches);
+  $effect(() => {
+    const changed = () => (narrow = phone.matches);
+    phone.addEventListener("change", changed);
+    return () => phone.removeEventListener("change", changed);
+  });
+  let drawerOpen = $state(false);
+
+  // What's chosen on the table: a card can be flipped and a die thrown from
+  // here. With the rules on, games give buttons of their own for what they allow.
+  let choice = $state<Choice | null>(null);
+  let actOnChoice = () => {};
+  function chose(chosen: Choice | null, act: () => void) {
+    choice = chosen;
+    actOnChoice = act;
+  }
 
   const view = $derived(room.view);
   // A game's panels are for playing it: between games the room's card has the say.
@@ -16,6 +36,11 @@
   const press = (button: string) => void room.act({ kind: "button", button });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
   const seatColor = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.color ?? "#999";
+
+  /** What the drawer holds, for its handle. */
+  const drawerSays = $derived(
+    ["Players", ...[...place("left"), ...place("right")].flatMap((p) => (p.title ? [p.title] : [])), ...(room.log.length ? ["Log"] : [])].join(" · "),
+  );
 
   const result = $derived(view?.result ?? null);
   const winners = $derived(result?.winners.map((s) => view?.players[s] ?? seatName(s)).join(" and ") ?? "");
@@ -96,7 +121,7 @@
 
 <div class="room" class:dim={showLobby}>
   {#if room.manifest}
-    <TableView {room} />
+    <TableView {room} onChoice={chose} />
   {:else}
     <div class="backdrop felt"></div>
   {/if}
@@ -104,7 +129,7 @@
   <header class="top">
     <div class="chit title">
       <button class="home" title="Leave the room" onclick={leave}><Logo size={28} /></button>
-      <strong>{room.manifest?.name ?? (room.stage ? "Choosing a game" : "…")}</strong>
+      <strong class="name">{room.manifest?.name ?? (room.stage ? "Choosing a game" : "…")}</strong>
       <button class="code" title="Copy a link to this room" onclick={copyLink}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
         {copied ? "Copied" : room.joined?.code}
@@ -118,25 +143,53 @@
 
     <div class="actions">
       {#if view?.canUndo}
-        <button class="btn glass" onclick={() => room.undo()} title="Undo (Ctrl+Z)">
+        <button class="btn glass" onclick={() => room.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>
-          Undo
+          <span class="word">Undo</span>
         </button>
       {/if}
       {#if room.isHost && room.stage === "playing"}
         <button class="btn glass" class:confirm={ending} onclick={endGame}>
-          {ending ? "End it for everyone?" : "End game"}
+          {ending ? (narrow ? "Sure?" : "End it for everyone?") : narrow ? "End" : "End game"}
         </button>
       {:else if room.isHost && room.stage === "finished"}
-        <button class="btn glass" onclick={() => room.endGame()}>Back to the room</button>
+        <button class="btn glass" onclick={() => room.endGame()}>{narrow ? "Room" : "Back to the room"}</button>
       {:else if room.stage === "finished" && !lobbyOpen}
-        <button class="btn glass" onclick={() => (lobbyOpen = true)}>Change sides</button>
+        <button class="btn glass" onclick={() => (lobbyOpen = true)}>{narrow ? "Sides" : "Change sides"}</button>
       {/if}
-      <button class="btn glass" onclick={leave}>Leave room</button>
+      <button class="btn glass" onclick={leave} aria-label="Leave room" title="Leave room">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
+        <span class="word">Leave room</span>
+      </button>
     </div>
   </header>
 
-  {#if room.manifest}
+  {#snippet gameLog()}
+    {#if room.log.length}
+      <section class="chit log">
+        <button class="log-head" onclick={() => (logOpen = !logOpen)} aria-expanded={logOpen}>
+          <h3 class="eyebrow">Game log</h3>
+          <span class="caret" class:shut={!logOpen}>▾</span>
+        </button>
+        {#if logOpen}
+          <ol bind:this={log}>
+            {#each room.log as line, i (i)}<li>{line}</li>{/each}
+          </ol>
+        {/if}
+      </section>
+    {/if}
+  {/snippet}
+
+  {#snippet actions()}
+    {#each place("bottom") as panel (panel.id)}<PanelView {panel} {press} />{/each}
+    {#if choice && !room.rules && (choice.flip || choice.roll)}
+      <div class="chit choice">
+        <button class="btn" onclick={() => actOnChoice()}>{choice.roll ? "Roll" : "Flip"}</button>
+      </div>
+    {/if}
+  {/snippet}
+
+  {#if room.manifest && !narrow}
     <aside class="left">
       {#each place("left") as panel (panel.id)}<PanelView {panel} {press} />{/each}
     </aside>
@@ -144,24 +197,32 @@
     <aside class="right">
       {#if room.stage !== "lobby"}<Players {room} />{/if}
       {#each place("right") as panel (panel.id)}<PanelView {panel} {press} />{/each}
-      {#if room.log.length}
-        <section class="chit log">
-          <button class="log-head" onclick={() => (logOpen = !logOpen)} aria-expanded={logOpen}>
-            <h3 class="eyebrow">Game log</h3>
-            <span class="caret" class:shut={!logOpen}>▾</span>
-          </button>
-          {#if logOpen}
-            <ol bind:this={log}>
-              {#each room.log as line, i (i)}<li>{line}</li>{/each}
-            </ol>
-          {/if}
-        </section>
-      {/if}
+      {@render gameLog()}
     </aside>
 
-    <div class="bottom">
-      {#each place("bottom") as panel (panel.id)}<PanelView {panel} {press} />{/each}
+    <div class="bottom">{@render actions()}</div>
+  {:else if room.manifest && room.stage !== "lobby"}
+    <!-- On a phone, what goes down the sides is in a drawer, under the actions. -->
+    <div class="dock">
+      <div class="bottom">{@render actions()}</div>
+      <section class="drawer paper" class:open={drawerOpen}>
+        <button class="handle" onclick={() => (drawerOpen = !drawerOpen)} aria-expanded={drawerOpen}>
+          <span class="grip"></span>
+          <span class="says">{drawerSays}</span>
+          <span class="caret" class:shut={!drawerOpen}>▾</span>
+        </button>
+        {#if drawerOpen}
+          <div class="drawer-body">
+            <Players {room} />
+            {#each [...place("left"), ...place("right")] as panel (panel.id)}<PanelView {panel} {press} />{/each}
+            {@render gameLog()}
+          </div>
+        {/if}
+      </section>
     </div>
+  {/if}
+
+  {#if room.manifest}
 
     {#if result && room.stage === "finished" && !showLobby}
       <div class="result paper">
@@ -467,11 +528,192 @@
     margin-top: 0.6rem;
   }
 
+  .title .name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .code {
+    white-space: nowrap;
+    flex: none;
+  }
+  .choice {
+    padding: 0.5rem;
+  }
+  .choice .btn {
+    min-width: 6rem;
+  }
+
   @media (max-width: 900px) {
     aside {
       width: 240px;
     }
     .status {
+      top: 3.6rem;
+    }
+  }
+
+  /* A phone: one line along the top, the actions and a drawer at the bottom. */
+  @media (max-width: 640px), (max-height: 520px) {
+    .top {
+      top: 0.5rem;
+      left: 0.5rem;
+      right: 0.5rem;
+      gap: 0.4rem;
+    }
+    .title {
+      min-width: 0;
+      gap: 0.4rem;
+    }
+    .title .name {
+      font-size: 1rem;
+    }
+    .home {
+      width: 32px;
+      height: 32px;
+    }
+    .code {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.74rem;
+    }
+    .actions {
+      flex: none;
+      gap: 0.3rem;
+    }
+    .actions .btn {
+      padding: 0.5rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    .word {
+      display: none;
+    }
+    .status {
+      top: 3.4rem;
+      max-width: calc(100% - 1rem);
+      padding: 0.45rem 0.9rem;
+      font-size: 0.88rem;
+      white-space: normal;
+      text-align: center;
+    }
+    .overlay {
+      align-items: start;
+      padding: 3.9rem 0.5rem 0.5rem;
+    }
+    .result {
+      top: 6.2rem;
+      left: 0.5rem;
+      right: 0.5rem;
+      transform: none;
+      flex-wrap: wrap;
+      padding: 0.75rem 0.9rem;
+    }
+    .result h2 {
+      font-size: 1.2rem;
+    }
+    .notice {
+      top: 6.2rem;
+      bottom: auto;
+      max-width: calc(100% - 1rem);
+      text-align: center;
+    }
+    .dock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .dock > :global(*) {
+      pointer-events: auto;
+    }
+    .dock .bottom {
+      position: static;
+      transform: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 0 0.5rem;
+      pointer-events: none;
+    }
+    .dock .bottom > :global(*) {
+      pointer-events: auto;
+    }
+    .drawer {
+      width: 100%;
+      border-radius: 18px 18px 0 0;
+      padding: 0 0.6rem env(safe-area-inset-bottom);
+      display: flex;
+      flex-direction: column;
+      max-height: 62dvh;
+      box-shadow: 0 -10px 30px -12px rgba(5, 20, 12, 0.6);
+    }
+    .handle {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      width: 100%;
+      padding: 0.95rem 0.4rem 0.75rem;
+      border: 0;
+      background: none;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+    .grip {
+      position: absolute;
+      top: 0.4rem;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      margin-left: -18px;
+      border-radius: 2px;
+      background: var(--line-strong);
+    }
+    .says {
+      flex: 1;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer .caret {
+      transform: rotate(180deg);
+    }
+    .drawer .caret.shut {
+      transform: none;
+    }
+    .drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      overflow-y: auto;
+      padding-bottom: 0.7rem;
+    }
+    .drawer-body > :global(*) {
+      flex: none;
+    }
+    /* Inside the drawer the panels are on paper already. */
+    .drawer-body :global(.chit) {
+      box-shadow: none;
+      border: 1px solid var(--line);
+    }
+    .log ol {
+      max-height: none;
+    }
+  }
+  /* A phone on its side: the status fits in the top row, off the table's far edge. */
+  @media (max-height: 520px) and (min-width: 641px) {
+    .status {
+      top: 0.5rem;
+      max-width: 40%;
+    }
+    .result,
+    .notice {
       top: 3.6rem;
     }
   }

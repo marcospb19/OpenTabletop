@@ -6,6 +6,8 @@
 mod connection;
 /// The routes: plain HTTP, and the way into a WebSocket.
 mod http;
+/// What each address may do, and how much everyone may download.
+mod limits;
 /// Room codes, nicknames and secrets.
 mod names;
 /// The games this server has.
@@ -17,14 +19,18 @@ mod physics;
 /// pack's QuickJS runtime can't move between threads.
 mod room;
 mod settings;
+/// The client's pages, built.
+mod website;
 
 pub use packs::{ASSETS_PATH, AssetFile, PackSource, Packs, PacksError};
-pub use settings::Settings;
+pub use settings::{PerAddress, Settings};
 
+use limits::Limits;
 use names::new_code;
 use opentabletop_protocol::{JoinError, Joined, RoomInfo};
 use room::{RoomTask, ToRoom};
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -34,11 +40,14 @@ use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::{LocalPoolHandle, TaskTracker};
 use tracing::{info, warn};
+use website::Website;
 
 /// What the whole server shares.
 struct App {
     settings: Settings,
     packs: Packs,
+    website: Website,
+    limits: Arc<Limits>,
     rooms: Rooms,
     pool: LocalPoolHandle,
     /// Numbers for connections.
@@ -157,10 +166,19 @@ pub async fn serve(
     packs: Packs,
     shutdown: CancellationToken,
 ) -> std::io::Result<()> {
+    let website = match &settings.website {
+        Some(folder) => Website::read(folder)?,
+        None => Website::default(),
+    };
+    if settings.website.is_some() && website.is_empty() {
+        warn!("the website folder has no index.html: build the client first");
+    }
     let app = Arc::new(App {
         pool: LocalPoolHandle::new(settings.room_threads.max(1)),
+        limits: Limits::new(&settings),
         settings,
         packs,
+        website,
         rooms: Rooms::default(),
         numbers: AtomicU64::new(1),
         tasks: TaskTracker::new(),
@@ -168,7 +186,9 @@ pub async fn serve(
     });
     info!(address = ?listener.local_addr()?, packs = app.packs.by_id.len(), "listening");
     let stop = shutdown.clone().cancelled_owned();
-    let result = axum::serve(listener, http::router(Arc::clone(&app)))
+    let router = http::router(Arc::clone(&app));
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    let result = axum::serve(listener, service)
         .with_graceful_shutdown(stop)
         .await;
     // Rooms and connections watch `shutdown` themselves.

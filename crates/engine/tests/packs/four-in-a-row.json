@@ -1,0 +1,143 @@
+{
+  "id": "org.tabletop.four-in-a-row",
+  "name": "Four in a Row",
+  "about": "Plays like Connect Four, a game by Howard Wexler and Ned Strongin.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#d23a32",
+      "side": 0
+    },
+    {
+      "id": "yellow",
+      "name": "Yellow",
+      "color": "#e8b923",
+      "side": 0
+    }
+  ],
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    },
+    "frame": {
+      "kind": "image",
+      "path": "frame.svg"
+    },
+    "red": {
+      "kind": "image",
+      "path": "red.svg"
+    },
+    "red-won": {
+      "kind": "image",
+      "path": "red-won.svg"
+    },
+    "yellow": {
+      "kind": "image",
+      "path": "yellow.svg"
+    },
+    "yellow-won": {
+      "kind": "image",
+      "path": "yellow-won.svg"
+    }
+  },
+  "prototypes": {
+    "frame": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          39,
+          34
+        ],
+        "thickness": 1.4,
+        "image": "frame",
+        "color": "#2456b0",
+        "upright": true
+      },
+      "fixed": true
+    },
+    "red-disc": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.4,
+        "height": 0.9,
+        "color": "#d23a32",
+        "image": "red"
+      },
+      "states": {
+        "disc": {},
+        "won": {
+          "image": "red-won"
+        }
+      },
+      "physics": false
+    },
+    "yellow-disc": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.4,
+        "height": 0.9,
+        "color": "#f0c23a",
+        "image": "yellow"
+      },
+      "states": {
+        "disc": {},
+        "won": {
+          "image": "yellow-won"
+        }
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "frame": {
+      "kind": "grid",
+      "upright": true,
+      "elevation": 2,
+      "at": [
+        0,
+        -4
+      ],
+      "cols": 7,
+      "rows": 6,
+      "cell": 5
+    },
+    "red-discs": {
+      "kind": "area",
+      "at": [
+        -10.5,
+        12
+      ],
+      "size": [
+        18,
+        12
+      ]
+    },
+    "yellow-discs": {
+      "kind": "area",
+      "at": [
+        10.5,
+        12
+      ],
+      "size": [
+        18,
+        12
+      ]
+    }
+  },
+  "objects": [
+    {
+      "proto": "frame",
+      "at": {
+        "free": [
+          0,
+          0,
+          -4
+        ]
+      }
+    }
+  ]
+}
