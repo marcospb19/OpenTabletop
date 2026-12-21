@@ -1,0 +1,45 @@
+// Where the camera starts: behind the viewer's seat, far enough back to see
+// the whole table on whatever screen it's on. Plain numbers, so it's tested
+// without a browser; the scene puts the camera there.
+
+import { type Layout, toward } from "./layout.ts";
+
+/** What kind of screen the table is on, as far as the camera cares. */
+export type Screen = "tall" | "short" | "usual";
+
+/**
+ * Tall and narrow (a phone held upright), short (a phone on its side, with
+ * the top bar over the far edge), or anything else. In CSS pixels.
+ */
+export function screenOf(width: number, height: number): Screen {
+  if (width / height < 0.9) return "tall";
+  return height < 520 ? "short" : "usual";
+}
+
+export interface Framing {
+  /** Where the camera is. */
+  position: [number, number, number];
+  /** What it looks at. */
+  target: [number, number, number];
+}
+
+/** Behind the seat on `side` (degrees), looking across the table. */
+export function framing(layout: Layout, side: number, aspect: number, screen: Screen): Framing {
+  const [dx, dz] = toward(side);
+  // With hands, back far enough to see one's own and everyone else's.
+  const hands = Object.values(layout.manifest.zones).some((z) => z.kind === "hand");
+  const r = hands ? layout.handDistance : layout.reach * 0.85;
+  // A tall, narrow screen sees less across, so it looks from farther and more
+  // from above. A short one backs off a little.
+  const far = screen === "tall" ? Math.min(2.1, 0.95 / aspect) : screen === "short" ? 1.2 : 1;
+  const out = (r * 1.6 + 26) * (screen === "tall" ? far * 0.7 : far);
+  // An upright grid is looked at more from the front, and at its middle.
+  const wall = layout.wallHeight;
+  const high = wall ? 0.7 : 1;
+  // On a tall screen, back off further, to see all of the wall across.
+  const back = wall && screen === "tall" ? out * 1.3 : out;
+  return {
+    position: [dx * back, (r * 1.55 + 24) * far * high + wall * 0.5, dz * back],
+    target: [dx * r * 0.16, wall * 0.45, dz * r * 0.16],
+  };
+}
