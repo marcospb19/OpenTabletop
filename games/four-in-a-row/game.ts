@@ -72,7 +72,17 @@ const manifest = defineManifest({
   },
   zones: {
     // The holes of the frame, row 0 at the bottom, above its 2 cm border.
-    frame: { kind: "grid", upright: true, elevation: 2, at: [0, -4], cols: COLS, rows: ROWS, cell: CELL },
+    frame: {
+      kind: "grid",
+      upright: true,
+      elevation: 2,
+      at: [0, -4],
+      cols: COLS,
+      rows: ROWS,
+      cell: CELL,
+      // On your turn, point at a column and click: your next disc falls in.
+      drop: { red: "red-discs", yellow: "yellow-discs" },
+    },
     // In front of the frame, where both players can reach them.
     "red-discs": { kind: "area", at: [-10.5, 12], size: [18, 12] },
     "yellow-discs": { kind: "area", at: [10.5, 12], size: [18, 12] },

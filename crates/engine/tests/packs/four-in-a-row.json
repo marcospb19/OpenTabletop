@@ -103,7 +103,11 @@
       ],
       "cols": 7,
       "rows": 6,
-      "cell": 5
+      "cell": 5,
+      "drop": {
+        "red": "red-discs",
+        "yellow": "yellow-discs"
+      }
     },
     "red-discs": {
       "kind": "area",

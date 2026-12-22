@@ -35,11 +35,14 @@ export function framing(layout: Layout, side: number, aspect: number, screen: Sc
   const out = (r * 1.6 + 26) * (screen === "tall" ? far * 0.7 : far);
   // An upright grid is looked at more from the front, and at its middle.
   const wall = layout.wallHeight;
-  const high = wall ? 0.7 : 1;
-  // On a tall screen, back off further, to see all of the wall across.
-  const back = wall && screen === "tall" ? out * 1.3 : out;
+  // On a tall screen, back off further, to see all of the wall across; there's
+  // room above it as it is. On others, where things hang over it before they
+  // fall in, back off and look from lower down still, to see those too.
+  const hang = screen === "tall" ? 0 : layout.mouthHeight;
+  const high = hang ? 0.45 : wall ? 0.7 : 1;
+  const back = hang ? out * 1.43 : wall && screen === "tall" ? out * 1.3 : out;
   return {
     position: [dx * back, (r * 1.55 + 24) * far * high + wall * 0.5, dz * back],
-    target: [dx * r * 0.16, wall * 0.45, dz * r * 0.16],
+    target: [dx * r * 0.16, hang ? hang * 0.46 : wall * 0.45, dz * r * 0.16],
   };
 }

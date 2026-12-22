@@ -178,6 +178,15 @@ export interface GridZone extends ZoneBase {
   /** For an upright grid: how high above the table its bottom edge is. Default 0. */
   readonly elevation?: number;
   /**
+   * For an upright grid that things fall into: the area or pile each seat's
+   * come from, by seat. On a seat's turn its next one is then at hand: it hangs
+   * over the column the player points at, with a shadow in the cell it would
+   * land in, and a click lets it fall. (The rules' `hints` for it say whether it
+   * may move, and which cell in each column it lands in.) What's put in the grid
+   * by any means is seen to fall down its column.
+   */
+  readonly drop?: Readonly<Record<string, string>>;
+  /**
    * Which cells can hold anything: one string per row, starting at row 0,
    * "x" usable and "." not. Objects never snap to an unusable cell.
    * Omitted: every cell is usable.

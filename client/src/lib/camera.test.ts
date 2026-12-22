@@ -44,4 +44,21 @@ test("an upright grid is looked at from lower down, at its middle", () => {
   assert.ok(wall.wallHeight > 0);
   assert.ok(framing(wall, 0, 1.5, "usual").target[1] > 0);
   assert.equal(framing(flat, 0, 1.5, "usual").target[1], 0);
+  assert.equal(flat.mouthHeight, 0);
+});
+
+test("what hangs over a grid it falls into is on the screen, and so is what's in front", () => {
+  const wall = layout("four-in-a-row");
+  for (const [width, height] of [[1280, 800], [1920, 1080], [1024, 768], [844, 390], [390, 844]] as const) {
+    const { position, target } = framing(wall, 0, width / height, screenOf(width, height));
+    // How far up the screen a point on the middle line is: 1 the top edge, -1 the bottom.
+    const up = (y: number, z: number) => {
+      const pitch = Math.atan2(target[1] - position[1], position[2] - target[2]);
+      const angle = Math.atan2(y - position[1], position[2] - z) - pitch;
+      return Math.tan(angle) / Math.tan((19 * Math.PI) / 180);
+    };
+    // A disc's top edge, hanging over the frame at z = -4; the discs' areas reach z = 18.
+    assert.ok(up(37 + 2.2, -4) < 0.9, `${width}x${height}: hangs at ${up(39.2, -4)}`);
+    assert.ok(up(0, 18) > -1, `${width}x${height}: the front at ${up(0, 18)}`);
+  }
 });

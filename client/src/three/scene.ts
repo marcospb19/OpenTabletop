@@ -3,22 +3,28 @@
 // click then click where to), turn the camera with the right one, and zoom with
 // the wheel. On a touch screen, a finger on an object picks it up and a finger
 // anywhere else turns the camera; two fingers zoom and slide it; a double tap
-// flips or throws. Rules live on the server: this only shows where things may
+// flips or throws. Where a game's discs fall into an upright grid, the next one
+// is at hand on one's turn: point at a column, or slide a finger over them, and
+// let go. Rules live on the server: this only shows where things may
 // go and asks.
 //
 // This file ties the pieces together: what a press means is `gestures`, where
-// a drop goes is `hints`, the camera's place is `camera`, and the table, the
-// markers and dice in the air are drawn by `tableArt`, `markers` and `flights`.
+// a drop goes is `hints`, what's at hand to let fall is `dropper`, the camera's
+// place is `camera`, and the table, the markers, dice in the air and falling
+// discs are drawn by `tableArt`, `markers`, `flights` and `falls`.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Screen, framing, screenOf } from "../lib/camera";
-import { Gestures, type PointerInput, around, turned } from "../lib/gestures";
-import { countAt, hintAt, inColumn, isMove, sameZone, snapTurn, turnOf } from "../lib/hints";
+import { nextToDrop } from "../lib/drop";
+import { DOUBLE_TAP_MS, Gestures, type PointerInput, around, turned } from "../lib/gestures";
+import { countAt, hintAt, inColumn, isMove, sameLocation, sameZone, snapTurn, turnOf } from "../lib/hints";
 import { Layout, type Spot, appearanceOf, hiddenAppearance, yawOf } from "../lib/layout";
 import { renames } from "../lib/renames";
 import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
 import { Assets } from "./assets";
+import { Dropper } from "./dropper";
+import { Falls } from "./falls";
 import { Flights } from "./flights";
 import { clearMarkers, drawMarkers, markerAt } from "./markers";
 import { type TableArt, drawTable, light } from "./tableArt";
@@ -62,6 +68,8 @@ export interface Probe {
     at: PagePoint;
   }[];
   markers: { location: Location; at: PagePoint }[];
+  /** Whether something is at hand to let fall, and the cell it would land in from where the pointer is. */
+  drop: { ready: boolean; over: Location | null };
 }
 
 declare global {
@@ -101,7 +109,9 @@ export class TableScene {
   readonly #resize: ResizeObserver;
   readonly #assets: Assets;
   readonly #flights = new Flights();
+  readonly #falls = new Falls();
   readonly #gestures = new Gestures();
+  readonly #dropper: Dropper;
   #frame = 0;
   #screen: Screen = "usual";
   #viewer: string | null | undefined = undefined;
@@ -127,6 +137,12 @@ export class TableScene {
   #hintsFor: string | null = null;
   /** The hints the markers show. */
   #shown: readonly Location[] = [];
+  /** Where the pointer last was over the table, to see what's under it when a turn begins. */
+  #pointer: { clientX: number; clientY: number } | null = null;
+  /** What's hung over a column, about to fall. */
+  #hung: string | null = null;
+  /** When something was last let fall. */
+  #droppedAt = -Infinity;
 
   /** `assets`: where the pack's art is, by asset name. */
   constructor(container: HTMLElement, manifest: Manifest, assets: Record<string, string>, hooks: Hooks) {
@@ -138,6 +154,7 @@ export class TableScene {
     });
     this.#layout = new Layout(manifest);
     this.#hooks = hooks;
+    this.#dropper = new Dropper(hooks.hints);
     this.#renderer = new THREE.WebGLRenderer({ antialias: true });
     this.#renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.#renderer.shadowMap.enabled = true;
@@ -161,10 +178,13 @@ export class TableScene {
     this.#look(null);
 
     const canvas = this.#renderer.domElement;
+    // Before the camera's controls hear of it, so two fingers can zoom.
+    canvas.addEventListener("pointerdown", this.#second, { capture: true });
     canvas.addEventListener("pointerdown", this.#down);
     canvas.addEventListener("pointermove", this.#move);
     canvas.addEventListener("pointerup", this.#up);
     canvas.addEventListener("pointercancel", this.#cancel);
+    canvas.addEventListener("pointerleave", this.#leave);
     canvas.addEventListener("dblclick", this.#double);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", this.#key);
@@ -217,7 +237,8 @@ export class TableScene {
 
   /**
    * Shows the objects as the server last described them. `now` is the room's
-   * clock when it did, for dice thrown a moment ago.
+   * clock when it did, for dice thrown a moment ago. `rules`: whether they're
+   * on; without them nothing is put at hand, and things are moved by dragging.
    */
   setView(
     objects: readonly ClientObject[],
@@ -226,8 +247,11 @@ export class TableScene {
     poses: Record<string, Pose>,
     canAct: boolean,
     now: number,
+    rules: boolean,
   ) {
-    this.#last = [objects, viewer, rolling, poses, canAct, now];
+    // Drawn again only because some art came in: nothing to ask the server.
+    const news = this.#last?.[0] !== objects || this.#last[1] !== viewer || this.#last[4] !== canAct || this.#last[6] !== rules;
+    this.#last = [objects, viewer, rolling, poses, canAct, now, rules];
     if (viewer !== this.#viewer) {
       this.#viewer = viewer;
       this.#look(viewer);
@@ -265,15 +289,34 @@ export class TableScene {
         }
         this.#items.set(object.id, item);
       }
+      const was = item.object.location;
       item.object = object;
       item.target = target;
+      if (sameLocation(was, object.location)) continue;
+      this.#falls.stop(object.id);
+      const mouth = this.#fallsIn(was, object.location);
+      if (mouth) {
+        item.held = null;
+        const end = { position: new THREE.Vector3(target.x, target.y, target.z), quaternion: quaternion(target, this.#isCard(object)) };
+        this.#falls.start(object.id, item.root, mouth, end);
+      }
     }
     for (const [alias, item] of gone) {
+      this.#falls.stop(alias);
       this.#things.remove(item.root);
       this.#items.delete(alias);
     }
     if (this.#selected && !this.#items.has(this.#selected)) this.#clearSelection();
     if (!canAct) this.#clearSelection();
+    if (news) this.#offer();
+  }
+
+  /** The mouth something falls in through, if going from `was` to `now` puts it into a grid things fall into. */
+  #fallsIn(was: Location, now: Location): THREE.Vector3 | null {
+    if (!("cell" in now) || sameZone(was, now)) return null;
+    const zone = this.#layout.zone(now.zone);
+    const mouth = zone?.kind === "grid" && zone.drop ? this.#layout.mouth(now.zone, now.cell.col) : null;
+    return mouth && new THREE.Vector3(...mouth);
   }
 
   /** What an object looks like, as far as this viewer knows. */
@@ -333,7 +376,7 @@ export class TableScene {
         }
         continue;
       }
-      if (this.#flights.follow(alias, root)) continue;
+      if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root)) continue;
       if (this.#rolling.has(alias)) {
         // In the air until the server lands it, with no path to follow.
         const phase = alias.length + alias.charCodeAt(alias.length - 1);
@@ -447,6 +490,7 @@ export class TableScene {
           at: this.#onPage(marker.getWorldPosition(new THREE.Vector3())),
         })),
       ),
+      drop: { ready: !!this.#dropper.ready, over: this.#dropper.over },
     };
   }
 
@@ -483,10 +527,109 @@ export class TableScene {
     return anchor ? this.#onPage(new THREE.Vector3(...anchor)) : null;
   }
 
+  // ---------------------------------------------------------------- letting things fall
+
+  /** Puts the player's next thing to let fall at hand, if there is one and it's their turn. */
+  #offer() {
+    if (!this.#last) return;
+    const [objects, viewer, , , canAct, , rules] = this.#last;
+    const next = canAct && rules && viewer ? nextToDrop(this.#layout, objects, viewer) : null;
+    this.#dropper.offer(next, () => this.#hang());
+  }
+
+  /**
+   * Where what's at hand would land if let go with the pointer where it is, if
+   * it's over a column with room and nothing else is in front of the grid.
+   */
+  #column(): Location | null {
+    const ready = this.#dropper.ready;
+    if (!ready || !this.#pointer) return null;
+    this.#aim(this.#pointer);
+    const picked = this.#items.get(this.#pick() ?? "");
+    if (picked && picked.object.id !== this.#hung) {
+      const at = picked.object.location;
+      if (!("zone" in at) || at.zone !== ready.grid) return null;
+    }
+    const wall = this.#onWall();
+    return wall && "zone" in wall.location && wall.location.zone === ready.grid ? wall.location : null;
+  }
+
+  /**
+   * Hangs what's at hand over the column the pointer is on, with its shadow
+   * where it would land; or puts it back, if the pointer isn't on one. Whether
+   * it's on one.
+   */
+  #hang(): boolean {
+    const over = this.#dropper.point(this.#gestures.pressed ? null : this.#column());
+    const alias = over ? this.#dropper.ready!.alias : null;
+    if (this.#hung !== alias) {
+      this.#drop(this.#hung ? this.#items.get(this.#hung) : undefined);
+      this.#hung = alias;
+    }
+    const item = alias ? this.#items.get(alias) : undefined;
+    if (!item || !over || !("cell" in over)) {
+      this.#dropper.unshade();
+      return false;
+    }
+    const spot = this.#layout.place([{ ...item.object, location: over }], this.#viewer ?? null).get(item.object.id)!;
+    item.held = new THREE.Vector3(...this.#layout.mouth(over.zone, over.cell.col)!);
+    this.#heldWall = spot.yaw;
+    this.#hover = null;
+    const { proto, state, value } = item.object;
+    this.#dropper.shade(
+      this.#scene,
+      { position: new THREE.Vector3(spot.x, spot.y, spot.z), quaternion: quaternion(spot, this.#isCard(item.object)) },
+      () => build(this.#lookOf(item.object), proto, state, value, this.#assets),
+    );
+    return true;
+  }
+
+  /** Lets what's hung over a column fall. */
+  async #letFall() {
+    const fall = this.#dropper.release();
+    if (!fall) return;
+    this.#droppedAt = performance.now();
+    // It hangs there until the server says it fell.
+    this.#hung = null;
+    this.#hang();
+    if (await this.#send(fall.alias, fall.to)) return;
+    // Refused: it's at hand again, if it's still this player's turn.
+    this.#offer();
+  }
+
+  /** The pointer on the grid is up, or gone: the camera's free again. */
+  #endAim() {
+    this.#dropper.pointer = null;
+    this.#controls.enabled = true;
+  }
+
+  /** A second finger means the camera, not a drop. */
+  #second = (e: PointerEvent) => {
+    if (this.#dropper.pointer === null || e.pointerId === this.#dropper.pointer) return;
+    this.#endAim();
+    this.#leave();
+  };
+
+  /** Nothing's pointed at any more. */
+  #leave = () => {
+    this.#pointer = null;
+    this.#hang();
+  };
+
   // ---------------------------------------------------------------- the pointer
 
   #down = (e: PointerEvent) => {
     if (!this.#canAct || !this.#gestures.canPress(e.button, e.isPrimary)) return;
+    this.#pointer = { clientX: e.clientX, clientY: e.clientY };
+    if (this.#hang()) {
+      this.#clearSelection();
+      this.#dropper.pointer = e.pointerId;
+      this.#controls.enabled = false;
+      this.#renderer.domElement.setPointerCapture(e.pointerId);
+      return;
+    }
+    // The second click of a double click on a column isn't for what just fell.
+    if (performance.now() - this.#droppedAt < DOUBLE_TAP_MS) return;
     this.#aim(e);
     // With something chosen, a click on a marked place moves it there.
     const selected = this.#selected;
@@ -509,6 +652,11 @@ export class TableScene {
   };
 
   #cancel = (e: PointerEvent) => {
+    if (this.#dropper.pointer === e.pointerId) {
+      this.#endAim();
+      this.#leave();
+      return;
+    }
     const alias = this.#gestures.cancel(e.pointerId);
     if (alias === null) return;
     this.#controls.enabled = true;
@@ -516,8 +664,15 @@ export class TableScene {
   };
 
   #move = (e: PointerEvent) => {
-    const means = this.#gestures.move(input(e));
+    const aiming = this.#dropper.pointer;
+    if (aiming !== null && aiming !== e.pointerId) return;
+    const means = aiming === null ? this.#gestures.move(input(e)) : "hover";
     if (means === "hover") {
+      this.#pointer = { clientX: e.clientX, clientY: e.clientY };
+      if (this.#hang()) {
+        this.#renderer.domElement.style.cursor = "pointer";
+        return;
+      }
       this.#aim(e);
       this.#hover = this.#canAct ? this.#pick() : null;
       this.#renderer.domElement.style.cursor = this.#hover ? "grab" : "";
@@ -545,6 +700,15 @@ export class TableScene {
   }
 
   #up = async (e: PointerEvent) => {
+    if (this.#dropper.pointer === e.pointerId) {
+      this.#endAim();
+      this.#pointer = { clientX: e.clientX, clientY: e.clientY };
+      this.#hang();
+      const falling = this.#letFall();
+      // A finger that's gone points at nothing.
+      if (e.pointerType === "touch") this.#leave();
+      return falling;
+    }
     const release = this.#gestures.release(input(e));
     if (!release) return;
     this.#controls.enabled = true;
@@ -600,12 +764,14 @@ export class TableScene {
     if (item) item.held = null;
   }
 
-  async #send(alias: string, to: Location, turn?: number) {
+  /** Asks the server for a move. Whether it was done. */
+  async #send(alias: string, to: Location, turn?: number): Promise<boolean> {
     const item = this.#items.get(alias);
     // Leave it where it was dropped until the server says where it is.
     const ok = await this.#hooks.move(alias, to, turn);
     if (!ok) this.#drop(item);
     else if (item) setTimeout(() => this.#drop(item), 400);
+    return ok;
   }
 
   // ---------------------------------------------------------------- choosing
@@ -649,6 +815,7 @@ export class TableScene {
   #double = (e: MouseEvent) => {
     // Touch screens get double taps of their own (some send this too).
     if (!this.#canAct || !this.#gestures.doubleClick(performance.now())) return;
+    if (performance.now() - this.#droppedAt < DOUBLE_TAP_MS) return;
     this.#aim(e);
     const alias = this.#pick();
     const item = alias ? this.#items.get(alias) : undefined;
@@ -673,7 +840,10 @@ export class TableScene {
 
   #key = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.key === "Escape") this.#clearSelection();
+    if (e.key === "Escape") {
+      this.#clearSelection();
+      if (this.#dropper.pointer !== null) this.#endAim();
+    }
     // Q and E turn what's being carried.
     const turn = this.#gestures.dragging ? turned(this.#heldTurn, e.key) : null;
     if (turn !== null) {

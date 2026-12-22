@@ -407,6 +407,15 @@ export class Layout {
     };
   }
 
+  /** Just above the top of an upright grid's column: where things fall in from. */
+  mouth(zoneId: string, col: number): [number, number, number] | null {
+    const zone = this.zone(zoneId);
+    if (!isUpright(zone)) return null;
+    const [x, z] = this.cellCentre(zoneId, col, zone.rows - 1);
+    // A cell's middle and half a cell more, clear of a border round the grid.
+    return [x, rowHeight(zone, zone.rows) + zone.cell / 2, z];
+  }
+
   /** Where something dropped at `location` would go: for showing hints. */
   anchor(location: Location, count = 0): [number, number, number] | null {
     if ("free" in location) return [...location.free];
@@ -552,6 +561,15 @@ export class Layout {
       };
     }
     return best && { location: best.location, point: best.point, yaw: best.yaw };
+  }
+
+  /** How high things hang over the tallest grid they fall into, or 0 if there's none: for the camera. */
+  get mouthHeight(): number {
+    let top = 0;
+    for (const [id, zone] of Object.entries(this.manifest.zones)) {
+      if (isUpright(zone) && zone.drop) top = Math.max(top, this.mouth(id, 0)![1]);
+    }
+    return top;
   }
 
   /** The upright grids' tallest top, or 0 if there are none: for the camera. */

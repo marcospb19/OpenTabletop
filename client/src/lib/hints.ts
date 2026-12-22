@@ -3,6 +3,7 @@
 // a carried object turns over a marked spot, and whether a drop moves it at
 // all. Plain numbers, so it's tested without a browser.
 
+import { landing } from "./drop.ts";
 import type { Layout } from "./layout.ts";
 import type { Appearance, Location, Pose } from "./protocol";
 
@@ -68,9 +69,7 @@ export function snapTurn(
 
 /** A drop on an upright grid's column lands on the cell marked in it, if one is. */
 export function inColumn(hints: readonly Location[], location: Location): Location {
-  if (!("cell" in location)) return location;
-  const marked = hints.find((h) => "cell" in h && h.zone === location.zone && h.cell.col === location.cell.col);
-  return marked ?? location;
+  return landing(hints, location) ?? location;
 }
 
 /**

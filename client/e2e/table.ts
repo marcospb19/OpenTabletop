@@ -144,6 +144,15 @@ export class Player {
     await this.drag(id, await this.spotAt(location));
   }
 
+  /** Fingers on the page: down (one, or one more), along, all up. Playwright's own touch only taps. */
+  async finger(): Promise<{ down(...at: PagePoint[]): Promise<void>; move(to: PagePoint): Promise<void>; up(): Promise<void> }> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+    const send = async (type: "touchStart" | "touchMove" | "touchEnd", at: PagePoint[]) => {
+      await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+    };
+    return { down: (...at) => send("touchStart", at), move: (to) => send("touchMove", [to]), up: () => send("touchEnd", []) };
+  }
+
   /** The first of `ids` that has somewhere to go, with the markers that show it. */
   async firstMovable(ids: readonly string[]): Promise<{ id: string; markers: Probe["markers"] }> {
     await this.settle();

@@ -190,6 +190,10 @@ pub struct GridZone {
     /// How high an upright grid's bottom edge is.
     #[serde(default)]
     pub elevation: Option<f64>,
+    /// For an upright grid that things fall into: the zone each seat's come
+    /// from. Like `upright`, only the client's business.
+    #[serde(default)]
+    pub drop: Option<IndexMap<String, String>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -362,6 +366,26 @@ impl Manifest {
                             "grid {id:?}: only an upright grid has an elevation"
                         ));
                     }
+                    if let Some(drop) = &g.drop {
+                        if !g.upright {
+                            return fail(format!(
+                                "grid {id:?}: things only fall into an upright grid"
+                            ));
+                        }
+                        for (seat, from) in drop {
+                            if !self.seats.iter().any(|s| s.id == *seat) {
+                                return fail(format!(
+                                    "grid {id:?}: {seat:?} drops into it, but isn't a seat"
+                                ));
+                            }
+                            if !matches!(self.zones.get(from), Some(Zone::Area(_) | Zone::Pile(_)))
+                            {
+                                return fail(format!(
+                                    "grid {id:?}: what {seat:?} drops comes from {from:?}, which isn't an area or a pile"
+                                ));
+                            }
+                        }
+                    }
                     if let Some(mask) = &g.mask {
                         let fits = mask.len() == g.rows as usize
                             && mask.iter().all(|r| {
@@ -425,6 +449,7 @@ mod tests {
             mask: mask.map(|m| m.iter().map(|r| r.to_string()).collect()),
             upright: false,
             elevation: None,
+            drop: None,
         }
     }
 
@@ -458,6 +483,27 @@ mod tests {
         assert!(with(serde_json::json!({"upright": true, "shape": "hex"})).is_err());
         assert!(with(serde_json::json!({"upright": true, "capacity": 2})).is_err());
         assert!(with(serde_json::json!({"elevation": 2})).is_err());
+    }
+
+    #[test]
+    fn what_falls_into_a_grid_comes_from_a_seats_area_or_pile() {
+        let with = |upright: bool, drop: serde_json::Value| {
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0,
+                "seats": [{"id": "a", "name": "A", "color": "#000", "side": 0}],
+                "assets": {}, "prototypes": {},
+                "zones": {
+                    "wall": {"kind": "grid", "at": [0, 0], "cols": 7, "rows": 6, "cell": 5,
+                             "upright": upright, "drop": drop},
+                    "discs": {"kind": "area", "at": [0, 10], "size": [5, 5]},
+                },
+            }))
+        };
+        assert!(with(true, serde_json::json!({"a": "discs"})).is_ok());
+        assert!(with(false, serde_json::json!({"a": "discs"})).is_err());
+        assert!(with(true, serde_json::json!({"b": "discs"})).is_err());
+        assert!(with(true, serde_json::json!({"a": "wall"})).is_err());
+        assert!(with(true, serde_json::json!({"a": "nowhere"})).is_err());
     }
 
     #[test]

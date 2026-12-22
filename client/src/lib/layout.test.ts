@@ -227,6 +227,10 @@ test("an upright grid: discs stand in the wall, and a ray from in front finds th
   near(b.y, 2 + 5.5 * 5);
   assert.deepEqual(layout.anchor({ zone: "frame", cell: { col: 3, row: 0 } }), [0, 4.5, -4]);
   assert.equal(layout.wallHeight, 32);
+  // Discs fall in from just above their column, clear of the frame's 34 cm.
+  assert.deepEqual(layout.mouth("frame", 3), [0, 37, -4]);
+  assert.equal(layout.mouth("red-discs", 0), null);
+  assert.equal(layout.mouthHeight, 37);
 
   // Level rays, from the players' side, straight at the frame.
   const ray = (x: number, y: number, dz = -1) => layout.onWall([x, y, 30], [0, 0, dz]);

@@ -42,7 +42,7 @@
     const view = room.view;
     const seat = view?.seat ?? room.me?.seat ?? null;
     const canAct = room.stage === "playing" && !!view?.seat;
-    scene?.setView(view?.objects ?? [], seat, view?.rolling ?? [], view?.poses ?? {}, canAct, view?.now ?? 0);
+    scene?.setView(view?.objects ?? [], seat, view?.rolling ?? [], view?.poses ?? {}, canAct, view?.now ?? 0, room.rules);
   });
 </script>
 
