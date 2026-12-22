@@ -95,6 +95,9 @@ export function appearanceOf(manifest: Manifest, object: Pick<ClientObject, "pro
   return { ...proto.appearance, ...change } as Appearance;
 }
 
+/** Whether something is a board that stands on its edge: a wall, when it's not part of the table. */
+export const isWall = (a: Appearance | null | undefined): a is Extract<Appearance, { shape: "board" }> => a?.shape === "board" && !!a.upright;
+
 /** What a hidden object probably looks like: the pack's first card, if it has cards. */
 export function hiddenAppearance(manifest: Manifest): Appearance {
   for (const proto of Object.values(manifest.prototypes)) {
@@ -111,7 +114,7 @@ export function footprint(a: Appearance): [number, number] {
     case "token":
       return [a.diameter, a.diameter];
     case "board":
-      return [a.size[0], a.size[1]];
+      return [a.size[0], a.upright ? a.thickness : a.size[1]];
     case "die":
       return [a.size, a.size];
     case "model":
@@ -127,13 +130,16 @@ export function thickness(a: Appearance): number {
     case "token":
       return a.height;
     case "board":
-      return a.thickness;
+      return a.upright ? a.size[1] : a.thickness;
     case "die":
       return a.size;
     case "model":
       return 5 * (a.scale ?? 1);
   }
 }
+
+/** How high an object's origin is above what it lies on: a board's is its underside, others' their middle. */
+const originHeight = (a: Appearance) => (a.shape === "board" ? 0 : thickness(a) / 2);
 
 /** The pack's table, laid out: zones by name and the size of everything. */
 export class Layout {
@@ -267,7 +273,7 @@ export class Layout {
     const [x, z] = turn(local, zone.rotation ?? 0);
     const wx = zone.at[0] + x;
     const wz = zone.at[1] + z;
-    return [wx, this.floor(wx, wz) + (layer + 0.5) * thickness(a), wz];
+    return [wx, this.floor(wx, wz) + layer * thickness(a) + originHeight(a), wz];
   }
 
   /**
@@ -329,7 +335,7 @@ export class Layout {
       if ("free" in loc) {
         const [x, y, z] = loc.free;
         // A board is the floor itself; anything else lies on whatever is there.
-        const at = a.shape === "board" ? y : Math.max(y, this.floor(x, z)) + thickness(a) / 2;
+        const at = a.shape === "board" ? y : Math.max(y, this.floor(x, z)) + originHeight(a);
         spots.set(o.id, lying(x, at, z, loc.turn ?? 0));
         continue;
       }
@@ -352,7 +358,7 @@ export class Layout {
           spots.set(o.id, lying(x, y, z, rotation));
         } else {
           const [x, z] = this.cellCentre(loc.zone, loc.cell.col, loc.cell.row);
-          spots.set(o.id, lying(x, this.floor(x, z) + thickness(a) / 2, z, rotation));
+          spots.set(o.id, lying(x, this.floor(x, z) + originHeight(a), z, rotation));
         }
       } else if (zone.kind === "pile") {
         const index = "index" in loc ? loc.index : 0;
@@ -449,13 +455,15 @@ export class Layout {
 
   /**
    * The size of a hint's marker. A loose spot the pack turns is marked with the
-   * outline of what's `held`, turned as it will lie.
+   * outline of what's `held`, turned as it will lie; a grid's cell for a wall
+   * (a board standing up), with a strip where the wall will stand.
    */
   markerSize(location: Location, held?: Appearance | null): Vec2 {
     if ("free" in location) return held && location.turn !== undefined ? footprint(held) : [3, 3];
     const zone = this.zone(location.zone);
     switch (zone?.kind) {
       case "grid":
+        if (isWall(held) && !zone.upright) return [held.size[0], Math.max(held.thickness, 2.2)];
         return zone.shape === "hex" ? [zone.cell * 0.92, zone.cell * 0.92] : [zone.cell * 0.9, zone.cell * 0.9];
       case "area":
         return zone.size;

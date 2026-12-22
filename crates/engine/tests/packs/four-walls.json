@@ -1,0 +1,295 @@
+{
+  "id": "org.tabletop.four-walls",
+  "name": "Four Walls",
+  "about": "Plays like Wall Go II, from The Devil's Plan.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#d23a32",
+      "side": 0
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#2f6fd0",
+      "side": 180
+    },
+    {
+      "id": "yellow",
+      "name": "Yellow",
+      "color": "#e8b923",
+      "side": 90
+    }
+  ],
+  "minPlayers": 2,
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    },
+    "board": {
+      "kind": "image",
+      "path": "board.svg"
+    },
+    "red-square": {
+      "kind": "image",
+      "path": "red-square.svg"
+    },
+    "blue-square": {
+      "kind": "image",
+      "path": "blue-square.svg"
+    },
+    "yellow-square": {
+      "kind": "image",
+      "path": "yellow-square.svg"
+    },
+    "red-round": {
+      "kind": "image",
+      "path": "red-round.svg"
+    },
+    "blue-round": {
+      "kind": "image",
+      "path": "blue-round.svg"
+    },
+    "yellow-round": {
+      "kind": "image",
+      "path": "yellow-round.svg"
+    },
+    "red-wall": {
+      "kind": "image",
+      "path": "red-wall.svg"
+    },
+    "blue-wall": {
+      "kind": "image",
+      "path": "blue-wall.svg"
+    },
+    "yellow-wall": {
+      "kind": "image",
+      "path": "yellow-wall.svg"
+    }
+  },
+  "prototypes": {
+    "board": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          46,
+          46
+        ],
+        "thickness": 1,
+        "image": "board"
+      },
+      "fixed": true
+    },
+    "red-square": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          3.8,
+          3.8
+        ],
+        "thickness": 1.5,
+        "image": "red-square",
+        "color": "#d23a32"
+      },
+      "physics": false
+    },
+    "blue-square": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          3.8,
+          3.8
+        ],
+        "thickness": 1.5,
+        "image": "blue-square",
+        "color": "#2f6fd0"
+      },
+      "physics": false
+    },
+    "yellow-square": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          3.8,
+          3.8
+        ],
+        "thickness": 1.5,
+        "image": "yellow-square",
+        "color": "#e8b923"
+      },
+      "physics": false
+    },
+    "red-round": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.1,
+        "height": 1.5,
+        "image": "red-round",
+        "color": "#d23a32"
+      },
+      "physics": false
+    },
+    "blue-round": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.1,
+        "height": 1.5,
+        "image": "blue-round",
+        "color": "#2f6fd0"
+      },
+      "physics": false
+    },
+    "yellow-round": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 4.1,
+        "height": 1.5,
+        "image": "yellow-round",
+        "color": "#e8b923"
+      },
+      "physics": false
+    },
+    "red-wall": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          5.6,
+          2.4
+        ],
+        "thickness": 0.7,
+        "image": "red-wall",
+        "color": "#d23a32",
+        "upright": true
+      },
+      "ready": true,
+      "physics": false
+    },
+    "blue-wall": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          5.6,
+          2.4
+        ],
+        "thickness": 0.7,
+        "image": "blue-wall",
+        "color": "#2f6fd0",
+        "upright": true
+      },
+      "ready": true,
+      "physics": false
+    },
+    "yellow-wall": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          5.6,
+          2.4
+        ],
+        "thickness": 0.7,
+        "image": "yellow-wall",
+        "color": "#e8b923",
+        "upright": true
+      },
+      "ready": true,
+      "physics": false
+    }
+  },
+  "zones": {
+    "board": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 7,
+      "rows": 7,
+      "cell": 6
+    },
+    "walls-across": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 7,
+      "rows": 6,
+      "cell": 6
+    },
+    "walls-along": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 7,
+      "rows": 6,
+      "cell": 6,
+      "rotation": 90
+    },
+    "red-tray": {
+      "kind": "area",
+      "at": [
+        0,
+        29
+      ],
+      "size": [
+        24,
+        6
+      ],
+      "rotation": 0
+    },
+    "blue-tray": {
+      "kind": "area",
+      "at": [
+        0,
+        -29
+      ],
+      "size": [
+        24,
+        6
+      ],
+      "rotation": 180
+    },
+    "yellow-tray": {
+      "kind": "area",
+      "at": [
+        -29,
+        0
+      ],
+      "size": [
+        24,
+        6
+      ],
+      "rotation": 90
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "options": {
+    "turnTime": {
+      "label": "Seconds a turn",
+      "choices": [
+        60,
+        90,
+        120,
+        "none"
+      ],
+      "default": 90
+    }
+  }
+}

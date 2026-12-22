@@ -4,7 +4,7 @@
 // all. Plain numbers, so it's tested without a browser.
 
 import { landing } from "./drop.ts";
-import type { Layout } from "./layout.ts";
+import { type Layout, isWall } from "./layout.ts";
 import type { Appearance, Location, Pose } from "./protocol";
 
 /** How far past a marker's edge a drop still counts as on it. */
@@ -52,19 +52,19 @@ export function hintAt(
   return best?.location ?? null;
 }
 
-/** The turn of a marked loose spot under (x, z) that the pack turns, if there is one. */
+/**
+ * How something carried over a marked spot turns: as a loose spot the pack turns
+ * says, and a wall as the cell it would stand in. Null if it's over neither.
+ */
 export function snapTurn(
   shown: readonly Location[],
-  [x, z]: readonly [number, number],
+  at: readonly [number, number],
   layout: Layout,
   held: Appearance | null,
 ): number | null {
-  for (const hint of shown) {
-    if (!("free" in hint) || hint.turn === undefined) continue;
-    const [w, d] = layout.markerSize(hint, held);
-    if (Math.hypot(hint.free[0] - x, hint.free[2] - z) <= Math.max(w, d) / 2 + REACH) return hint.turn;
-  }
-  return null;
+  const turning = shown.filter((hint) => ("free" in hint ? hint.turn !== undefined : "cell" in hint && isWall(held)));
+  const hint = hintAt(turning, at, layout, () => 0, held);
+  return hint && markerTurn(hint, layout);
 }
 
 /** A drop on an upright grid's column lands on the cell marked in it, if one is. */

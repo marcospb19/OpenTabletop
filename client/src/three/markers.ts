@@ -53,6 +53,13 @@ export function drawMarkers(
   }
 }
 
+/** Shows the marker for `on` brighter than the others: the one under the mouse. */
+export function lightMarker(group: THREE.Group, on: Location | null) {
+  group.traverse((o) => {
+    if (o instanceof THREE.Mesh) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.location === on ? 0.95 : LOOK.opacity;
+  });
+}
+
 /** The hint of the marker a ray meets first, if any. */
 export function markerAt(ray: THREE.Raycaster, group: THREE.Group): Location | null {
   const hits = ray.intersectObjects(group.children, true);

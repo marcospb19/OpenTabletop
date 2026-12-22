@@ -406,6 +406,114 @@ export const fourInARowArt = (): Record<string, string> => ({
   "yellow-won.svg": discTop("yellow", true),
 });
 
+// ---------------------------------------------------------------- four walls
+
+const WALLERS: Record<"red" | "blue" | "yellow", [face: string, edge: string]> = {
+  red: ["#d23a32", "#96241e"],
+  blue: ["#2f6fd0", "#1c4a92"],
+  yellow: ["#e8b923", "#b0870f"],
+};
+type Waller = keyof typeof WALLERS;
+
+/** The board, 46 cm across: seven rows of 6 cm squares apart enough for a wall, their names round the edge. */
+export function fourWallsBoard(): string {
+  const parts = [`<rect width="460" height="460" fill="#3b2c22"/>`, `<rect x="20" y="20" width="420" height="420" fill="#5a4434"/>`];
+  for (let col = 0; col < 7; col++) {
+    for (let row = 0; row < 7; row++) {
+      parts.push(`<rect x="${20 + col * 60 + 4.5}" y="${20 + row * 60 + 4.5}" width="51" height="51" rx="4" fill="#eadfc8"/>`);
+    }
+  }
+  const name = (x: number, y: number, s: string) =>
+    `<text x="${x}" y="${y}" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#d9c7a6">${s}</text>`;
+  for (let i = 0; i < 7; i++) {
+    const at = 50 + i * 60;
+    const letter = String.fromCharCode(65 + i);
+    parts.push(name(at, 14.5, letter), name(at, 454.5, letter), name(10, at + 4, `${i + 1}`), name(450, at + 4, `${i + 1}`));
+  }
+  return svg(460, 460, parts.join("\n"));
+}
+
+/** A piece's top: plain, with a bevel round its edge. Its shape says how it moves. */
+function wallerTop(color: Waller, kind: "square" | "round"): string {
+  const [face, edge] = WALLERS[color];
+  const bevel = (inset: number, stroke: string, opacity: number, width: number) =>
+    kind === "square"
+      ? `<rect x="${inset}" y="${inset}" width="${200 - 2 * inset}" height="${200 - 2 * inset}" rx="6" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}"/>`
+      : `<circle cx="100" cy="100" r="${100 - inset}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
+  return svg(200, 200, `<rect width="200" height="200" fill="${face}"/>` + bevel(5, edge, 0.8, 10) + bevel(13, "#fff", 0.3, 6));
+}
+
+/** A wall's face, 5.6 × 2.4 cm: bricks. */
+function wallFace(color: Waller): string {
+  const [face, edge] = WALLERS[color];
+  const lines = [`M0,80 H560`, `M0,160 H560`];
+  for (let row = 0; row < 3; row++) for (let x = row % 2 ? 70 : 140; x < 560; x += 140) lines.push(`M${x},${row * 80} v80`);
+  return svg(560, 240, `<rect width="560" height="240" fill="${face}"/><path d="${lines.join(" ")}" stroke="${edge}" stroke-width="8" fill="none"/>`);
+}
+
+/** The box art: a corner of the board from above, with land walled off. */
+export function fourWallsCover(): string {
+  const u = 34;
+  const x0 = 150 - 3.5 * u;
+  const y0 = 80 - 2 * u;
+  const parts = [`<rect x="${x0 - 6}" y="${y0 - 6}" width="${7 * u + 12}" height="${4 * u + 12}" rx="6" fill="#5a4434"/>`];
+  const land: Record<string, Waller> = { "0,0": "red", "1,0": "red", "0,1": "red", "1,1": "red", "5,2": "blue", "6,2": "blue", "5,3": "blue", "6,3": "blue" };
+  for (let col = 0; col < 7; col++) {
+    for (let row = 0; row < 4; row++) {
+      const box = `x="${x0 + col * u + 3}" y="${y0 + row * u + 3}" width="${u - 6}" height="${u - 6}" rx="3"`;
+      parts.push(`<rect ${box} fill="#eadfc8"/>`);
+      const owner = land[`${col},${row}`];
+      if (owner) parts.push(`<rect ${box} fill="${WALLERS[owner][0]}" fill-opacity="0.3"/>`);
+    }
+  }
+  /** From a corner of the squares, one square across or down. */
+  const wall = (col: number, row: number, across: boolean, c: Waller) => {
+    const [w, h] = across ? [u - 2, 6] : [6, u - 2];
+    const x = x0 + col * u + (across ? 1 : -3);
+    const y = y0 + row * u + (across ? -3 : 1);
+    parts.push(
+      `<rect x="${x + 1.5}" y="${y + 3}" width="${w}" height="${h}" rx="1.5" fill="#000" fill-opacity="0.35"/>`,
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${WALLERS[c][0]}" stroke="${WALLERS[c][1]}"/>`,
+    );
+  };
+  wall(2, 0, false, "red");
+  wall(2, 1, false, "yellow");
+  wall(0, 2, true, "red");
+  wall(1, 2, true, "blue");
+  wall(5, 2, true, "blue");
+  wall(6, 2, true, "red");
+  wall(5, 2, false, "blue");
+  wall(5, 3, false, "yellow");
+  wall(3, 2, true, "yellow");
+  wall(4, 1, false, "red");
+  const piece = (col: number, row: number, c: Waller, kind: "square" | "round") => {
+    const [x, y] = [x0 + (col + 0.5) * u, y0 + (row + 0.5) * u];
+    const [face, edge] = WALLERS[c];
+    parts.push(
+      kind === "square"
+        ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="2" fill="${face}" stroke="${edge}" stroke-width="2"/>`
+        : `<circle cx="${x}" cy="${y}" r="10.5" fill="${face}" stroke="${edge}" stroke-width="2"/>`,
+    );
+  };
+  piece(1, 0, "red", "square");
+  piece(0, 1, "red", "round");
+  piece(5, 3, "blue", "square");
+  piece(6, 2, "blue", "round");
+  piece(3, 1, "yellow", "round");
+  piece(3, 3, "yellow", "square");
+  return svg(300, 160, parts.join("\n"));
+}
+
+export const fourWallsArt = (): Record<string, string> => {
+  const out: Record<string, string> = { "cover.svg": fourWallsCover(), "board.svg": fourWallsBoard() };
+  for (const color of Object.keys(WALLERS) as Waller[]) {
+    out[`${color}-square.svg`] = wallerTop(color, "square");
+    out[`${color}-round.svg`] = wallerTop(color, "round");
+    out[`${color}-wall.svg`] = wallFace(color);
+  }
+  return out;
+};
+
 // ---------------------------------------------------------------- dominoes
 
 const BONE = "#f4efe2";
@@ -518,6 +626,7 @@ export function art(): Record<string, Record<string, string>> {
     backgammon: { "board.svg": backgammonBoard() },
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
+    "four-walls": fourWallsArt(),
     dominoes: dominoesArt(),
   };
 }

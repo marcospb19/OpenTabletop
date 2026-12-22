@@ -95,3 +95,23 @@ test("a pose's turn, seen from above", () => {
   };
   for (const d of [0, 45, 90, 180, 270]) assert.ok(Math.abs(turnOf(about(d)) - d) < 1e-9, `${d}`);
 });
+
+test("a wall's markers are strips that don't overlap, and it turns to the one it's over", () => {
+  const m = manifest("four-walls");
+  const layout = new Layout(m);
+  const wall = m.prototypes["red-wall"]!.appearance;
+  // The sides of the board's bottom left square.
+  const above: Location = { zone: "walls-across", cell: { col: 0, row: 0 } };
+  const right: Location = { zone: "walls-along", cell: { col: 6, row: 0 } };
+  assert.deepEqual(layout.markerSize(above, wall), [5.6, 2.2]);
+  // A piece's marker is still its square.
+  assert.deepEqual(layout.markerSize({ zone: "board", cell: { col: 0, row: 0 } }, m.prototypes["red-square"]!.appearance), [5.4, 5.4]);
+  const [ax, az] = layout.cellCentre("walls-across", 0, 0);
+  const [rx, rz] = layout.cellCentre("walls-along", 6, 0);
+  assert.equal(snapTurn([above, right], [ax, az + 0.5], layout, wall), 0);
+  assert.equal(snapTurn([above, right], [rx - 0.5, rz], layout, wall), 90);
+  assert.equal(snapTurn([above, right], [40, 0], layout, wall), null);
+  // Pieces don't turn to the squares they're over.
+  assert.equal(snapTurn([{ zone: "board", cell: { col: 0, row: 0 } }], [-18, 18], layout, m.prototypes["red-square"]!.appearance), null);
+  assert.deepEqual(hintAt([above, right], [rx - 1, rz], layout, none, wall), right);
+});

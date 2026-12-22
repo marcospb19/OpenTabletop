@@ -126,6 +126,11 @@ export interface Prototype {
   readonly states?: Readonly<Record<string, Partial<Appearance>>>;
   /** Players cannot pick it up (boards, tables, scenery). */
   readonly fixed?: boolean;
+  /**
+   * Whenever a player has one of these waiting in an area and it can go somewhere,
+   * it's chosen for them: the places are marked at once, and one click puts it there.
+   */
+  readonly ready?: boolean;
   /** Objects are dealt with physics by default; false keeps it kinematic. */
   readonly physics?: boolean;
 }

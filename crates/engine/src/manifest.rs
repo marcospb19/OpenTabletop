@@ -121,6 +121,9 @@ pub struct Prototype {
     pub states: IndexMap<String, Value>,
     #[serde(default)]
     pub fixed: bool,
+    /// Chosen for its owner as soon as it can go somewhere; only the client cares.
+    #[serde(default)]
+    pub ready: bool,
     #[serde(default)]
     pub physics: Option<bool>,
 }
