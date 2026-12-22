@@ -12,8 +12,10 @@ test("screens: a phone upright is tall, on its side short", () => {
   assert.equal(screenOf(390, 844), "tall");
   assert.equal(screenOf(844, 390), "short");
   assert.equal(screenOf(1280, 800), "usual");
-  // Square enough isn't tall.
+  // A window isn't a phone, even one taller than wide.
   assert.equal(screenOf(900, 1000), "usual");
+  assert.equal(screenOf(1000, 1115), "usual");
+  assert.equal(screenOf(768, 1024), "usual");
 });
 
 test("the camera sits behind the viewer's seat, looking across", () => {
@@ -38,6 +40,23 @@ test("a tall screen backs off farther than a usual one, and a short one a little
   assert.ok(distance(2.2, "short") > distance(1.6, "usual"));
 });
 
+test("a narrower window sees as much across: the camera backs off, never in jumps", () => {
+  const dominoes = layout("dominoes");
+  const distance = (aspect: number) => {
+    const { position, target } = framing(dominoes, 0, aspect, "usual");
+    return Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
+  };
+  // Roomy windows all look from the same place.
+  assert.equal(distance(1.3), distance(2));
+  for (let aspect = 1.25; aspect > 0.6; aspect -= 0.01) {
+    const [wider, narrower] = [distance(aspect), distance(aspect - 0.01)];
+    assert.ok(narrower > wider && narrower < wider * 1.03, `at ${aspect}`);
+    // What's across the middle of the view, half of it: the same, or near it.
+    const across = (d: number, a: number) => d * a;
+    assert.ok(Math.abs(across(narrower, aspect - 0.01) / across(distance(1.25), 1.25) - 1) < 0.03, `across at ${aspect}`);
+  }
+});
+
 test("an upright grid is looked at from lower down, at its middle", () => {
   const wall = layout("four-in-a-row");
   const flat = layout("checkers");
@@ -49,7 +68,7 @@ test("an upright grid is looked at from lower down, at its middle", () => {
 
 test("what hangs over a grid it falls into is on the screen, and so is what's in front", () => {
   const wall = layout("four-in-a-row");
-  for (const [width, height] of [[1280, 800], [1920, 1080], [1024, 768], [844, 390], [390, 844]] as const) {
+  for (const [width, height] of [[1280, 800], [1920, 1080], [1024, 768], [1000, 1115], [768, 1024], [844, 390], [390, 844]] as const) {
     const { position, target } = framing(wall, 0, width / height, screenOf(width, height));
     // How far up the screen a point on the middle line is: 1 the top edge, -1 the bottom.
     const up = (y: number, z: number) => {

@@ -1,6 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import type { Room } from "../lib/room.svelte";
+  import { onlyWords } from "../lib/panels";
+  import type { Panel } from "../lib/protocol";
+  import Fold from "../parts/Fold.svelte";
   import Lobby from "../parts/Lobby.svelte";
   import Logo from "../parts/Logo.svelte";
   import PanelView from "../parts/PanelView.svelte";
@@ -19,6 +23,8 @@
     return () => phone.removeEventListener("change", changed);
   });
   let drawerOpen = $state(false);
+  // Not much wider than a table: the panels at its sides stand on it.
+  const cramped = new MediaQuery("max-width: 1200px");
 
   // What's chosen on the table: a card can be flipped and a die thrown from
   // here. With the rules on, games give buttons of their own for what they allow.
@@ -33,6 +39,11 @@
   // A game's panels are for playing it: between games the room's card has the say.
   const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []));
   const place = (where: string) => panels.filter((p) => p.place === where);
+  /** How a side panel folds. What's only there to be read starts folded where it'd cover the table. */
+  const foldOf = (panel: Panel) => ({
+    name: `${room.manifest?.id}/${panel.id}`,
+    startShut: !narrow && cramped.current && onlyWords(panel),
+  });
   const press = (button: string) => void room.act({ kind: "button", button });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
   const seatColor = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.color ?? "#999";
@@ -83,10 +94,10 @@
     return () => clearTimeout(timer);
   });
 
-  let logOpen = $state(true);
   let log: HTMLOListElement | undefined = $state();
   $effect(() => {
-    void room.log.length;
+    // When a line comes, and when it's unfolded.
+    void [room.log.length, log];
     void tick().then(() => log?.scrollTo({ top: log.scrollHeight }));
   });
 
@@ -166,17 +177,11 @@
 
   {#snippet gameLog()}
     {#if room.log.length}
-      <section class="chit log">
-        <button class="log-head" onclick={() => (logOpen = !logOpen)} aria-expanded={logOpen}>
-          <h3 class="eyebrow">Game log</h3>
-          <span class="caret" class:shut={!logOpen}>▾</span>
-        </button>
-        {#if logOpen}
-          <ol bind:this={log}>
-            {#each room.log as line, i (i)}<li>{line}</li>{/each}
-          </ol>
-        {/if}
-      </section>
+      <Fold name="log" title="Game log" quiet>
+        <ol class="log" bind:this={log}>
+          {#each room.log as line, i (i)}<li>{line}</li>{/each}
+        </ol>
+      </Fold>
     {/if}
   {/snippet}
 
@@ -191,12 +196,12 @@
 
   {#if room.manifest && !narrow}
     <aside class="left">
-      {#each place("left") as panel (panel.id)}<PanelView {panel} {press} />{/each}
+      {#each place("left") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
     </aside>
 
     <aside class="right">
       {#if room.stage !== "lobby"}<Players {room} />{/if}
-      {#each place("right") as panel (panel.id)}<PanelView {panel} {press} />{/each}
+      {#each place("right") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
       {@render gameLog()}
     </aside>
 
@@ -214,7 +219,7 @@
         {#if drawerOpen}
           <div class="drawer-body">
             <Players {room} />
-            {#each [...place("left"), ...place("right")] as panel (panel.id)}<PanelView {panel} {press} />{/each}
+            {#each [...place("left"), ...place("right")] as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
             {@render gameLog()}
           </div>
         {/if}
@@ -399,19 +404,6 @@
     right: 0.75rem;
   }
 
-  .log {
-    display: flex;
-    flex-direction: column;
-    padding: 0.7rem 0.9rem;
-  }
-  .log-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
   .caret {
     color: var(--muted);
     transition: transform 0.15s;
@@ -419,8 +411,8 @@
   .caret.shut {
     transform: rotate(-90deg);
   }
-  .log ol {
-    margin: 0.5rem 0 0;
+  .log {
+    margin: 0;
     padding: 0 0 0 1.5rem;
     overflow-y: auto;
     font-size: 0.86rem;
@@ -702,7 +694,7 @@
       box-shadow: none;
       border: 1px solid var(--line);
     }
-    .log ol {
+    .log {
       max-height: none;
     }
   }

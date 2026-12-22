@@ -1,18 +1,39 @@
 <script lang="ts">
   import type { Panel } from "../lib/protocol";
+  import { canFold } from "../lib/panels";
+  import Fold from "./Fold.svelte";
   import Node from "./Node.svelte";
 
-  let { panel, press, wide = false }: { panel: Panel; press: (button: string) => void; wide?: boolean } = $props();
+  let {
+    panel,
+    press,
+    wide = false,
+    fold = null,
+  }: {
+    panel: Panel;
+    press: (button: string) => void;
+    wide?: boolean;
+    /** For one at the side, which folds if it can: what that's remembered by, and whether it starts folded. */
+    fold?: { name: string; startShut: boolean } | null;
+  } = $props();
 </script>
 
-<section class={wide ? "paper wide" : "chit"}>
-  {#if panel.title}<h3>{panel.title}</h3>{/if}
+{#snippet body()}
   <div class="body">
     {#each panel.body as node, i (i)}
       <Node {node} {press} />
     {/each}
   </div>
-</section>
+{/snippet}
+
+{#if fold && panel.title && canFold(panel)}
+  <Fold name={fold.name} title={panel.title} startShut={fold.startShut}>{@render body()}</Fold>
+{:else}
+  <section class={wide ? "paper wide" : "chit"}>
+    {#if panel.title}<h3>{panel.title}</h3>{/if}
+    {@render body()}
+  </section>
+{/if}
 
 <style>
   section {

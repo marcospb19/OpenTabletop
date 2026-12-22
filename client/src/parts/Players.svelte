@@ -2,6 +2,7 @@
   // During a game: who plays which side, whose turn it is, and who spectates.
   import type { Room } from "../lib/room.svelte";
   import Avatar from "./Avatar.svelte";
+  import Fold from "./Fold.svelte";
 
   let { room }: { room: Room } = $props();
 
@@ -15,8 +16,7 @@
   const canTake = (seat: string) => playing && !playerIn(seat) && inGame.has(seat) && !room.me?.seat;
 </script>
 
-<section class="chit players">
-  <h3 class="eyebrow">Players</h3>
+<Fold name="players" title="Players" quiet>
   <ul>
     {#each manifest.seats.filter((s) => inGame.has(s.id) || !playing) as seat (seat.id)}
       {@const who = playerIn(seat.id)}
@@ -49,14 +49,9 @@
       {spectators.length} spectating{#if !room.me?.seat}, including you{/if}
     </p>
   {/if}
-</section>
+</Fold>
 
 <style>
-  .players {
-    padding: 0.85rem 0.9rem 0.8rem;
-    display: grid;
-    gap: 0.55rem;
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -122,6 +117,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin: 0.55rem 0 0;
     padding: 0.45rem 0.5rem 0;
     border-top: 1px solid var(--line);
     font-size: 0.82rem;

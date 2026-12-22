@@ -114,6 +114,8 @@ export class TableScene {
   readonly #dropper: Dropper;
   #frame = 0;
   #screen: Screen = "usual";
+  /** Where the camera was last put, behind the viewer's seat. */
+  #framed = { position: new THREE.Vector3(), target: new THREE.Vector3() };
   #viewer: string | null | undefined = undefined;
   #rolling = new Set<string>();
   /** Where thrown dice came to rest, by alias. */
@@ -218,6 +220,13 @@ export class TableScene {
     this.#camera.position.set(...position);
     this.#controls.target.set(...target);
     this.#controls.update();
+    this.#framed = { position: this.#camera.position.clone(), target: this.#controls.target.clone() };
+  }
+
+  /** Whether the player turned, slid or zoomed the camera since it was last put behind their seat. */
+  #lookedAround() {
+    const { position, target } = this.#framed;
+    return position.distanceTo(this.#camera.position) > 0.01 || target.distanceTo(this.#controls.target) > 0.01;
   }
 
   #fit(container: HTMLElement) {
@@ -226,9 +235,10 @@ export class TableScene {
     this.#renderer.setSize(w, h);
     this.#camera.aspect = w / h;
     this.#camera.updateProjectionMatrix();
-    // A phone turned on its side wants the camera elsewhere, and back again.
+    // A window made narrower or wider wants the camera elsewhere, unless the
+    // player chose where it is. A phone turned on its side does in any case.
     const screen = screenOf(w, h);
-    if (screen === this.#screen) return;
+    if (screen === this.#screen && this.#lookedAround()) return;
     this.#screen = screen;
     if (this.#viewer !== undefined) this.#look(this.#viewer);
   }

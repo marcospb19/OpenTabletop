@@ -31,7 +31,7 @@ export class Player {
 
   /** The game log's lines. */
   get log(): Locator {
-    return this.page.locator("section.log li");
+    return this.page.locator(".log li");
   }
 
   button(name: string | RegExp): Locator {
