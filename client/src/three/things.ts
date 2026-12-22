@@ -45,9 +45,10 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, a
   );
   under.rotation.x = Math.PI / 2;
   under.position.y = -thick / 2 - 0.001;
-  // Thinner than the faces are apart, so that from afar they don't fight its top.
+  // Thinner than the faces are apart, so that from afar they don't fight its top
+  // and bottom: closer than about 0.01, the depth buffer can't tell them apart.
   const edge = a.thickness
-    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick, d * 0.995), material("#f3f1ea", 0.45))
+    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), material("#f3f1ea", 0.45))
     : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
   group.add(face, under, edge);
   return group;
