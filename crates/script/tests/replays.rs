@@ -10,7 +10,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use opentabletop_engine::{
-    Action, GameResult, Location, ObjectId, Panel, Room, RoomConfig, Rules, Verdict,
+    Action, GameResult, Location, ObjectId, Panel, Room, RoomConfig, Rules, Seed, Verdict,
 };
 use opentabletop_script::{Limits, Pack};
 use serde::Deserialize;
@@ -231,7 +231,7 @@ fn play(path: &Path) -> BTreeMap<&'static str, (u32, Duration)> {
     let config = RoomConfig {
         seats: Some(replay.seats.clone()),
         players: None,
-        seed: replay.seed,
+        seed: Seed::for_tests(replay.seed),
         options: replay.options,
         enforce: replay.enforce,
     };

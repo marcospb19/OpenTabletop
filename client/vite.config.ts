@@ -28,6 +28,8 @@ export default defineConfig({
   plugins: [svelte(), compressed()],
   build: { target: "es2022", chunkSizeWarningLimit: 900 },
   server: {
+    // Browser tests read the console themselves.
+    forwardConsole: !process.env.OPENTABLETOP_E2E,
     proxy: {
       "/api": { target: server },
       "/ws": { target: server, ws: true },

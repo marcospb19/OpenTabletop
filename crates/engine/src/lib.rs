@@ -18,7 +18,7 @@ pub mod ui;
 
 pub use location::{Cell, Location, ObjectId};
 pub use manifest::{Manifest, ManifestError};
-pub use rng::Rng;
+pub use rng::{Rng, Seed};
 pub use room::{ClientObject, Error, Room, RoomConfig, Verdict};
 pub use rules::{
     Action, Draft, Face, GameRecord, GameResult, HandleCtx, HookCtx, HookError, Info, Intent,

@@ -49,23 +49,35 @@ export interface SeededRandom extends Random {
   used: boolean;
 }
 
-/** mulberry32: small, seedable, good enough for games and tests. */
-export function seededRandom(seed: number): SeededRandom {
-  let s = seed >>> 0;
+/** What random numbers are for: each has a stream of its own. The engine has the first two. */
+export const STREAM = { game: 0, aliases: 1, physics: 2 } as const;
+
+/**
+ * ChaCha20, number for number the same as the engine's, so a seed plays the same
+ * game in both. The engine needs a cryptographic generator, because players see
+ * what comes out of it (ids, cards) and mustn't be able to work out the rest. Its
+ * seeds are 256 secret bits; here a small number is enough.
+ */
+export function seededRandom(seed: number, stream: number = STREAM.game): SeededRandom {
+  /** How many numbers were drawn. Sixteen come from each block. */
+  let drawn = 0;
+  let block: Uint32Array = new Uint32Array(0);
+  let blockAt = -1;
   const next = () => {
     r.used = true;
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const at = Math.floor(drawn / 16);
+    if (at !== blockAt) {
+      block = chacha20(seed >>> 0, at, stream);
+      blockAt = at;
+    }
+    return block[drawn++ % 16]! / 4294967296;
   };
   const int = (min: number, max: number) => min + Math.floor(next() * (max - min + 1));
   const r: SeededRandom = {
     used: false,
-    save: () => s,
+    save: () => drawn,
     load: (p) => {
-      s = p;
+      drawn = p;
     },
     int,
     pick: (items) => items[int(0, items.length - 1)]!,
@@ -79,6 +91,32 @@ export function seededRandom(seed: number): SeededRandom {
     },
   };
   return r;
+}
+
+/** One block of ChaCha20 (RFC 8439's rounds, with a 64-bit counter and a 64-bit stream). */
+function chacha20(seed: number, counter: number, stream: number): Uint32Array {
+  const start = Uint32Array.of(
+    ...[0x61707865, 0x3320646e, 0x79622d32, 0x6b206574], // "expand 32-byte k"
+    ...[seed, 0, 0, 0, 0, 0, 0, 0],
+    ...[counter >>> 0, Math.floor(counter / 4294967296), stream, 0],
+  );
+  const x = start.slice();
+  const mix = (a: number, b: number, c: number, d: number) => {
+    const step = (a: number, b: number, d: number, bits: number) => {
+      x[a]! += x[b]!;
+      const v = x[d]! ^ x[a]!;
+      x[d] = (v << bits) | (v >>> (32 - bits));
+    };
+    step(a, b, d, 16);
+    step(c, d, b, 12);
+    step(a, b, d, 8);
+    step(c, d, b, 7);
+  };
+  for (let i = 0; i < 10; i++) {
+    for (const c of [0, 1, 2, 3]) mix(c, c + 4, c + 8, c + 12);
+    for (const c of [0, 1, 2, 3]) mix(c, ((c + 1) % 4) + 4, ((c + 2) % 4) + 8, ((c + 3) % 4) + 12);
+  }
+  return x.map((v, i) => v + start[i]!);
 }
 
 // ---------------------------------------------------------------- the table
@@ -410,7 +448,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   const random = seededRandom(opts.seed ?? 1);
   // Where dice land when nothing is rigged. On the server, physics decides; it
   // never draws from the game's generator, so neither does this.
-  const physics = seededRandom(((opts.seed ?? 1) ^ 0x9e3779b9) >>> 0);
+  const physics = seededRandom(opts.seed ?? 1, STREAM.physics);
   const autoDice = (opts.dice ?? "auto") === "auto";
 
   // The table's options, checked against their choices.
@@ -522,14 +560,14 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   // that seat, or it is shuffled. Otherwise a player could follow a card they once
   // saw into the stock, or through a shuffle, by its id.
   //
-  // Aliases are opaque, from a generator of their own (aliasing never changes the
+  // Aliases are opaque, from a stream of their own (aliasing never changes the
   // game's random numbers), never a counter: a counter handed out in engine-id order
   // would let a client match a reshuffled deck's new aliases to the order the cards
   // were spawned in, which packs usually know. Views are listed in alias order for
   // the same reason.
 
   const viewers: (Seat | null)[] = [...seats, null];
-  const aliasRandom = seededRandom(((opts.seed ?? 1) ^ 0xa11a5e5d) >>> 0);
+  const aliasRandom = seededRandom(opts.seed ?? 1, STREAM.aliases);
   let aliases = new Map<Seat | null, Map<ObjectId, string>>();
   let wasVisible = new Map<Seat | null, Set<ObjectId>>();
   let wasInHands = new Map<Seat | null, Map<ObjectId, string>>();

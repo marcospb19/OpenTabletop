@@ -10,8 +10,9 @@
 //! went back into a hand (a bid changed, a card just drawn) from the rest, and
 //! see when it comes out again. (Its order is hidden too: see `Table::location_for`.)
 //!
-//! Aliases are opaque: drawn from a generator of their own (so aliasing never
-//! changes the game's random numbers), never a counter. A counter handed out in
+//! Aliases are opaque: drawn from a stream of their own (so aliasing never
+//! changes the game's random numbers), never a counter. The generator has to be
+//! a cryptographic one, since clients see what it gives (see `rng`). A counter handed out in
 //! engine-id order would let a client match a reshuffled deck's new aliases to
 //! the order the cards were spawned in, which packs usually know.
 
@@ -19,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::location::ObjectId;
 use crate::manifest::Zone;
-use crate::rng::Rng;
+use crate::rng::{Rng, Seed, Stream};
 use crate::table::{Table, Viewer};
 
 #[derive(Clone, Debug, Default)]
@@ -46,10 +47,9 @@ pub(crate) struct Aliases {
 }
 
 impl Aliases {
-    pub(crate) fn new(seed: u32) -> Self {
-        // Any seed works; this keeps it apart from the game's own generator.
+    pub(crate) fn new(seed: &Seed) -> Self {
         Aliases {
-            rng: Rng::new(seed ^ 0xa11a_5e5d),
+            rng: Rng::new(seed, Stream::Aliases),
             books: BTreeMap::new(),
         }
     }
@@ -109,7 +109,7 @@ impl Aliases {
             for id in table.ids() {
                 if !book.alias.contains_key(&id) {
                     let alias = loop {
-                        let a = format!("{:08x}", (rng.next_f64() * 4_294_967_296.0) as u32);
+                        let a = format!("{:08x}", rng.next_u32());
                         if !book.object.contains_key(&a) {
                             break a;
                         }

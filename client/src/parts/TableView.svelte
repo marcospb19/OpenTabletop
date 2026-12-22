@@ -28,7 +28,10 @@
       chosen: (choice) => onChoice(choice, () => made.actOnChosen()),
     });
     scene = made;
+    // Browser tests find the table here (see e2e/).
+    if (import.meta.env.DEV) window.table = made;
     return () => {
+      if (import.meta.env.DEV && window.table === made) delete window.table;
       onChoice(null, () => {});
       made.dispose();
       scene = null;

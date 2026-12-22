@@ -16,6 +16,7 @@ import { type Screen, framing, screenOf } from "../lib/camera";
 import { Gestures, type PointerInput, around, turned } from "../lib/gestures";
 import { countAt, hintAt, inColumn, isMove, sameZone, snapTurn, turnOf } from "../lib/hints";
 import { Layout, type Spot, appearanceOf, hiddenAppearance, yawOf } from "../lib/layout";
+import { renames } from "../lib/renames";
 import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
 import { Assets } from "./assets";
 import { Flights } from "./flights";
@@ -41,6 +42,33 @@ export interface Choice {
   flip: boolean;
   /** A die, which can be thrown (with the others beside it). */
   roll: boolean;
+}
+
+/** Where on the page, in CSS pixels from its top left. */
+export type PagePoint = [number, number];
+
+/** The table as browser tests see it. */
+export interface Probe {
+  viewer: string | null;
+  selected: string | null;
+  objects: {
+    id: string;
+    proto: string | null;
+    value: number | null;
+    faceUp: boolean;
+    location: Location;
+    rolling: boolean;
+    /** The middle of what's drawn, as it is now. */
+    at: PagePoint;
+  }[];
+  markers: { location: Location; at: PagePoint }[];
+}
+
+declare global {
+  interface Window {
+    /** The table, for browser tests. Only in development. */
+    table?: TableScene;
+  }
 }
 
 interface Item {
@@ -209,11 +237,16 @@ export class TableScene {
     this.#canAct = canAct;
     this.#flights.update(rolling, now);
     const spots = this.#layout.place(objects, viewer);
+    const shown = objects.filter((o) => spots.has(o.id));
+    // An object with a new name starts where its old self was.
+    const renamed = renames(
+      [...this.#items.values()].map((i) => i.object),
+      shown,
+    );
     const gone = new Map(this.#items);
-    for (const object of objects) {
-      const target = spots.get(object.id);
-      if (!target) continue;
-      gone.delete(object.id);
+    for (const object of shown) gone.delete(object.id);
+    for (const object of shown) {
+      const target = spots.get(object.id)!;
       const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)} ${this.#posedDie(object)} ${this.#assets.version}`;
       let item = this.#items.get(object.id);
       if (item && item.key !== key) {
@@ -222,17 +255,13 @@ export class TableScene {
         item.key = key;
       }
       if (!item) {
-        // An object that just got a new name (a card going into a hand, say)
-        // starts where an object that lost its name was.
-        const was = [...gone.values()].find((g) => sameZone(g.object.location, object.location));
+        const old = renamed.get(object.id);
+        const was = old === undefined ? undefined : this.#items.get(old);
         const root = this.#mesh(object, was?.root);
         item = { object, root, key, target, held: null };
         if (!was) {
           root.position.set(target.x, target.y, target.z);
           root.quaternion.copy(quaternion(target, this.#isCard(object)));
-        } else {
-          gone.delete(was.object.id);
-          this.#things.remove(was.root);
         }
         this.#items.set(object.id, item);
       }
@@ -329,7 +358,7 @@ export class TableScene {
 
   // ---------------------------------------------------------------- what's under the pointer
 
-  #aim(e: MouseEvent, dx = 0, dy = 0) {
+  #aim(e: { clientX: number; clientY: number }, dx = 0, dy = 0) {
     const rect = this.#renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX + dx - rect.left) / rect.width) * 2 - 1, -((e.clientY + dy - rect.top) / rect.height) * 2 + 1);
     this.#ray.setFromCamera(ndc, this.#camera);
@@ -387,6 +416,71 @@ export class TableScene {
   #onTable(y: number): THREE.Vector3 | null {
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
     return this.#ray.ray.intersectPlane(plane, new THREE.Vector3());
+  }
+
+  // ---------------------------------------------------------------- for browser tests
+
+  /** A point in the scene, on the page. */
+  #onPage(point: THREE.Vector3): PagePoint {
+    const rect = this.#renderer.domElement.getBoundingClientRect();
+    const v = point.clone().project(this.#camera);
+    return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height];
+  }
+
+  /** What's on the table and where on the page: browser tests read the table with it. */
+  probe(): Probe {
+    return {
+      viewer: this.#viewer ?? null,
+      selected: this.#selected,
+      objects: [...this.#items.values()].map(({ object, root }) => ({
+        id: object.id,
+        proto: object.proto,
+        value: object.value,
+        faceUp: object.faceUp,
+        location: object.location,
+        rolling: this.#rolling.has(object.id),
+        at: this.#onPage(new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3())),
+      })),
+      markers: this.#markers.children.flatMap((holder) =>
+        holder.children.map((marker) => ({
+          location: marker.userData.location as Location,
+          at: this.#onPage(marker.getWorldPosition(new THREE.Vector3())),
+        })),
+      ),
+    };
+  }
+
+  /**
+   * A point on the page where a press picks `alias` up, nearest its middle:
+   * what stands in front of it may cover part of it. Null if none does.
+   */
+  pointAt(alias: string): PagePoint | null {
+    const item = this.#items.get(alias);
+    if (!item) return null;
+    const box = new THREE.Box3().setFromObject(item.root);
+    const [cx, cy] = this.#onPage(box.getCenter(new THREE.Vector3()));
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+      this.#onPage(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)),
+    );
+    const xs = corners.map(([x]) => x);
+    const ys = corners.map(([, y]) => y);
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const tries: PagePoint[] = [[cx, cy]];
+    for (let i = 1; i < 10; i++) {
+      for (let j = 1; j < 10; j++) tries.push([left + ((right - left) * i) / 10, top + ((bottom - top) * j) / 10]);
+    }
+    tries.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
+    for (const [x, y] of tries) {
+      this.#aim({ clientX: x, clientY: y });
+      if (this.#pick() === alias) return [x, y];
+    }
+    return null;
+  }
+
+  /** Where on the page something put at `location` would go. */
+  spotAt(location: Location): PagePoint | null {
+    const anchor = this.#layout.anchor(location, this.#count(location));
+    return anchor ? this.#onPage(new THREE.Vector3(...anchor)) : null;
   }
 
   // ---------------------------------------------------------------- the pointer

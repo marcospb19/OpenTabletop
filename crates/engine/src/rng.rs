@@ -1,29 +1,78 @@
-//! The seeded generator behind `ctx.random`.
+//! The seeded generator behind `ctx.random` and the ids clients are given.
+//!
+//! What comes out of it is shown to players: every id they're sent, the cards
+//! they're dealt. So it's a cryptographic one (ChaCha20) with a 256-bit seed:
+//! however much of its output a player sees, they can't work out the seed, and
+//! with it the cards they can't see.
 
-/// mulberry32, bit for bit the same as the TypeScript harness's, so a seed plays
-/// the same game in both. Small and fast; not for anything secret.
+use std::fmt;
+
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::{RngCore, SeedableRng};
+
+/// What a room's randomness comes from. Whoever knows it knows every hidden
+/// card, so it's never sent, logged or printed.
+#[derive(Clone)]
+pub struct Seed([u8; 32]);
+
+impl Seed {
+    /// For real games: `bytes` must come from the operating system's generator.
+    pub fn secret(bytes: [u8; 32]) -> Self {
+        Seed(bytes)
+    }
+
+    /// The harness's seed number `n`, for tests and replays. Easy to guess:
+    /// never for a real game.
+    pub fn for_tests(n: u32) -> Self {
+        let mut bytes = [0; 32];
+        bytes[..4].copy_from_slice(&n.to_le_bytes());
+        Seed(bytes)
+    }
+}
+
+impl fmt::Debug for Seed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Seed(..)")
+    }
+}
+
+/// What the numbers are for. Each has a stream of its own: numbers drawn for one
+/// never change another's, and say nothing about them.
+#[derive(Clone, Copy, Debug)]
+pub enum Stream {
+    /// The rules' and the table's: shuffles, `ctx.random`.
+    Game = 0,
+    /// The ids clients are given.
+    Aliases = 1,
+}
+
+/// ChaCha20, number for number the same as the TypeScript harness's, so a seed
+/// plays the same game in both.
 #[derive(Clone, Debug)]
 pub struct Rng {
-    state: u32,
+    chacha: ChaCha20Rng,
     used: bool,
 }
 
 impl Rng {
-    pub fn new(seed: u32) -> Self {
+    pub fn new(seed: &Seed, stream: Stream) -> Self {
+        let mut chacha = ChaCha20Rng::from_seed(seed.0);
+        chacha.set_stream(stream as u64);
         Rng {
-            state: seed,
+            chacha,
             used: false,
         }
     }
 
+    /// 32 random bits.
+    pub fn next_u32(&mut self) -> u32 {
+        self.used = true;
+        self.chacha.next_u32()
+    }
+
     /// A float in [0, 1).
     pub fn next_f64(&mut self) -> f64 {
-        self.used = true;
-        self.state = self.state.wrapping_add(0x6d2b_79f5);
-        let mut t = self.state;
-        t = (t ^ (t >> 15)).wrapping_mul(t | 1);
-        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
-        f64::from(t ^ (t >> 14)) / 4_294_967_296.0
+        f64::from(self.next_u32()) / 4_294_967_296.0
     }
 
     /// An integer in [min, max].
@@ -49,12 +98,12 @@ impl Rng {
     }
 
     /// The generator's position, for snapshots.
-    pub fn save(&self) -> u32 {
-        self.state
+    pub fn save(&self) -> u128 {
+        self.chacha.get_word_pos()
     }
 
-    pub fn load(&mut self, position: u32) {
-        self.state = position;
+    pub fn load(&mut self, position: u128) {
+        self.chacha.set_word_pos(position);
     }
 
     /// Whether a number was drawn since the last [`Rng::clear_used`]: a reveal, for take-backs.
@@ -71,27 +120,45 @@ impl Rng {
 mod tests {
     use super::*;
 
+    fn game(n: u32) -> Rng {
+        Rng::new(&Seed::for_tests(n), Stream::Game)
+    }
+
     #[test]
     fn matches_the_typescript_harness() {
-        // From sdk/testing/harness.ts: seededRandom(1), then seededRandom(42).
-        let mut r = Rng::new(1);
+        // The same numbers as in sdk/testing/harness.test.ts.
+        let mut r = game(1);
         let ints: Vec<i64> = (0..8).map(|_| r.int(1, 6)).collect();
         assert_eq!(ints, EXPECTED_SEED_1);
-        let mut r = Rng::new(42);
-        assert_eq!(r.shuffle(&(0..10).collect::<Vec<_>>()), EXPECTED_SHUFFLE_42);
+        assert_eq!(
+            game(42).shuffle(&(0..10).collect::<Vec<_>>()),
+            EXPECTED_SHUFFLE_42
+        );
+        let mut r = Rng::new(&Seed::for_tests(1), Stream::Aliases);
+        assert_eq!([r.next_u32(), r.next_u32()], EXPECTED_ALIASES_1);
     }
 
     #[test]
     fn save_and_load_replay_the_same_numbers() {
-        let mut r = Rng::new(7);
+        // From inside a block, and over into the next (16 numbers each).
+        let mut r = game(7);
         r.int(0, 100);
         let at = r.save();
-        let a: Vec<i64> = (0..5).map(|_| r.int(0, 100)).collect();
+        let a: Vec<i64> = (0..40).map(|_| r.int(0, 100)).collect();
         r.load(at);
-        let b: Vec<i64> = (0..5).map(|_| r.int(0, 100)).collect();
+        let b: Vec<i64> = (0..40).map(|_| r.int(0, 100)).collect();
         assert_eq!(a, b);
     }
 
-    const EXPECTED_SEED_1: [i64; 8] = [4, 1, 4, 6, 6, 2, 4, 5];
-    const EXPECTED_SHUFFLE_42: [i32; 10] = [0, 7, 3, 5, 2, 1, 8, 9, 4, 6];
+    #[test]
+    fn a_seed_is_not_printed() {
+        let seed = Seed::secret([171; 32]);
+        assert_eq!(format!("{seed:?}"), "Seed(..)");
+        let rng = format!("{:?}", Rng::new(&seed, Stream::Game));
+        assert!(!rng.contains("171") && !rng.contains("ab"), "{rng}");
+    }
+
+    const EXPECTED_SEED_1: [i64; 8] = [3, 4, 2, 4, 5, 3, 4, 5];
+    const EXPECTED_SHUFFLE_42: [i32; 10] = [9, 7, 0, 5, 8, 6, 4, 2, 3, 1];
+    const EXPECTED_ALIASES_1: [u32; 2] = [34_611_174, 849_373_392];
 }

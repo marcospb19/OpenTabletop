@@ -2,7 +2,7 @@ use opentabletop_protocol::Token;
 
 /// Random bytes from the OS. Panics if it has none, since nothing here would be safe then. Only the
 /// request or room that asked for them fails
-fn random<const N: usize>() -> [u8; N] {
+pub(crate) fn random<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).expect("the operating system provides random bytes");
     bytes
@@ -10,10 +10,6 @@ fn random<const N: usize>() -> [u8; N] {
 
 pub(crate) fn random_seed() -> u64 {
     u64::from_le_bytes(random())
-}
-
-pub(crate) fn random_u32() -> u32 {
-    u32::from_le_bytes(random())
 }
 
 /// 192 random bits, as text that fits in a URL

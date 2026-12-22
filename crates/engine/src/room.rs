@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::aliases::Aliases;
 use crate::location::{Cell, Location, ObjectId};
 use crate::manifest::{Manifest, ManifestError, TakeBy, Zone};
-use crate::rng::Rng;
+use crate::rng::{Rng, Seed, Stream};
 use crate::rules::{
     Action, Draft, Face, GameRecord, GameResult, HookCtx, HookError, Info, Intent, LogEntry,
     Pending, Rules, ViewCtx,
@@ -64,7 +64,8 @@ pub struct RoomConfig {
     pub seats: Option<Vec<String>>,
     /// The players in those seats, in the same order. Default: the seat ids.
     pub players: Option<Vec<String>>,
-    pub seed: u32,
+    /// Where the room's randomness comes from. Default: a fixed one, for tests.
+    pub seed: Seed,
     /// The table's options. Missing ones take their default.
     pub options: Map<String, Value>,
     /// false plays the pack as a sandbox: `setup` still lays out the table, but no
@@ -77,7 +78,7 @@ impl Default for RoomConfig {
         RoomConfig {
             seats: None,
             players: None,
-            seed: 1,
+            seed: Seed::for_tests(1),
             options: Map::new(),
             enforce: true,
         }
@@ -112,7 +113,7 @@ impl Game {
 struct Snapshot {
     game: Game,
     log: usize,
-    rng: u32,
+    rng: u128,
 }
 
 /// What one seat's client is sent about one object.
@@ -200,7 +201,7 @@ impl Room {
             seats,
             players,
             options,
-            rng: Rng::new(config.seed),
+            rng: Rng::new(&config.seed, Stream::Game),
             now: 0,
             started: 0,
             game: Game::new(table),
@@ -209,7 +210,7 @@ impl Room {
             debug: RefCell::new(Vec::new()),
             history: Vec::new(),
             carry: Value::Null,
-            aliases: Aliases::new(config.seed),
+            aliases: Aliases::new(&config.seed),
             manifest,
         };
         room.start_game()?;

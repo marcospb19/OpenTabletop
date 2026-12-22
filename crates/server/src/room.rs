@@ -1,9 +1,9 @@
 use crate::App;
 use crate::connection::Connection;
-use crate::names::{new_token, random_seed, random_u32, tidy_nickname};
+use crate::names::{new_token, random, random_seed, tidy_nickname};
 use crate::packs::PackSource;
 use crate::physics::{self, Poses};
-use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, Verdict};
+use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, Seed, Verdict};
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, Refusal, Rolling,
@@ -648,7 +648,7 @@ impl RoomTask {
         let config = RoomConfig {
             seats: Some(seats),
             players: Some(players),
-            seed: random_u32(),
+            seed: Seed::secret(random()),
             options: self.options.clone(),
             enforce: self.rules,
         };

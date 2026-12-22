@@ -19,21 +19,22 @@ export interface Scenario {
   steps: number;
 }
 
+/** Each seed is one whose random player gets round to most of what the game has. */
 export const scenarios: Scenario[] = [
-  { name: "backgammon-match", pack: "backgammon", seed: 1, options: { matchLength: 3 }, steps: 250 },
-  { name: "checkers", pack: "checkers", seed: 1, steps: 200 },
-  { name: "checkers-sandbox", pack: "checkers", seed: 2, enforce: false, steps: 60 },
+  { name: "backgammon-match", pack: "backgammon", seed: 3, options: { matchLength: 3 }, steps: 250 },
+  { name: "checkers", pack: "checkers", seed: 7, steps: 200 },
+  { name: "checkers-sandbox", pack: "checkers", seed: 7, enforce: false, steps: 60 },
   { name: "chess-clock-series", pack: "chess", seed: 1, options: { clock: "3+2", series: 2 }, steps: 200 },
-  { name: "chess", pack: "chess", seed: 2, steps: 100 },
-  { name: "crazy-eights", pack: "crazy-eights", seed: 1, steps: 200 },
-  { name: "crazy-eights-three", pack: "crazy-eights", seed: 2, seats: ["p1", "p2", "p3"], steps: 150 },
-  { name: "five-dice", pack: "five-dice", seed: 1, seats: ["p1", "p2"], steps: 200 },
-  { name: "goofspiel", pack: "goofspiel", seed: 1, seats: ["p1", "p2"], steps: 200 },
-  { name: "goofspiel-three-carry", pack: "goofspiel", seed: 2, options: { ties: "carries over" }, steps: 250 },
-  { name: "hexbugs", pack: "hexbugs", seed: 1, steps: 200 },
-  { name: "hexbugs-sandbox", pack: "hexbugs", seed: 2, enforce: false, steps: 40 },
-  { name: "four-in-a-row", pack: "four-in-a-row", seed: 1, steps: 120 },
-  { name: "dominoes", pack: "dominoes", seed: 1, steps: 150 },
+  { name: "chess", pack: "chess", seed: 5, steps: 100 },
+  { name: "crazy-eights", pack: "crazy-eights", seed: 10, steps: 200 },
+  { name: "crazy-eights-three", pack: "crazy-eights", seed: 1, seats: ["p1", "p2", "p3"], steps: 150 },
+  { name: "five-dice", pack: "five-dice", seed: 14, seats: ["p1", "p2"], steps: 200 },
+  { name: "goofspiel", pack: "goofspiel", seed: 21, seats: ["p1", "p2"], steps: 200 },
+  { name: "goofspiel-three-carry", pack: "goofspiel", seed: 17, options: { ties: "carries over" }, steps: 250 },
+  { name: "hexbugs", pack: "hexbugs", seed: 3, steps: 200 },
+  { name: "hexbugs-sandbox", pack: "hexbugs", seed: 7, enforce: false, steps: 40 },
+  { name: "four-in-a-row", pack: "four-in-a-row", seed: 9, steps: 120 },
+  { name: "dominoes", pack: "dominoes", seed: 3, steps: 150 },
 ];
 
 /** What a step does. Actions are as a client sends them: no `from`. */

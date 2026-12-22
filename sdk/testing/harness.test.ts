@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { button, defineGame, defineManifest, type Json, type ObjectId } from "../src/index.ts";
-import { EngineError, harness } from "./harness.ts";
+import { EngineError, STREAM, harness, seededRandom } from "./harness.ts";
 
 const manifest = defineManifest({
   id: "org.tabletop.probe",
@@ -493,4 +493,28 @@ test("a broken setup is reported", () => {
   assert.throws(() => harness(stranger), /isn't seated/);
   assert.throws(() => harness(array), /JSON object/);
   assert.throws(() => harness(masked), /not a usable cell/);
+});
+
+test("random numbers are ChaCha20's, the same as the engine's", () => {
+  const raw = (seed: number, stream?: number) => {
+    const r = seededRandom(seed, stream);
+    return [r.int(0, 0xffffffff), r.int(0, 0xffffffff)];
+  };
+  // The published keystream for an all-zero key: 76 b8 e0 ad a0 f1 3d 90...
+  assert.deepEqual(raw(0), [0xade0b876, 0x903df1a0]);
+  // The same numbers as in crates/engine/src/rng.rs.
+  const r = seededRandom(1);
+  assert.deepEqual(Array.from({ length: 8 }, () => r.int(1, 6)), [3, 4, 2, 4, 5, 3, 4, 5]);
+  assert.deepEqual(seededRandom(42).shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), [9, 7, 0, 5, 8, 6, 4, 2, 3, 1]);
+  assert.deepEqual(raw(1, STREAM.aliases), [34_611_174, 849_373_392]);
+});
+
+test("a saved position gives the same random numbers again", () => {
+  const r = seededRandom(7);
+  r.int(0, 100);
+  const at = r.save();
+  const forty = () => Array.from({ length: 40 }, () => r.int(0, 100));
+  const first = forty();
+  r.load(at);
+  assert.deepEqual(forty(), first);
 });
