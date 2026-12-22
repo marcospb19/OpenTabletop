@@ -810,6 +810,8 @@ export class TableScene {
     this.#hints = asked;
     void asked.then((hints) => {
       if (this.#hintsFor !== alias || this.#hints !== asked) return;
+      // It could go somewhere and now can't: its turn is over, so it's put back down.
+      if (again && this.#selected === alias && this.#shown.length && !hints.length) return this.#clearSelection();
       // Asked again and nothing's different: the marker under the mouse stays lit.
       if (again && JSON.stringify(hints) === JSON.stringify(this.#shown)) return;
       this.#shown = hints;
