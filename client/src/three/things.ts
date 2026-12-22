@@ -66,6 +66,7 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   if (top) upright(geometry, r);
   const body = new THREE.Mesh(geometry, faces);
   group.add(body);
+  if (!a.sides) group.add(...rimLines(r, a.height, color));
   if (top) return group;
   // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
   const ring = new THREE.Mesh(
@@ -76,6 +77,25 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   ring.position.y = a.height / 2;
   group.add(ring);
   return group;
+}
+
+/** Thin dark lines round a chip's top and bottom edges, just proud of it so they don't fight. */
+function rimLines(r: number, height: number, color: THREE.ColorRepresentation): THREE.Mesh[] {
+  const width = Math.min(r * 0.03, height * 0.15);
+  const out = 0.012;
+  const y = height / 2;
+  // The top one: up the side, then in over the top.
+  const profile = [
+    new THREE.Vector2(r + out, y - width),
+    new THREE.Vector2(r + out, y + out),
+    new THREE.Vector2(r - width, y + out),
+  ];
+  // Unlit: under the light the top one would shine as bright as the chip, and the bottom one go black.
+  const dark = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.2) });
+  const top = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), dark);
+  const bottom = top.clone();
+  bottom.rotation.x = Math.PI;
+  return [top, bottom];
 }
 
 /**
