@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
   import { JOIN_ERRORS, joinRoom, peekRoom } from "../lib/api";
   import type { Joined, RoomInfo } from "../lib/protocol";
+  import Backdrop from "../parts/Backdrop.svelte";
   import Avatar from "../parts/Avatar.svelte";
   import { keepNickname, lastNickname } from "../lib/seats";
   import Logo from "../parts/Logo.svelte";
@@ -72,6 +73,7 @@
 </script>
 
 <div class="page felt">
+  <Backdrop />
   {#if busy && !error}
     <div class="joining" aria-live="polite">
       <span class="spinner"></span>
@@ -112,6 +114,7 @@
 
 <style>
   .page {
+    isolation: isolate;
     min-height: 100%;
     display: grid;
     place-items: center;
@@ -138,16 +141,14 @@
   }
   .code {
     font: 700 2.2rem/1 var(--mono);
-    letter-spacing: 0.08em;
     margin-top: -0.5rem;
   }
   .inside {
     justify-self: stretch;
     display: grid;
     gap: 0.5rem;
-    padding: 0.8rem 1rem;
-    border-radius: 12px;
-    background: var(--paper-2);
+    padding: 0.9rem 0;
+    border-block: 1px solid var(--rule);
   }
   .game {
     font: 700 1.15rem/1.2 var(--display);
@@ -156,7 +157,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--ink-2);

@@ -101,7 +101,7 @@
         {#each people as m (m.id)}
           <li class:away={!m.here}>
             <Avatar name={m.nickname} size={24} away={!m.here} />
-            {m.nickname}{#if m.id === room.host}<span class="badge host">Host</span>{/if}{#if m.id === room.you}<span class="badge you">You</span>{/if}
+            {m.nickname}{#if m.id === room.host}<span class="badge">Host</span>{/if}{#if m.id === room.you}<span class="badge">You</span>{/if}
           </li>
         {/each}
       </ul>
@@ -119,7 +119,7 @@
       <ul class="slots">
         {#each manifest.seats as seat (seat.id)}
           {@const who = playerIn(seat.id)}
-          <li class="slot" class:open={!who} class:mine={who?.id === room.you} style:--seat={seat.color}>
+          <li class="slot" style:--seat={seat.color}>
             <span class="swatch big"></span>
             <span class="side">{seat.name}</span>
             <div class="taker">
@@ -127,8 +127,8 @@
                 <span class="who" class:away={!who.here}>
                   <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} computer={who.computer} />
                   <b>{who.nickname}</b>
-                  {#if who.id === room.host}<span class="badge host">Host</span>{/if}
-                  {#if who.id === room.you}<span class="badge you">You</span>{/if}
+                  {#if who.id === room.host}<span class="badge">Host</span>{/if}
+                  {#if who.id === room.you}<span class="badge">You</span>{/if}
                   {#if !who.here}<span class="badge">Away</span>{/if}
                 </span>
                 {#if who.computer && room.isHost}
@@ -161,7 +161,7 @@
             {#each spectators as m (m.id)}
               <li class:away={!m.here}>
                 <Avatar name={m.nickname} size={24} away={!m.here} />
-                {m.nickname}{#if m.id === room.host}<span class="badge host">Host</span>{/if}{#if m.id === room.you}<span class="badge you">You</span>{/if}
+                {m.nickname}{#if m.id === room.host}<span class="badge">Host</span>{/if}{#if m.id === room.you}<span class="badge">You</span>{/if}
               </li>
             {/each}
           </ul>
@@ -174,7 +174,7 @@
       </div>
     </section>
 
-    <section class="settings">
+    <section>
       <h3 class="eyebrow">Settings {#if !room.isHost}<span class="count">set by {hostName}</span>{/if}</h3>
       {#each options as [name, def] (name)}
         <label class="setting">
@@ -227,13 +227,19 @@
     transition: width 0.25s ease;
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
-    padding: 1.6rem 1.7rem 1.4rem;
+    padding: 1.15rem 1.3rem 1.05rem;
     display: grid;
-    gap: 1.4rem;
+    gap: 1.5rem;
+    /* The lines round it are on its border, which what scrolls inside doesn't reach. */
+    border: 9px solid var(--paper);
+    outline: 1px solid var(--fine);
+    outline-offset: -6px;
+    box-shadow: inset 0 0 0 0.5px var(--rule), var(--lift);
     animation: pop 0.3s both;
   }
   .lobby.wide {
     width: min(46rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 5.4rem);
   }
   header {
     display: flex;
@@ -241,6 +247,8 @@
     align-items: start;
     justify-content: space-between;
     gap: 0.6rem 1rem;
+    padding-bottom: 1.35rem;
+    background: var(--waves) left bottom / 24px 9px round no-repeat;
   }
   .head-buttons {
     display: flex;
@@ -249,16 +257,19 @@
   }
   h2 {
     font-size: 2rem;
+    font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 72;
+    font-weight: 620;
+    letter-spacing: -0.015em;
     margin-top: 0.15rem;
   }
   .credit {
     font-size: 0.85rem;
-    font-style: italic;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .code {
     font-family: var(--mono);
-    letter-spacing: 0.08em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     color: var(--ink-2);
     margin-left: 0.25rem;
   }
@@ -268,19 +279,17 @@
   }
   section {
     display: grid;
-    gap: 0.6rem;
+    gap: 0.35rem;
   }
   h3.eyebrow {
-    font-family: var(--body);
     display: flex;
     align-items: center;
     gap: 0.5rem;
   }
   .count {
-    font-weight: 650;
+    font-weight: 500;
     letter-spacing: 0.02em;
-    text-transform: none;
-    color: #a79c8c;
+    color: var(--muted);
   }
 
   .slots {
@@ -290,41 +299,25 @@
     display: grid;
     /* The same columns for every side, as wide as the longest name needs. */
     grid-template-columns: auto auto 1fr;
-    gap: 0.5rem 0.7rem;
+    gap: 0 0.7rem;
+    border-bottom: 1px solid var(--rule);
   }
   .slot {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
-    min-height: 54px;
-    padding: 0.5rem 0.6rem 0.5rem 0.85rem;
-    border-radius: 12px;
-    background: #fff;
-    border: 1px solid var(--line);
-    box-shadow:
-      inset 4px 0 0 var(--seat),
-      0 1px 0 rgba(31, 27, 22, 0.05);
-  }
-  .slot.open {
-    background: transparent;
-    border-style: dashed;
-    border-color: var(--line-strong);
-    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--seat) 45%, transparent);
-  }
-  .slot.mine {
-    border-color: color-mix(in srgb, var(--brass) 70%, transparent);
-    box-shadow:
-      inset 4px 0 0 var(--seat),
-      0 0 0 3px rgba(227, 173, 63, 0.2);
+    min-height: 56px;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--rule);
   }
   .swatch.big {
     width: 1.15rem;
     height: 1.15rem;
   }
   .side {
-    font-weight: 700;
-    min-width: 5.5rem;
+    font-weight: 650;
+    min-width: 5rem;
   }
   /* Who has the side, or how to take it. */
   .taker {
@@ -338,7 +331,7 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     min-width: 0;
   }
   .who b {
@@ -351,30 +344,18 @@
   }
   .empty {
     flex: 1;
-    color: #a79c8c;
-    font-weight: 600;
+    color: var(--muted);
+    font-weight: 500;
   }
   .away {
     color: var(--muted);
   }
   .badge {
     flex: none;
-    padding: 0.12rem 0.45rem;
-    border-radius: 6px;
-    background: var(--paper-2);
-    color: var(--ink-2);
-    font-size: 0.7rem;
-    font-weight: 750;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .badge.host {
-    background: #fbefcf;
-    color: #7a5512;
-  }
-  .badge.you {
-    background: #e3efe7;
-    color: #24613d;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 550;
+    text-transform: lowercase;
   }
 
   .spectators {
@@ -390,33 +371,34 @@
     padding: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.3rem 1.1rem;
   }
   .people li {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.2rem 0.55rem 0.2rem 0.2rem;
-    border-radius: 999px;
-    background: var(--paper-2);
-    font-weight: 650;
+    padding: 0.2rem 0;
+    font-weight: 600;
     font-size: 0.9rem;
   }
   .people .badge {
     margin-left: 0.15rem;
   }
-
-  .settings {
-    padding: 1rem 1.1rem;
-    border-radius: 14px;
-    background: var(--paper-2);
+  .badge + .badge {
+    margin-left: -0.3em;
   }
+  .badge + .badge::before {
+    content: "· ";
+  }
+
   .setting {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    font-weight: 650;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--rule);
+    font-weight: 600;
   }
   .setting > span {
     display: grid;
@@ -424,7 +406,7 @@
   }
   .setting small {
     font-weight: 500;
-    font-size: 0.82rem;
+    font-size: 0.86rem;
   }
   .setting select {
     flex: none;
@@ -438,10 +420,10 @@
     appearance: none;
     flex: none;
     position: relative;
-    width: 46px;
-    height: 26px;
+    width: 42px;
+    height: 24px;
     margin: 0;
-    border-radius: 999px;
+    border-radius: var(--corner);
     background: #c9bfae;
     cursor: pointer;
     transition: background 0.15s;
@@ -451,18 +433,18 @@
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 2px;
     background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
     transition: transform 0.15s;
   }
   .switch input:checked {
     background: var(--good);
   }
   .switch input:checked::after {
-    transform: translateX(20px);
+    transform: translateX(18px);
   }
   .switch input:disabled {
     cursor: default;
@@ -475,10 +457,10 @@
     justify-content: space-between;
     gap: 1rem;
     padding-top: 1.1rem;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--rule);
   }
   footer p {
-    font-weight: 600;
+    font-weight: 500;
   }
   .waiting {
     display: flex;
@@ -526,8 +508,18 @@
     .lobby,
     .lobby.wide {
       max-height: calc(100dvh - 4.75rem);
-      padding: 1.1rem 1rem 1rem;
+      padding: 0.6rem 0.65rem 0.5rem;
       gap: 1.1rem;
+    }
+    header {
+      padding-bottom: 1.1rem;
+    }
+    .slot {
+      min-height: 50px;
+      padding: 0.35rem 0;
+    }
+    .setting {
+      padding: 0.45rem 0;
     }
     h2 {
       font-size: 1.6rem;
@@ -546,9 +538,6 @@
     .slots {
       column-gap: 0.5rem;
     }
-    .slot {
-      padding-left: 0.7rem;
-    }
     .taker {
       gap: 0.5rem;
       flex-wrap: wrap;
@@ -561,7 +550,6 @@
       display: none;
     }
     .side {
-      min-width: 0;
       padding-right: 0.3rem;
     }
     .slot .empty {
@@ -570,16 +558,29 @@
     .slot .btn {
       white-space: nowrap;
     }
-    .settings {
-      padding: 0.85rem 0.9rem;
-    }
     .setting select {
       min-width: 5.5rem;
     }
+    /* In view however long the list above it is, which goes by under it. */
     footer {
+      position: sticky;
+      bottom: -0.5rem;
+      z-index: 1;
+      margin-bottom: -0.5rem;
+      padding-bottom: 0.5rem;
+      background: var(--paper);
       flex-direction: column;
       align-items: stretch;
       text-align: center;
+    }
+  }
+  /* On its side there's width to spare, not height. */
+  @media (max-height: 520px) and (min-width: 641px) {
+    footer {
+      flex-direction: row;
+      align-items: center;
+      padding-top: 0.5rem;
+      text-align: left;
     }
   }
 </style>

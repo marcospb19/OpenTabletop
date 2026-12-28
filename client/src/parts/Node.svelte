@@ -153,9 +153,9 @@
     min-height: 1.6em;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--corner);
     background: none;
-    color: #a3978a;
+    color: #85796a;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     transition: background 0.12s;

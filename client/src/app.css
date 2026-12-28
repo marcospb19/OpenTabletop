@@ -8,22 +8,26 @@
   --felt-dark: #0b2a1c;
   --wood: #6b4426;
   --walnut: #3b2617;
-  --paper: #fbf6ea;
+  --paper: #f9f6e9;
   --paper-2: #f3ecdc;
-  --paper-3: #e7dec9;
   --ink: #1f1b16;
   --ink-2: #4a4238;
-  --muted: #7a6f60;
+  --muted: #6f6454;
   --line: rgba(31, 27, 22, 0.12);
   --line-strong: rgba(31, 27, 22, 0.22);
-  --red: #c8373b;
+  /* The engraver's green: round a sheet, and between the things on it. */
+  --fine: rgba(23, 74, 52, 0.42);
+  --rule: rgba(23, 74, 52, 0.22);
+  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='9' fill='none' stroke='%23174a34' stroke-width='.8'%3E%3Cpath d='M0 4.5C4 .5 8 .5 12 4.5s8 4 12 0M0 4.5C4 8.5 8 8.5 12 4.5s8-4 12 0M-6 4.5C-2 .5 2 .5 6 4.5s8 4 12 0 8-4 12 0M-6 4.5C-2 8.5 2 8.5 6 4.5s8-4 12 0 8 4 12 0'/%3E%3C/svg%3E");
+  /* The one corner there is, on sheets, buttons and fields alike. */
+  --corner: 3px;
+  --red: #b52f35;
   --red-deep: #a32a2e;
-  --brass: #e3ad3f;
+  --brass: #dcaa48;
   --brass-deep: #b98520;
   --good: #2f8a55;
   --bad: #c8373b;
-  --lift: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 40px -18px rgba(5, 20, 12, 0.65),
-    0 4px 10px -4px rgba(5, 20, 12, 0.35);
+  --lift: 0 1px 1px rgba(4, 16, 10, 0.25), 0 14px 30px -14px rgba(4, 16, 10, 0.6);
   --lift-small: 0 8px 18px -10px rgba(5, 20, 12, 0.6), 0 2px 4px -2px rgba(5, 20, 12, 0.3);
   --display: "Fraunces Variable", Georgia, serif;
   --body: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -51,12 +55,17 @@ h1,
 h2,
 h3 {
   font-family: var(--display);
-  font-variation-settings: "SOFT" 100, "WONK" 0;
+  font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 144;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.018em;
   line-height: 1.1;
   margin: 0;
   text-wrap: balance;
+}
+
+h3 {
+  font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 40;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -94,14 +103,14 @@ button {
   min-height: 40px;
   padding: 0.5em 1.1em;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--c);
   color: var(--t);
   font-weight: 650;
   font-size: 0.95rem;
   line-height: 1.1;
   white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 0 rgba(31, 27, 22, 0.12);
+  box-shadow: 0 1px 1px rgba(31, 27, 22, 0.08);
   transition:
     transform 0.12s ease,
     box-shadow 0.12s ease,
@@ -109,49 +118,48 @@ button {
     filter 0.12s ease;
 }
 .btn:hover:not(:disabled) {
-  transform: translateY(-1px);
   filter: brightness(1.04);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 4px 10px -4px rgba(31, 27, 22, 0.35);
+  box-shadow: 0 2px 5px -1px rgba(31, 27, 22, 0.22);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+  filter: brightness(0.97);
+  box-shadow: none;
 }
 .btn:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-/* Like a poker chip: colour, then a dashed white ring inside it. */
+/* The one thing to do next: red, with a fine line inside it, and engraved if one looks. */
 .btn.primary {
   --c: var(--red);
   --t: #fff;
   --edge: var(--red-deep);
-  box-shadow:
-    inset 0 0 0 3px var(--red),
-    inset 0 0 0 4.5px rgba(255, 255, 255, 0.85),
-    0 2px 0 var(--red-deep),
-    0 8px 18px -8px rgba(120, 20, 20, 0.7);
+  background: repeating-radial-gradient(ellipse 60% 420% at 50% 50%, rgba(255, 255, 255, 0.1) 0 0.7px, transparent 1.2px 5px) var(--c);
 }
-.btn.primary:hover:not(:disabled) {
+.btn.primary,
+.btn.primary:is(:hover, :active):not(:disabled) {
   box-shadow:
-    inset 0 0 0 3px var(--red),
-    inset 0 0 0 4.5px rgba(255, 255, 255, 0.9),
-    0 3px 0 var(--red-deep),
-    0 12px 22px -8px rgba(120, 20, 20, 0.75);
+    inset 0 0 0 2px var(--c),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.45);
 }
 .btn.primary:disabled {
-  --c: #9b8f80;
-  --edge: #857a6c;
-  box-shadow:
-    inset 0 0 0 3px #9b8f80,
-    inset 0 0 0 4.5px rgba(255, 255, 255, 0.6);
+  --c: #e4dccb;
+  --t: #857a6a;
+  --edge: transparent;
+  background: var(--c);
+  opacity: 1;
+  box-shadow: none;
 }
 .btn.brass {
   --c: var(--brass);
   --t: #2b1d05;
   --edge: var(--brass-deep);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 0 var(--brass-deep);
+}
+.btn.brass,
+.btn.brass:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 1px rgba(70, 48, 8, 0.3);
 }
 .btn.big {
   min-height: 52px;
@@ -174,14 +182,14 @@ button {
 }
 /* On felt rather than paper. */
 .btn.glass {
-  --c: rgba(255, 255, 255, 0.12);
+  --c: rgba(12, 34, 24, 0.62);
   --t: #fff;
-  --edge: rgba(255, 255, 255, 0.22);
+  --edge: rgba(255, 255, 255, 0.28);
   box-shadow: none;
   backdrop-filter: blur(6px);
 }
 .btn.glass:hover:not(:disabled) {
-  --c: rgba(255, 255, 255, 0.2);
+  --c: rgba(28, 62, 45, 0.8);
   box-shadow: none;
 }
 
@@ -216,11 +224,9 @@ select {
 .field {
   display: grid;
   gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--ink-2);
 }
 
 .input {
@@ -228,13 +234,10 @@ select {
   min-height: 46px;
   padding: 0.6em 0.85em;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: #fff;
   font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  box-shadow: inset 0 2px 0 rgba(31, 27, 22, 0.05);
+  font-weight: 550;
   transition:
     border-color 0.12s,
     box-shadow 0.12s;
@@ -254,47 +257,44 @@ select {
   text-transform: uppercase;
 }
 
+/* With an arrow of our own: the browser's sits hard against the edge. */
 select.input {
+  appearance: none;
   min-height: 38px;
-  padding: 0.35em 0.7em;
+  padding: 0.35em 2.1em 0.35em 0.7em;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%234a4238' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat right 0.8em center;
   font-size: 0.95rem;
 }
 
 /* ---------- Card stock ---------- */
 
-/* Paper, with the thin inner line that playing cards have. */
+/* Paper, with a fine double line round it, as on a banknote. What's on it is set
+   apart by space and hairlines, never by boxes of its own. */
 .paper {
   position: relative;
-  border-radius: 18px;
+  border-radius: var(--corner);
   background: var(--paper);
   color: var(--ink);
   box-shadow:
-    inset 0 0 0 6px var(--paper),
-    inset 0 0 0 7px var(--line),
+    inset 0 0 0 5px var(--paper),
+    inset 0 0 0 6px var(--fine),
+    inset 0 0 0 8px var(--paper),
+    inset 0 0 0 8.5px var(--rule),
     var(--lift);
 }
 
 /* A smaller piece of card for the table's sides. */
 .chit {
-  border-radius: 14px;
-  background: rgba(251, 246, 234, 0.96);
+  border-radius: var(--corner);
+  background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--lift-small);
-  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--rule), var(--lift);
 }
 
 .eyebrow {
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-h3.eyebrow {
-  font-family: var(--body);
-  font-variation-settings: normal;
-  line-height: 1.3;
+  font: 600 0.92rem/1.3 var(--display);
+  font-variation-settings: "SOFT" 0, "opsz" 20;
+  color: #2a5a43;
 }
 
 .muted {
@@ -306,7 +306,7 @@ h3.eyebrow {
   font-weight: 600;
 }
 
-/* A seat's colour: a little stack of a chip. */
+/* A seat's colour. */
 .swatch {
   display: inline-block;
   flex: none;
@@ -314,15 +314,13 @@ h3.eyebrow {
   height: 0.9rem;
   border-radius: 50%;
   background: var(--seat, #999);
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.55),
-    0 0 0 1px rgba(31, 27, 22, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
 kbd {
   display: inline-block;
   padding: 0.1em 0.45em;
-  border-radius: 5px;
+  border-radius: var(--corner);
   background: #fff;
   border: 1px solid var(--line-strong);
   box-shadow: 0 1px 0 var(--line-strong);

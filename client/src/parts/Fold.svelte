@@ -39,7 +39,7 @@
     font-size: 1.05rem;
   }
   h3.eyebrow {
-    font-size: 0.72rem;
+    font-size: 0.92rem;
   }
   /* All of the title's strip folds it, not only the words. */
   button {
@@ -48,7 +48,7 @@
     justify-content: space-between;
     gap: 0.6rem;
     width: 100%;
-    padding: 0.75rem 0.95rem;
+    padding: 0.65rem 0.9rem;
     border: 0;
     border-radius: inherit;
     background: none;
@@ -62,7 +62,7 @@
     color: var(--ink);
   }
   .caret {
-    font: 1.15rem/0.8 var(--body);
+    font: 0.95rem/0.8 var(--body);
     color: var(--muted);
     transition: transform 0.15s;
   }
@@ -70,6 +70,6 @@
     transform: rotate(-90deg);
   }
   .body {
-    padding: 0 0.95rem 0.85rem;
+    padding: 0 0.9rem 0.75rem;
   }
 </style>

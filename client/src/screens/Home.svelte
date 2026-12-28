@@ -3,6 +3,7 @@
   import { JOIN_ERRORS, joinRoom, listPacks, openRoom, type JoinResult } from "../lib/api";
   import type { Joined, PackInfo } from "../lib/protocol";
   import { keepNickname, lastNickname, tidyCode } from "../lib/seats";
+  import Backdrop from "../parts/Backdrop.svelte";
   import Hero from "../parts/Hero.svelte";
   import GameCover from "../parts/GameCover.svelte";
   import Logo from "../parts/Logo.svelte";
@@ -17,6 +18,7 @@
   let packs = $state<PackInfo[] | null>(null);
   let offline = $state(false);
   let nameInput: HTMLInputElement | undefined = $state();
+  let stage: HTMLElement | undefined = $state();
 
   listPacks().then(
     (list) => (packs = list),
@@ -59,6 +61,7 @@
 </script>
 
 <div class="page felt">
+  {#if stage}<Backdrop under={stage} />{/if}
   <nav>
     <a class="brand" href="/" aria-label="OpenTabletop">
       <Logo size={38} />
@@ -111,7 +114,7 @@
       </div>
     </div>
 
-    <div class="stage">
+    <div class="stage" bind:this={stage}>
       {#if packs}<Hero {packs} />{/if}
     </div>
   </section>
@@ -161,6 +164,7 @@
     min-height: 100%;
     color: #fff;
     overflow-x: clip;
+    isolation: isolate;
   }
 
   nav {
@@ -177,7 +181,8 @@
     gap: 0.6rem;
     color: #fff;
     text-decoration: none;
-    font: 750 1.35rem/1 var(--display);
+    font: 650 1.35rem/1 var(--display);
+    font-variation-settings: "SOFT" 0, "opsz" 72;
     letter-spacing: -0.02em;
   }
   .tag {
@@ -211,21 +216,20 @@
     color: var(--brass);
   }
   h1 {
-    font-size: clamp(2.6rem, 5.4vw, 4.4rem);
-    font-weight: 800;
-    font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144;
-    letter-spacing: -0.03em;
-    line-height: 0.98;
-    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.25);
+    font-size: clamp(2.6rem, 5vw, 4.3rem);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1;
   }
   .lede {
-    max-width: 34rem;
+    max-width: 31rem;
     font-size: 1.1rem;
     color: rgba(255, 255, 255, 0.85);
+    text-wrap: pretty;
   }
   .start {
     margin-top: 0.6rem;
-    padding: 1.4rem;
+    padding: 1.7rem 1.7rem 1.75rem;
     display: grid;
     gap: 1rem;
     max-width: 30rem;
@@ -245,18 +249,18 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    color: #a79c8c;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 500;
   }
   .or::before,
   .or::after {
     content: "";
     flex: 1;
-    height: 1px;
-    background: var(--line);
+    height: 9px;
+    /* Whole waves only, however wide it is. */
+    background: var(--waves) center / 24px 9px round no-repeat;
+    opacity: 0.6;
   }
   .wrong {
     border-color: var(--red);
@@ -266,6 +270,23 @@
     position: relative;
     height: clamp(340px, 44vw, 560px);
     margin-right: -2rem;
+  }
+  /* What the table's shade falls on. */
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 46% 2% -2%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(2, 14, 8, 0.62), rgba(2, 14, 8, 0.3) 62%, transparent);
+  }
+  @media (min-width: 1100px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    }
+    .stage {
+      height: 600px;
+      margin-right: -5rem;
+    }
   }
 
   .games {
@@ -280,7 +301,9 @@
   }
   h2 {
     font-size: 2rem;
-    font-weight: 750;
+    font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 72;
+    font-weight: 620;
+    letter-spacing: -0.015em;
   }
   .games header p {
     color: rgba(255, 255, 255, 0.75);
@@ -293,23 +316,23 @@
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 1.25rem;
   }
+  /* Its picture is framed by the edge of the card, which has no line of its own. */
   .game {
-    padding: 0.9rem 0.9rem 1.1rem;
+    padding: 0 0 0.95rem;
+    box-shadow: var(--lift);
     display: flex;
     flex-direction: column;
-    gap: 0.8rem;
+    gap: 0.6rem;
     animation: rise 0.45s both;
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease;
+    transition: transform 0.2s ease;
   }
   .game:hover {
-    transform: translateY(-4px);
-    box-shadow:
-      inset 0 0 0 6px var(--paper),
-      inset 0 0 0 7px var(--line),
-      0 28px 50px -20px rgba(5, 20, 12, 0.75),
-      0 6px 14px -6px rgba(5, 20, 12, 0.4);
+    transform: translateY(-2px);
+  }
+  .game :global(.cover) {
+    height: 166px;
+    margin: 6px 6px 0;
+    box-shadow: 0 0 0 1px var(--fine);
   }
   .game.ghost {
     height: 300px;
@@ -320,25 +343,34 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0 0.3rem;
+    padding: 0.3rem 1rem 0;
   }
   .about h3 {
     font-size: 1.35rem;
+    font-weight: 680;
   }
   .about p {
     font-size: 0.88rem;
-    font-weight: 600;
+    font-weight: 500;
     white-space: nowrap;
   }
   .credit {
-    margin-top: -0.35rem;
-    padding: 0 0.3rem;
-    font-size: 0.8rem;
-    font-style: italic;
-    color: var(--ink-2);
+    margin-top: -0.4rem;
+    padding: 0 1rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+    text-wrap: pretty;
   }
   .game .btn {
-    margin: auto 0.3rem 0;
+    margin: auto 1rem 0;
+  }
+  /* Red only once it's the one: a page of red buttons says nothing. */
+  .game:not(:hover) .btn:not(:focus-visible) {
+    --c: transparent;
+    --t: var(--ink);
+    --edge: var(--fine);
+    background: var(--c);
+    box-shadow: none;
   }
   .note {
     padding: 1rem 1.3rem;
@@ -364,6 +396,9 @@
       height: 300px;
       margin: 0 -1.5rem;
     }
+    .stage::before {
+      inset: 40% 12% 2%;
+    }
   }
   /* Two games to a row on a phone, each smaller. */
   @media (max-width: 560px) {
@@ -372,11 +407,12 @@
       gap: 0.7rem;
     }
     .game {
-      padding: 0.5rem 0.5rem 0.65rem;
-      gap: 0.5rem;
+      padding: 0 0 0.65rem;
+      gap: 0.4rem;
     }
     .game :global(.cover) {
-      height: 96px;
+      height: 100px;
+      margin: 5px 5px 0;
     }
     .game :global(.cover > :not(.picture)) {
       scale: 0.66;
@@ -384,7 +420,7 @@
     .about {
       flex-direction: column;
       gap: 0.1rem;
-      padding: 0 0.2rem;
+      padding: 0.2rem 0.65rem 0;
     }
     .about h3 {
       font-size: 1.1rem;
@@ -392,8 +428,13 @@
     .about p {
       font-size: 0.78rem;
     }
+    .credit {
+      margin-top: -0.2rem;
+      padding: 0 0.65rem;
+      font-size: 0.8rem;
+    }
     .game .btn {
-      margin: auto 0 0;
+      margin: auto 0.65rem 0;
       padding: 0.55rem 0.6rem;
       font-size: 0.88rem;
     }

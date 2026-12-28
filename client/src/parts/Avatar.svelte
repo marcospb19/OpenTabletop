@@ -44,10 +44,7 @@
     background: var(--fill);
     color: var(--ink);
     font: 750 calc(var(--size) * 0.45) / 1 var(--body);
-    box-shadow:
-      inset 0 0 0 2px rgba(255, 255, 255, 0.35),
-      0 0 0 1px rgba(31, 27, 22, 0.3),
-      0 2px 4px -1px rgba(31, 27, 22, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
   }
   .away {
     opacity: 0.45;

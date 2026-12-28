@@ -96,7 +96,6 @@
     position: relative;
     height: 150px;
     overflow: hidden;
-    border-radius: 12px;
     background:
       radial-gradient(ellipse 90% 80% at 50% 30%, rgba(255, 255, 255, 0.14), transparent 70%),
       linear-gradient(160deg, #23704d, #134530);
@@ -116,10 +115,10 @@
     object-fit: contain;
     padding: 8px;
   }
-  :global(.game:hover) .own {
+  :global(.picker .game:hover) .own {
     transform: scale(1.06);
   }
-  :global(.game:hover) .own.drawn {
+  :global(.picker .game:hover) .own.drawn {
     transform: scale(1.06) rotate(-2deg);
   }
 

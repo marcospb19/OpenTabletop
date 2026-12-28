@@ -51,10 +51,11 @@
     width: 100%;
     display: grid;
     gap: 0.15rem;
-    padding: 0.4rem 0.4rem 0.55rem;
+    padding: 0 0 0.6rem;
+    overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 14px;
-    background: #fff;
+    border-radius: var(--corner);
+    background: none;
     text-align: left;
     transition:
       transform 0.15s,
@@ -71,8 +72,7 @@
     box-shadow: 0 0 0 3px rgba(227, 173, 63, 0.35);
   }
   .game :global(.cover) {
-    height: 86px;
-    border-radius: 10px;
+    height: 92px;
     margin-bottom: 0.3rem;
   }
   /* The art is made for a larger tile. */
@@ -80,13 +80,14 @@
     scale: 0.62;
   }
   .name {
-    padding: 0 0.25rem;
+    padding: 0 0.6rem;
     font: 700 1rem/1.2 var(--display);
+    font-variation-settings: "SOFT" 0, "opsz" 72;
   }
   .players {
-    padding: 0 0.25rem;
+    padding: 0 0.6rem;
     font-size: 0.78rem;
-    font-weight: 650;
+    font-weight: 500;
     color: var(--muted);
   }
   .current .players {

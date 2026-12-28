@@ -6,6 +6,7 @@
   import { onlyWords } from "../lib/panels";
   import { tellSeated } from "../lib/seated";
   import type { Panel } from "../lib/protocol";
+  import Backdrop from "../parts/Backdrop.svelte";
   import ActButton from "../parts/ActButton.svelte";
   import Fold from "../parts/Fold.svelte";
   import Lobby from "../parts/Lobby.svelte";
@@ -166,7 +167,7 @@
   {#if room.manifest}
     <TableView {room} {close} {under} onChoice={chose} />
   {:else}
-    <div class="backdrop felt"></div>
+    <div class="backdrop felt"><Backdrop /></div>
   {/if}
 
   <header class="top">
@@ -279,7 +280,7 @@
 
     {#if result && room.stage === "finished" && !showLobby}
       <div class="result paper">
-        <div class="medal" style:--seat={result.winners[0] ? seatColor(result.winners[0]) : "#999"}>
+        <div class="medal">
           {result.winners.length ? "★" : "="}
         </div>
         <div>
@@ -328,6 +329,7 @@
     background: var(--felt-deep);
   }
   .backdrop {
+    isolation: isolate;
     position: absolute;
     inset: 0;
   }
@@ -355,54 +357,60 @@
   .title {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.3rem 0.4rem 0.3rem 0.35rem;
-    border-radius: 999px;
+    gap: 0.55rem;
+    min-height: 42px;
+    padding: 0 0.55rem 0 0.6rem;
   }
   .title strong {
     font: 700 1.1rem/1 var(--display);
+    font-variation-settings: "SOFT" 0, "opsz" 72;
     letter-spacing: -0.01em;
   }
   .home {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
-    background: var(--paper-2);
+    border-radius: var(--corner);
+    background: none;
   }
   .home:hover {
-    background: var(--paper-3);
+    background: var(--paper-2);
   }
   .code {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: #fff;
+    margin-left: 0.2rem;
+    padding: 0.45rem 0.65rem 0.45rem 0.75rem;
+    border: 0;
+    border-left: 1px solid var(--rule);
+    background: none;
     font: 650 0.82rem/1.2 var(--mono);
     letter-spacing: 0.06em;
     color: var(--ink-2);
   }
   .code:hover {
-    border-color: var(--line-strong);
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .status {
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    padding: 0.55rem 1.1rem;
-    border-radius: 999px;
+    padding: 0.57rem 1.1rem;
+    border-radius: var(--corner);
+    outline: 1px solid rgba(255, 255, 255, 0.2);
+    outline-offset: -4px;
     background: rgba(17, 26, 20, 0.78);
     color: #fff;
-    font-weight: 700;
+    font-weight: 650;
     backdrop-filter: blur(8px);
-    box-shadow: var(--lift-small);
+    box-shadow: var(--lift);
     width: max-content;
     white-space: nowrap;
   }
@@ -414,6 +422,7 @@
   .status.mine {
     background: var(--brass);
     color: #2b1d05;
+    outline-color: rgba(43, 29, 5, 0.32);
   }
   .status.offline {
     background: var(--red);
@@ -423,6 +432,9 @@
     display: flex;
     gap: 0.5rem;
   }
+  .actions :global(.btn) {
+    min-height: 42px;
+  }
 
   aside {
     position: absolute;
@@ -430,7 +442,7 @@
     bottom: 0.75rem;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.5rem;
     width: 290px;
     pointer-events: none;
     /* A long panel scrolls rather than running off the screen. */
@@ -468,7 +480,7 @@
     padding: 0.15rem 0;
   }
   .log li::marker {
-    color: #a79c8c;
+    color: var(--muted);
     font-size: 0.78rem;
   }
 
@@ -479,6 +491,20 @@
     transform: translateX(-50%);
     display: flex;
     gap: 0.6rem;
+  }
+
+  /* Buttons alone need no sheet under them. */
+  .bottom :global(.chit:not(:has(p, table, h3, [role="img"]))) {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .bottom :global(.chit:not(:has(p, table, h3, [role="img"])) .btn) {
+    min-height: 46px;
+    padding-inline: 1.4em;
+  }
+  .bottom :global(.chit:not(:has(p, table, h3, [role="img"])) .btn:not(.primary)) {
+    box-shadow: var(--lift);
   }
 
   /* Beside something pinned: under the middle of what's free, and there whether or not it's one's turn. */
@@ -496,7 +522,7 @@
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 0.9rem 1.2rem 0.9rem 0.9rem;
+    padding: 1.1rem 1.35rem;
     animation: pop 0.4s both;
   }
   .result h2 {
@@ -505,16 +531,12 @@
   .medal {
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     background: var(--brass);
     color: #2b1d05;
-    font-size: 1.5rem;
-    box-shadow:
-      inset 0 0 0 3px var(--brass),
-      inset 0 0 0 5px rgba(255, 255, 255, 0.7),
-      0 0 0 3px var(--seat);
+    font-size: 1.35rem;
   }
 
   .modal,
@@ -539,7 +561,7 @@
     left: 50%;
     transform: translateX(-50%);
     padding: 0.65rem 1.1rem;
-    border-radius: 12px;
+    border-radius: var(--corner);
     background: var(--ink);
     color: #fff;
     font-weight: 600;
@@ -582,9 +604,6 @@
     white-space: nowrap;
     flex: none;
   }
-  .choice {
-    padding: 0.5rem;
-  }
   .choice .btn {
     min-width: 6rem;
   }
@@ -603,6 +622,13 @@
     }
   }
 
+  /* The long list of games starts below the bar along the top, not under it. */
+  @media (min-width: 641px) and (min-height: 521px) {
+    .overlay:has(:global(.lobby.wide)) {
+      padding-top: 4.4rem;
+    }
+  }
+
   /* A phone: one line along the top, the actions and a drawer at the bottom. */
   @media (max-width: 640px), (max-height: 520px) {
     .top {
@@ -613,17 +639,15 @@
     }
     .title {
       min-width: 0;
-      gap: 0.4rem;
+      min-height: 38px;
+      gap: 0.35rem;
     }
     .title .name {
       font-size: 1rem;
     }
-    .home {
-      width: 32px;
-      height: 32px;
-    }
     .code {
-      padding: 0.25rem 0.5rem;
+      margin-left: 0;
+      padding: 0.4rem 0.45rem 0.4rem 0.5rem;
       font-size: 0.74rem;
     }
     .actions {
@@ -631,13 +655,13 @@
       gap: 0.3rem;
     }
     .actions :global(.btn) {
+      min-height: 38px;
       padding: 0.5rem 0.7rem;
       font-size: 0.85rem;
     }
     .status {
       top: 3.4rem;
       max-width: calc(100% - 1rem);
-      padding: 0.45rem 0.9rem;
       font-size: 0.88rem;
       white-space: normal;
       text-align: center;
@@ -652,7 +676,6 @@
       right: 0.5rem;
       transform: none;
       flex-wrap: wrap;
-      padding: 0.75rem 0.9rem;
     }
     .result h2 {
       font-size: 1.2rem;
@@ -691,7 +714,7 @@
     .dock .bottom.steady {
       min-height: 54px;
     }
-    .pinning .bottom :global(.chit) {
+    .pinning .bottom :global(.chit:has(p, table, h3, [role="img"])) {
       padding: 0.35rem 0.5rem;
     }
     .pinned {
@@ -701,12 +724,15 @@
     }
     .drawer {
       width: 100%;
-      border-radius: 18px 18px 0 0;
+      border-radius: var(--corner) var(--corner) 0 0;
       padding: 0 0.6rem env(safe-area-inset-bottom);
       display: flex;
       flex-direction: column;
       max-height: 62dvh;
-      box-shadow: 0 -10px 30px -12px rgba(5, 20, 12, 0.6);
+      box-shadow:
+        inset 0 3px 0 var(--paper),
+        inset 0 4px 0 var(--fine),
+        0 -8px 26px -12px rgba(4, 16, 10, 0.6);
     }
     .handle {
       position: relative;
@@ -717,7 +743,7 @@
       padding: 0.95rem 0.4rem 0.75rem;
       border: 0;
       background: none;
-      font-weight: 700;
+      font-weight: 600;
       font-size: 0.9rem;
       color: var(--ink-2);
     }
@@ -747,17 +773,22 @@
     .drawer-body {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
       overflow-y: auto;
       padding-bottom: 0.7rem;
     }
     .drawer-body > :global(*) {
       flex: none;
     }
-    /* Inside the drawer the panels are on paper already. */
+    /* Inside the drawer the panels are on paper already: a line between them will do. */
     .drawer-body :global(.chit) {
+      border-top: 1px solid var(--rule);
+      border-radius: 0;
+      background: none;
       box-shadow: none;
-      border: 1px solid var(--line);
+    }
+    .drawer-body :global(.fold h3 button),
+    .drawer-body :global(.fold > .body) {
+      padding-inline: 0.4rem;
     }
     .log {
       max-height: none;

@@ -57,19 +57,22 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.3rem;
   }
+  /* Right up to the lines round the sheet, past the padding of the fold it's in. */
   li {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.4rem 0.5rem;
-    border-radius: 10px;
+    margin: 0 calc(4px - 0.9rem);
+    padding: 0.5rem calc(0.9rem - 4px);
     transition: background 0.2s;
   }
   li.turn {
-    background: color-mix(in srgb, var(--brass) 18%, #fff);
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brass) 70%, transparent);
+    background: color-mix(in srgb, var(--brass) 24%, var(--paper));
+  }
+  ul:last-child li:last-child {
+    margin-bottom: -0.45rem;
+    padding-bottom: 0.6rem;
   }
   .nobody {
     width: 30px;
@@ -91,7 +94,7 @@
   }
   .names small {
     color: var(--muted);
-    font-weight: 600;
+    font-weight: 500;
     font-size: 0.78rem;
   }
   .away {
@@ -104,14 +107,9 @@
   }
   .to-move {
     flex: none;
-    padding: 0.2rem 0.5rem;
-    border-radius: 999px;
-    background: var(--brass);
-    color: #2b1d05;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    color: #6b4708;
+    font-size: 0.84rem;
+    font-weight: 700;
   }
   .spectating {
     display: flex;
@@ -123,6 +121,11 @@
     font-size: 0.82rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  @media (max-width: 640px), (max-height: 520px) {
+    ul:last-child li:last-child {
+      margin-bottom: 0;
+    }
   }
   .faces {
     display: inline-flex;

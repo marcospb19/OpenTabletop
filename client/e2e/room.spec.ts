@@ -172,7 +172,7 @@ test.describe("on a phone", () => {
     // Tapped by accident, even twice at once, it only asks, and then it stops asking.
     await resign.dblclick();
     await expect(sure).toHaveText("Sure?");
-    await expect(sure).toHaveCSS("background-color", "rgb(200, 55, 59)");
+    await expect(sure).toHaveCSS("background-color", "rgb(181, 47, 53)");
     await expect(resign).toBeVisible({ timeout: 6000 });
     await expect(blue!.page.locator(".result")).toHaveCount(0);
 
