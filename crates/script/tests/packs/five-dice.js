@@ -59,6 +59,7 @@ var pack = (() => {
   var manifest = defineManifest({
     id: "org.tabletop.five-dice",
     name: "Five Dice",
+    about: "Plays like Yahtzee: three rolls a turn and thirteen boxes to fill.",
     version: "0.2.0",
     sdk: 0,
     seats: [

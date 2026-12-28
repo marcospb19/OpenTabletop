@@ -57,6 +57,7 @@ var pack = (() => {
   var manifest = defineManifest({
     id: "org.tabletop.chess",
     name: "Chess",
+    about: "You know this one 😎",
     version: "0.1.0",
     sdk: 0,
     seats: [

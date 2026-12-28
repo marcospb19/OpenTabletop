@@ -238,6 +238,7 @@ var pack = (() => {
   var manifest = defineManifest({
     id: "org.tabletop.checkers",
     name: "Checkers",
+    about: "Simple moves, forced jumps, and kings that go both ways!",
     version: "0.1.0",
     sdk: 0,
     seats: [

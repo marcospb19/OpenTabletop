@@ -58,6 +58,7 @@ var pack = (() => {
   var manifest = defineManifest({
     id: "org.tabletop.backgammon",
     name: "Backgammon",
+    about: "Lucky rolls, risky moves, and a cube that doubles the stakes!",
     version: "0.2.0",
     sdk: 0,
     seats: [

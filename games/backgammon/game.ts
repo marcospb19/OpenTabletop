@@ -52,6 +52,7 @@ const [TO_WHITE, TO_BLACK] = [0, 180];
 const manifest = defineManifest({
   id: "org.tabletop.backgammon",
   name: "Backgammon",
+  about: "Lucky rolls, risky moves, and a cube that doubles the stakes!",
   version: "0.2.0",
   sdk: 0,
   seats: [

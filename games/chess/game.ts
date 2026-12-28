@@ -40,6 +40,7 @@ const LETTER: Record<Type, string> = { pawn: "", knight: "N", bishop: "B", rook:
 const manifest = defineManifest({
   id: "org.tabletop.chess",
   name: "Chess",
+  about: "You know this one 😎",
   version: "0.1.0",
   sdk: 0,
   seats: [

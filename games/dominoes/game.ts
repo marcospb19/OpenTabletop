@@ -71,7 +71,7 @@ const hand = (seat: SeatId) => `hand-${seat}` as const;
 const manifest = defineManifest({
   id: "org.tabletop.dominoes",
   name: "Dominoes",
-  about: "A traditional game: the Draw Game, played with a double-six set.",
+  about: "The ones you used to line up and knock over, now with rules.",
   version: "0.1.0",
   sdk: 0,
   seats: SEATS,
