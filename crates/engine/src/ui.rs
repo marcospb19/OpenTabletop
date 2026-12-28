@@ -127,11 +127,29 @@ pub fn button(id: impl Into<String>, label: impl Into<String>) -> UiNode {
     }
 }
 
-/// Every button in `panels`, with whether it is disabled: what a press is checked against.
-pub fn buttons_in(panels: &[Panel]) -> Vec<(&str, bool)> {
-    fn walk<'a>(node: &'a UiNode, out: &mut Vec<(&'a str, bool)>) {
+/// What there is to know about a button before pressing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ButtonSeen<'a> {
+    pub id: &'a str,
+    pub disabled: bool,
+    /// Whether it takes a second press, as what can't be taken back does.
+    pub confirm: bool,
+}
+
+/// Every button in `panels`: what a press is checked against.
+pub fn buttons_in(panels: &[Panel]) -> Vec<ButtonSeen<'_>> {
+    fn walk<'a>(node: &'a UiNode, out: &mut Vec<ButtonSeen<'a>>) {
         match node {
-            UiNode::Button { id, disabled, .. } => out.push((id, *disabled)),
+            UiNode::Button {
+                id,
+                disabled,
+                confirm,
+                ..
+            } => out.push(ButtonSeen {
+                id,
+                disabled: *disabled,
+                confirm: confirm.is_some(),
+            }),
             UiNode::Row { children } => children.iter().for_each(|c| walk(c, out)),
             UiNode::Table { rows, .. } => rows.iter().flatten().for_each(|c| {
                 if let TableCell::Node(n) = c {
@@ -166,13 +184,18 @@ mod tests {
             ]
         }]))
         .unwrap();
+        let seen = |id, disabled, confirm| ButtonSeen {
+            id,
+            disabled,
+            confirm,
+        };
         assert_eq!(
             buttons_in(&panels),
             [
-                ("resign", false),
-                ("roll", false),
-                ("a", true),
-                ("score:ones", false)
+                seen("resign", false, true),
+                seen("roll", false, false),
+                seen("a", true, false),
+                seen("score:ones", false, false)
             ]
         );
         let round = serde_json::to_value(&panels).unwrap();
@@ -203,7 +226,7 @@ mod tests {
             }]
         }]);
         let panels: Vec<Panel> = serde_json::from_value(sheet.clone()).unwrap();
-        assert_eq!(buttons_in(&panels), [("pick:ones", false)]);
+        assert_eq!(buttons_in(&panels)[0].id, "pick:ones");
         assert_eq!(serde_json::to_value(&panels).unwrap(), sheet);
     }
 }

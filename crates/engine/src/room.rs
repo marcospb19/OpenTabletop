@@ -521,7 +521,7 @@ impl Room {
                 let panels = self.ui(Some(seat))?;
                 if !buttons_in(&panels)
                     .iter()
-                    .any(|&(id, disabled)| id == button && !disabled)
+                    .any(|b| b.id == button && !b.disabled)
                 {
                     return Ok(Some(format!("There is no \"{button}\" button for you.")));
                 }

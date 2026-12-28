@@ -363,7 +363,7 @@ test("Arcana: alone against three computers, who take their turns", async ({ tab
   const { page } = ana!;
   for (const seat of ["Player 2", "Player 3", "Player 4"]) await ana!.button(`Add computer as ${seat}`).click();
   await page.getByLabel("How well the computer plays").selectOption("hard");
-  await ana!.button("Start the game").click();
+  await begin(ana!);
   await expect(page.locator(".status.mine")).toBeVisible();
 
   const stock = inZone(await ana!.things(), "stock").at(-1)!;

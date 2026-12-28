@@ -71,12 +71,17 @@ export class Player {
     return (await this.probe()).markers;
   }
 
-  /** Waits until nothing on the table moves: things glide to where the server puts them. */
+  /**
+   * Waits until nothing on the table moves: things glide to where the server puts them.
+   * Between two looks the page has to draw, or on a busy machine a thing about to glide
+   * seems to lie still.
+   */
   async settle() {
     let last = "";
     await expect
       .poll(
         async () => {
+          await this.#drawn();
           const now = JSON.stringify((await this.things()).map((t) => t.at.map(Math.round)));
           const still = now === last;
           last = now;
@@ -85,6 +90,11 @@ export class Player {
         { intervals: [150], timeout: 15_000, message: "the table to stop moving" },
       )
       .toBe(true);
+  }
+
+  /** Waits until the page has drawn once more, and moved what glides. */
+  async #drawn() {
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   }
 
   /** Where on the page a press picks `id` up. */
@@ -256,10 +266,30 @@ export const test = base.extend<{ table: Table }>({
 
 export { expect };
 
-/** The host starts the game; waits for the table. */
+/**
+ * The host starts the game; waits for the table. On a busy machine the server may give
+ * up on setting a game up, having taken too long: as a person would, the host tries again.
+ */
 export async function begin(host: Player) {
-  await host.button("Start the game").click();
-  await host.page.waitForFunction(() => (window.table?.probe().objects.length ?? 0) > 0);
+  const failed = host.notice.filter({ hasText: "The game failed" });
+  for (let tries = 3; ; tries--) {
+    await host.button("Start the game").click();
+    let why: string | null = null;
+    await expect
+      .poll(
+        async () => {
+          if (await host.page.evaluate(() => (window.table?.probe().objects.length ?? 0) > 0)) return true;
+          why = (await failed.allTextContents())[0] ?? null;
+          return why !== null;
+        },
+        { timeout: 30_000, message: "the game to start" },
+      )
+      .toBe(true);
+    if (why === null) return;
+    if (tries === 1 || !/took longer than/.test(why)) throw new Error(`the game didn't start: ${why}`);
+    // Gone before the next try, so as not to be taken for its answer.
+    await expect(failed).toHaveCount(0);
+  }
 }
 
 /** Whoever's turn it is; waits for the server to say. */

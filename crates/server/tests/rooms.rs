@@ -1070,6 +1070,55 @@ async fn a_computer_that_fails_never_fiddles_with_its_pieces_forever() {
 }
 
 #[tokio::test]
+async fn a_computer_that_fails_presses_a_button_when_nothing_can_be_moved() {
+    // Choosing takes a button: there are no hints, and no move is allowed.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a"]); return {}; },
+      handle(intent, ctx) {
+        if (intent.kind !== "button") ctx.reject("Choose first.");
+        if (intent.button === "stuck") ctx.reject("Not that one.");
+        ctx.log(intent.seat + " presses " + intent.button);
+        if (intent.button === "resign") return ctx.end({ winners: [], reason: "Resigned." });
+        ctx.setActive(intent.seat === "a" ? ["b"] : ["a"]);
+      },
+      ui: () => [{ id: "p", place: "bottom", body: [
+        { kind: "button", id: "resign", label: "Resign", confirm: "Yes, resign" },
+        { kind: "button", id: "off", label: "Off", disabled: true },
+        { kind: "button", id: "stuck", label: "Stuck" },
+        { kind: "row", children: [{ kind: "button", id: "go", label: "Go" }] },
+      ] }],
+      bot() { throw new Error("broken"); },
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 5, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.log.len() >= 20).await;
+    for (i, line) in ana.log.iter().enumerate() {
+        assert_eq!(line, ["a presses go", "b presses go"][i % 2]);
+    }
+}
+
+#[tokio::test]
+async fn a_computer_that_can_do_nothing_at_all_tries_again_less_and_less_often() {
+    // Nothing on the table changes while it fails, and it has no hints or buttons
+    // to fall back on. It says how often it was asked once it does move.
+    let rules = r#"((asked) => ({
+      setup(ctx) { ctx.setActive(["a"]); return {}; },
+      handle(intent, ctx) { ctx.log("asked " + asked); ctx.setActive(["c"]); },
+      bot(seat, ctx) {
+        if (++asked < 5) throw new Error("not yet");
+        return { kind: "move", object: ctx.table.objects({ zone: "left" })[0].id, to: { zone: "right" } };
+      },
+    }))(0)"#;
+    let (_server, mut ana) = with_computers(rules, 20, &["a"]).await;
+    let started = std::time::Instant::now();
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| !c.log.is_empty()).await;
+    assert_eq!(ana.log, ["asked 5"]);
+    // 20 ms before the first go, then 20, 40, 80 and 160 between them.
+    assert!(started.elapsed() >= Duration::from_millis(320));
+}
+
+#[tokio::test]
 async fn nothing_that_happens_meanwhile_puts_off_a_computers_move() {
     // A clock that ticks far more often than the computer waits.
     let rules = turns(r#"ctx.timer("tick", 20);"#, GO);
