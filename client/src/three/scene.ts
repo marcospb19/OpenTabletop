@@ -17,6 +17,9 @@
 // fall is `dropper`, the camera's place is `camera`, and the table, the markers,
 // dice in the air, falling discs and pieces on their way round a track are drawn
 // by `tableArt`, `markers`, `ghosts`, `flights`, `falls` and `walks`.
+//
+// It's drawn only when something may look different (`frames`): whatever changes
+// the picture calls `#wake`. A pointer or a key does on its own, as does a view.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -33,6 +36,7 @@ import { Assets } from "./assets";
 import { Dropper } from "./dropper";
 import { Falls } from "./falls";
 import { Flights } from "./flights";
+import { Frames } from "./frames";
 import { Ghosts } from "./ghosts";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { surround } from "./surroundings";
@@ -86,6 +90,8 @@ export interface Probe {
   drop: { ready: boolean; over: Location | null };
   /** How far round the table the sun is from the camera, in degrees. */
   sun: number;
+  /** How many times the table has been drawn. */
+  drawn: number;
 }
 
 declare global {
@@ -121,6 +127,9 @@ interface Box {
 /** How long the camera takes from one place to another, in seconds. */
 const GLIDE = 0.5;
 
+/** What a pointer does that may change what the table looks like. */
+const POINTING = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave", "dblclick", "wheel"] as const;
+
 /** How high what's carried is held over the table. */
 const LIFT = 3;
 
@@ -139,7 +148,9 @@ export class TableScene {
   readonly #sun: THREE.DirectionalLight;
   readonly #unsurround: () => void;
   readonly #ray = new THREE.Raycaster();
-  readonly #clock = new THREE.Clock();
+  readonly #frames = new Frames((dt) => this.#animate(dt));
+  /** The table may look different now: has it drawn. */
+  readonly #wake = this.#frames.wake;
   readonly #resize: ResizeObserver;
   readonly #assets: Assets;
   readonly #flights = new Flights();
@@ -148,7 +159,6 @@ export class TableScene {
   readonly #gestures = new Gestures();
   readonly #dropper: Dropper;
   readonly #ghosts = new Ghosts();
-  #frame = 0;
   #screen: Screen = "usual";
   /** Where the camera was last put, behind the viewer's seat. */
   #framed = { position: new THREE.Vector3(), target: new THREE.Vector3() };
@@ -199,6 +209,7 @@ export class TableScene {
     // As each piece of art comes in, what uses it is drawn again.
     this.#assets = new Assets(manifest, assets, () => {
       for (const { cells, art } of this.#art.ownCells) cells.visible = !this.#assets.image(art);
+      this.#wake();
       if (this.#last) this.setView(...this.#last);
     });
     // Looks that nothing has yet, too, or they'd come in late when first needed.
@@ -224,6 +235,7 @@ export class TableScene {
     this.#controls.minDistance = 20;
     this.#controls.maxDistance = FARTHEST;
     this.#controls.addEventListener("start", () => (this.#glide = null));
+    this.#controls.addEventListener("change", this.#wake);
 
     this.#scene.background = new THREE.Color("#0d2619");
     this.#scene.add(this.#things, this.#markers, this.#ghosts.group);
@@ -243,21 +255,25 @@ export class TableScene {
     canvas.addEventListener("dblclick", this.#double);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", this.#key);
+    // Whatever a pointer or a key does to the table, it's drawn after.
+    for (const kind of POINTING) canvas.addEventListener(kind, this.#wake);
+    window.addEventListener("keydown", this.#wake);
+    // A page that comes back from the background may have lost its picture.
+    document.addEventListener("visibilitychange", this.#wake);
+    canvas.addEventListener("webglcontextrestored", this.#wake);
     this.#resize = new ResizeObserver(() => this.#fit(container));
     this.#resize.observe(container);
     this.#fit(container);
-    const tick = () => {
-      this.#frame = requestAnimationFrame(tick);
-      this.#animate(Math.min(this.#clock.getDelta(), 0.1));
-    };
-    tick();
+    this.#wake();
   }
 
   dispose() {
-    cancelAnimationFrame(this.#frame);
+    this.#frames.stop();
     this.#assets.dispose();
     this.#resize.disconnect();
     window.removeEventListener("keydown", this.#key);
+    window.removeEventListener("keydown", this.#wake);
+    document.removeEventListener("visibilitychange", this.#wake);
     this.#controls.dispose();
     this.#unsurround();
     this.#art.dispose();
@@ -280,6 +296,7 @@ export class TableScene {
     this.#controls.target.set(...target);
     this.#controls.update();
     this.#framed = { position: this.#camera.position.clone(), target: this.#controls.target.clone() };
+    this.#wake();
   }
 
   /** Where the camera belongs for a seat: close to the zone it has for that, or behind it. */
@@ -313,6 +330,7 @@ export class TableScene {
     const { clientWidth: w, clientHeight: h } = this.#renderer.domElement;
     if (this.#over?.right) this.#camera.setViewOffset(w, h, this.#over.right / 2, 0, w, h);
     else this.#camera.clearViewOffset();
+    this.#wake();
   }
 
   /** Takes the camera to the zone the viewer's seat has for it, or back from it to see the whole table. */
@@ -326,6 +344,7 @@ export class TableScene {
     const to: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(...position), new THREE.Vector3(...target)];
     this.#glide = { from: [this.#camera.position.clone(), this.#controls.target.clone()], to, time: 0 };
     this.#framed = { position: to[0].clone(), target: to[1].clone() };
+    this.#wake();
   }
 
   /** Whether the player turned, slid or zoomed the camera since it was last put behind their seat. */
@@ -357,6 +376,7 @@ export class TableScene {
     this.#camera.position.set(...position);
     this.#controls.target.set(...target);
     this.#controls.update();
+    this.#wake();
   }
 
   /** Whether some of the pack's art is still on its way. */
@@ -383,6 +403,7 @@ export class TableScene {
     // Drawn again only because some art came in: nothing to ask the server.
     const news = this.#last?.[0] !== objects || this.#last[1] !== viewer || this.#last[4] !== canAct || this.#last[6] !== rules;
     this.#last = [objects, viewer, rolling, poses, canAct, now, rules];
+    this.#wake();
     if (viewer !== this.#viewer) {
       this.#viewer = viewer;
       this.#look(viewer);
@@ -531,41 +552,44 @@ export class TableScene {
     return root;
   }
 
-  #animate(dt: number) {
+  /** Moves everything on by `dt` seconds, and draws it. Whether anything is still on its way. */
+  #animate(dt: number): boolean {
     const k = 1 - Math.exp(-dt * 14);
     const t = performance.now() / 1000;
+    let moving = false;
     for (const [alias, item] of this.#items) {
       const { root, target } = item;
       if (item.held) {
         this.#walks.stop(alias);
-        root.position.lerp(item.held, 1 - Math.exp(-dt * 30));
         // Flat while carried, turned as the carrier turns it (or as the marked
         // spot under it); on edge against a wall; a die keeps the face it shows.
         const held =
           this.#heldWall === null
             ? { ...target, tilt: 0, yaw: yawOf(this.#heldSnap ?? this.#heldTurn) }
             : { ...target, tilt: Math.PI / 2, yaw: this.#heldWall };
-        root.quaternion.slerp(this.#turnAt(item.object, held), 1 - Math.exp(-dt * 20));
+        if (approach(root, item.held, this.#turnAt(item.object, held), 1 - Math.exp(-dt * 30), 1 - Math.exp(-dt * 20))) moving = true;
         continue;
       }
-      if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root) || this.#walks.follow(alias, root, target)) continue;
+      if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root) || this.#walks.follow(alias, root, target)) {
+        moving = true;
+        continue;
+      }
       if (this.#rolling.has(alias)) {
         // In the air until the server lands it, with no path to follow.
         const phase = alias.length + alias.charCodeAt(alias.length - 1);
         root.position.lerp(new THREE.Vector3(target.x, target.y + 4 + Math.abs(Math.sin(t * 7 + phase)) * 3, target.z), k);
         root.rotation.x += dt * 9;
         root.rotation.z += dt * 7;
+        moving = true;
         continue;
       }
       const lifted = alias === this.#hover || alias === this.#selected || this.#group.has(alias) ? 0.8 : 0;
       const pose = this.#poses[alias];
       if (pose) {
-        root.position.lerp(new THREE.Vector3(pose[0], pose[1] + lifted, pose[2]), k);
-        root.quaternion.slerp(this.#poseQuaternion(item.object, pose), k);
+        if (approach(root, new THREE.Vector3(pose[0], pose[1] + lifted, pose[2]), this.#poseQuaternion(item.object, pose), k)) moving = true;
         continue;
       }
-      root.position.lerp(new THREE.Vector3(target.x, target.y + lifted, target.z), k);
-      root.quaternion.slerp(this.#turnAt(item.object, target), k);
+      if (approach(root, new THREE.Vector3(target.x, target.y + lifted, target.z), this.#turnAt(item.object, target), k)) moving = true;
     }
     if (this.#glide) {
       const { from, to } = this.#glide;
@@ -575,10 +599,12 @@ export class TableScene {
       this.#controls.target.lerpVectors(from[1], to[1], along);
       if (this.#glide.time === 1) this.#glide = null;
     }
-    this.#controls.update();
+    // Its slowing down after a push counts, too.
+    if (this.#controls.update() || this.#glide) moving = true;
     this.#camera.near = nearest(this.#camera.position.length(), this.#layout);
     this.#camera.updateProjectionMatrix();
     this.#renderer.render(this.#scene, this.#camera);
+    return moving;
   }
 
   // ---------------------------------------------------------------- what's under the pointer
@@ -676,6 +702,7 @@ export class TableScene {
       ),
       drop: { ready: !!this.#dropper.ready, over: this.#dropper.over },
       sun: THREE.MathUtils.euclideanModulo(round(this.#sun) - round(this.#camera), 360),
+      drawn: this.#frames.drawn,
     };
   }
 
@@ -745,6 +772,7 @@ export class TableScene {
    * it's on one.
    */
   #hang(): boolean {
+    this.#wake();
     const over = this.#dropper.point(this.#gestures.pressed ? null : this.#column());
     const alias = over ? this.#dropper.ready!.alias : null;
     if (this.#hung !== alias) {
@@ -819,6 +847,7 @@ export class TableScene {
 
   /** Marks what's chosen on the viewer's own grid; while it's carried, where it would land. */
   #showGhosts() {
+    this.#wake();
     const pressed = this.#gestures.dragging ? this.#gestures.pressed : null;
     const objects = [...this.#items.values()].map((i) => i.object);
     const ghost = (location: Location, look: "chosen" | "lands" | "blocked", above: number) => {
@@ -1177,6 +1206,7 @@ export class TableScene {
   /** Lets go of a held object: it goes back to where the server has it. */
   #drop(item: Item | undefined) {
     if (item) item.held = null;
+    this.#wake();
   }
 
   /** Asks the server for a move. Whether it was done. */
@@ -1205,6 +1235,7 @@ export class TableScene {
       this.#shown = hints;
       const item = this.#items.get(alias);
       drawMarkers(this.#markers, hints, this.#layout, (l) => this.#count(l), item ? this.#lookOf(item.object) : null);
+      this.#wake();
     });
   }
 
@@ -1325,6 +1356,19 @@ const input = (e: PointerEvent): PointerInput => ({
   y: e.clientY,
   at: performance.now(),
 });
+
+/** Closer than this to where it's going, something is there: in centimetres, and as an angle in radians. */
+const THERE = 0.005;
+
+/** Brings something part of the way to a place and a turn, and for the last bit, there. Whether it's still on its way. */
+function approach(root: THREE.Object3D, position: THREE.Vector3, turn: THREE.Quaternion, part: number, turned = part): boolean {
+  root.position.lerp(position, part);
+  root.quaternion.slerp(turn, turned);
+  if (root.position.distanceTo(position) > THERE || root.quaternion.angleTo(turn) > THERE) return true;
+  root.position.copy(position);
+  root.quaternion.copy(turn);
+  return false;
+}
 
 /** A spot's turn: its yaw, its lean, and for a face-down card, a flip. */
 function quaternion(spot: Spot, card: boolean): THREE.Quaternion {

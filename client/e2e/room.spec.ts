@@ -221,3 +221,32 @@ test.describe("on a phone", () => {
     expect(button.x).toBeGreaterThan(name.x + name.width);
   });
 });
+
+test("the table is drawn while something on it moves, and not while it lies still", async ({ table }) => {
+  const [ana] = await table.sitDown("Chess");
+  const drawn = async () => (await ana!.probe()).drawn;
+  /** Waits until it hasn't been drawn for half a second. */
+  const asleep = async () => {
+    let last = -1;
+    await expect
+      .poll(async () => last === (last = await drawn()), { intervals: [500], message: "the table to be left alone" })
+      .toBe(true);
+  };
+  await ana!.settle();
+  await asleep();
+
+  // A pawn under the mouse rises, all the way, and stays up.
+  const pawn = (await pawnOn(ana!, 4, 1))!;
+  await ana!.page.mouse.move(...(await ana!.pointAt(pawn.id)));
+  await expect.poll(async () => (await ana!.thing(pawn.id)).at[1]).toBeLessThan(pawn.at[1] - 3);
+  await asleep();
+
+  // Turned by the camera's own inertia, the table comes to rest too.
+  const before = (await ana!.probe()).sun;
+  await ana!.page.mouse.move(200, 600);
+  await ana!.page.mouse.down({ button: "right" });
+  await ana!.page.mouse.move(320, 600, { steps: 5 });
+  await ana!.page.mouse.up({ button: "right" });
+  await expect.poll(async () => Math.abs((await ana!.probe()).sun - before)).toBeGreaterThan(5);
+  await asleep();
+});
