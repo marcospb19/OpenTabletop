@@ -201,11 +201,16 @@ pub struct GridZone {
     pub rotation: Option<f64>,
     pub cols: u32,
     pub rows: u32,
-    /// Square cells, or hexagons. The engine only tells them apart by name: a
+    /// Square cells, hexagons or wedges. The engine only tells them apart by name: a
     /// cell is a cell, and which are neighbours is the rules' business.
     #[serde(default)]
     pub shape: GridShape,
     pub cell: f64,
+    /// For wedges: how long one is, and how far apart two rows' tips are.
+    #[serde(default)]
+    pub length: Option<f64>,
+    #[serde(default)]
+    pub gap: Option<f64>,
     #[serde(default)]
     pub capacity: Option<u32>,
     /// Things on one cell stand side by side in it. Only the client cares.
@@ -242,6 +247,8 @@ pub enum GridShape {
     #[default]
     Square,
     Hex,
+    /// Long and narrowing to a tip, as a backgammon board's points.
+    Wedge,
 }
 
 impl GridZone {
@@ -298,6 +305,9 @@ pub struct AreaZone {
     /// Its things lie about in a heap; only the client cares.
     #[serde(default)]
     pub scatter: bool,
+    /// Its things stand on edge in a line; only the client cares.
+    #[serde(default)]
+    pub rack: bool,
     #[serde(default)]
     pub visibility: Visibility,
 }
@@ -420,7 +430,18 @@ impl Manifest {
                     if g.cols == 0 || g.rows == 0 {
                         return fail(format!("grid {id:?} has no cells"));
                     }
-                    if g.upright && (g.shape == GridShape::Hex || g.capacity() > 1) {
+                    if (g.shape == GridShape::Wedge) != g.length.is_some() {
+                        return fail(format!("grid {id:?}: wedges, and only they, have a length"));
+                    }
+                    if g.shape == GridShape::Wedge && g.rows > 2 {
+                        return fail(format!(
+                            "grid {id:?}: wedges stand in one row, or two with their tips together"
+                        ));
+                    }
+                    if g.gap.is_some() && g.shape != GridShape::Wedge {
+                        return fail(format!("grid {id:?}: only wedges have a gap"));
+                    }
+                    if g.upright && (g.shape != GridShape::Square || g.capacity() > 1) {
                         return fail(format!(
                             "grid {id:?}: an upright grid has square cells, one object each"
                         ));
@@ -456,7 +477,7 @@ impl Manifest {
                                 "grid {id:?}: {seat:?} arranges it, but isn't a seat"
                             ));
                         }
-                        if g.upright || g.shape == GridShape::Hex || g.capacity() > 1 {
+                        if g.upright || g.shape != GridShape::Square || g.capacity() > 1 {
                             return fail(format!(
                                 "grid {id:?}: a grid to arrange is flat, with square cells, one object each"
                             ));
@@ -527,6 +548,8 @@ mod tests {
             rows: 2,
             shape: GridShape::Square,
             cell: 1.0,
+            length: None,
+            gap: None,
             capacity: None,
             mask: mask.map(|m| m.iter().map(|r| r.to_string()).collect()),
             upright: false,
@@ -569,6 +592,28 @@ mod tests {
         assert!(with(serde_json::json!({"upright": true, "shape": "hex"})).is_err());
         assert!(with(serde_json::json!({"upright": true, "capacity": 2})).is_err());
         assert!(with(serde_json::json!({"elevation": 2})).is_err());
+    }
+
+    #[test]
+    fn wedges_have_a_length_and_stand_in_two_rows_at_most() {
+        let with = |shape: &str, rows: u32, extra: serde_json::Value| {
+            let mut g = serde_json::json!({"kind": "grid", "at": [0, 0], "cols": 12, "rows": rows,
+                                           "cell": 4, "shape": shape, "capacity": 15});
+            g.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            with_grid(g)
+        };
+        let ok = with("wedge", 2, serde_json::json!({"length": 17, "gap": 5})).unwrap();
+        let Zone::Grid(g) = &ok.zones["wall"] else {
+            panic!("not a grid")
+        };
+        assert_eq!((g.length, g.gap), (Some(17.0), Some(5.0)));
+        assert!(with("wedge", 1, serde_json::json!({"length": 17})).is_ok());
+        assert!(with("wedge", 2, serde_json::json!({})).is_err());
+        assert!(with("wedge", 3, serde_json::json!({"length": 17})).is_err());
+        assert!(with("square", 2, serde_json::json!({"length": 17})).is_err());
+        assert!(with("square", 2, serde_json::json!({"gap": 5})).is_err());
     }
 
     #[test]

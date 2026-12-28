@@ -4,7 +4,7 @@
 // all. Plain numbers, so it's tested without a browser.
 
 import { landing } from "./drop.ts";
-import { type Layout, isWall } from "./layout.ts";
+import { type Layout, isWall, isWedge, turn } from "./layout.ts";
 import type { Appearance, Location, Pose } from "./protocol";
 
 /** How far past a marker's edge a drop still counts as on it. */
@@ -47,7 +47,13 @@ export function hintAt(
     if (!anchor) continue;
     const [w, d] = layout.markerSize(hint, held);
     const distance = Math.hypot(anchor[0] - x, anchor[2] - z);
-    if (distance <= Math.max(w, d) / 2 + REACH && (!best || distance < best.distance)) best = { location: hint, distance };
+    // A wedge is much longer than it's wide, and there are more right beside it.
+    const [dx, dz] = turn([x - anchor[0], z - anchor[2]], -markerTurn(hint, layout));
+    const on =
+      "cell" in hint && isWedge(layout.zone(hint.zone))
+        ? Math.abs(dx) <= w / 2 + REACH && Math.abs(dz) <= d / 2 + REACH
+        : distance <= Math.max(w, d) / 2 + REACH;
+    if (on && (!best || distance < best.distance)) best = { location: hint, distance };
   }
   return best?.location ?? null;
 }

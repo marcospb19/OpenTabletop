@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Layout, toward } from "./layout.ts";
-import type { ClientObject, Location, Manifest, Zone } from "./protocol";
+import type { Appearance, ClientObject, Location, Manifest, Zone } from "./protocol";
 
 const manifest = (pack: string): Manifest =>
   JSON.parse(readFileSync(new URL(`../../../crates/engine/tests/packs/${pack}.json`, import.meta.url), "utf8"));
@@ -62,10 +62,12 @@ test("pieces stand on the board, in their cells, and the board on the table", ()
 
 test("a drop anywhere along a backgammon point is that point", () => {
   const layout = new Layout(manifest("backgammon"));
-  for (const [z, row] of [[1, 0], [8, 0], [14, 0], [-1, 1], [-8, 1], [-14, 1]] as const) {
+  // From tip to foot: 2.5 to 20 cm from the middle.
+  for (const [z, row] of [[3, 0], [8, 0], [19.5, 0], [-3, 1], [-8, 1], [-19.5, 1]] as const) {
     assert.deepEqual(layout.locate(-24, z, "white", 0), { zone: "points", cell: { col: 0, row } }, `z ${z}`);
   }
-  assert.ok(!("cell" in layout.locate(-24, 16, "white", 0)));
+  // Between the tips, and past the foot, is on none.
+  for (const z of [1, -1, 21.5]) assert.ok(!("cell" in layout.locate(-24, z, "white", 0)), `z ${z}`);
 });
 
 test("every grid cell, pile and area is found again where it is drawn", () => {
@@ -84,7 +86,7 @@ test("every grid cell, pile and area is found again where it is drawn", () => {
       } else if (zone.kind !== "hand") {
         const at = layout.anchor({ zone: id })!;
         const found = layout.locate(at[0], at[2], null, 0);
-        // Where a zone lies on a grid (backgammon's dice, on the points), the grid wins.
+        // Where dice are thrown is also where they line up: the grid wins.
         if ("cell" in found) continue;
         assert.deepEqual(found, { zone: id }, `${pack} ${id}`);
       }
@@ -163,17 +165,57 @@ test("a second layer in an area stands on the first, however few are in it", () 
   near(y1 - y0, 0.8);
 });
 
-test("a backgammon point lines its checkers up away from the middle", () => {
+test("a backgammon point fills from its wide end, at the board's edge, and then a second layer", () => {
   const m = manifest("backgammon");
   const layout = new Layout(m);
   const checker = m.prototypes["white-checker"]!.appearance;
-  const near0 = layout.stackSpot("points", 0, 0, 0, checker);
-  const far0 = layout.stackSpot("points", 0, 0, 3, checker);
-  assert.ok(far0[2] > near0[2], "row 0 runs toward +Z");
-  const near1 = layout.stackSpot("points", 0, 1, 0, checker);
-  const far1 = layout.stackSpot("points", 0, 1, 3, checker);
-  assert.ok(far1[2] < near1[2], "row 1 runs toward -Z");
-  assert.ok(Math.abs(far0[2]) + 1.7 < 15, "on the board");
+  const spots = (row: number) => Array.from({ length: 15 }, (_, i) => layout.stackSpot("points", 0, row, i, checker));
+  for (const [row, side] of [[0, 1], [1, -1]] as const) {
+    const at = spots(row);
+    near(at[0]![2], side * (20 - 1.75));
+    // Five side by side reach the tip, all on the board.
+    for (let i = 1; i < 5; i++) near(at[i]![2], at[i - 1]![2] - side * 3.5);
+    near(at[4]![2], side * (2.5 + 1.75));
+    near(at[4]![1], at[0]![1]);
+    // The sixth is on the first two, and the eleventh right over the first.
+    near(at[5]![1] - at[0]![1], 0.85);
+    near(at[5]![2], (at[0]![2] + at[1]![2]) / 2);
+    near(at[10]![1] - at[0]![1], 1.7);
+    near(at[10]![2], at[0]![2]);
+  }
+});
+
+test("a square grid's stacks rise straight up", () => {
+  const zones: Manifest["zones"] = { stacks: { kind: "grid", at: [0, 0], cols: 3, rows: 3, cell: 4, capacity: 5 } };
+  const layout = new Layout({ ...manifest("checkers"), objects: [], zones });
+  const man: Appearance = { shape: "token", diameter: 3, height: 0.8 };
+  assert.deepEqual(layout.stackSpot("stacks", 0, 0, 2, man), [-4, 2, 4]);
+});
+
+test("a rack's things stand on edge, one against the next from its own side", () => {
+  const m = manifest("backgammon");
+  const layout = new Layout(m);
+  for (const [seat, side] of [["white", 1], ["black", -1]] as const) {
+    const objects = Array.from({ length: 15 }, (_, i) => ({
+      id: `c${i}`,
+      proto: `${seat}-checker`,
+      owner: seat,
+      state: null,
+      value: null,
+      faceUp: true,
+      location: { zone: `off-${seat}`, index: i },
+    })) as unknown as ClientObject[];
+    const spots = [...layout.place(objects, seat).values()];
+    const zone = m.zones[`off-${seat}`]!;
+    assert.ok(zone.kind === "area");
+    for (const [i, spot] of spots.entries()) {
+      near(spot.tilt, Math.PI / 2);
+      near(spot.x, zone.at[0]);
+      near(spot.y, 0.5 + 1.75);
+      assert.ok(Math.abs(spot.z - zone.at[1]) + 0.4 < zone.size[1] / 2, `${i}: in the rack`);
+      if (i) near(spots[i - 1]!.z - spot.z, side * 0.85);
+    }
+  }
 });
 
 test("a drop near an area snaps into it, and one away from everything lies loose", () => {
@@ -351,6 +393,6 @@ test("things sharing a cell stand side by side in it, clear of each other, and a
       for (const b of spots.slice(0, i)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (count <= 5 ? 1.95 : 1), `${count}: apart`);
     }
   }
-  // A drop just outside the grid isn't on it, as it would be on a backgammon point.
+  // A drop just outside the grid isn't on it.
   assert.ok("free" in shared.locate(cx, cz + 4, null, 0));
 });

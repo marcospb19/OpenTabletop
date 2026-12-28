@@ -37,6 +37,16 @@ test("a drop anywhere on the square a piece came from puts it back, however near
   assert.deepEqual(drop([x + (side - x) * 0.6, next]), hints[0]);
 });
 
+test("a drop on a backgammon point is on it from foot to tip, and not on the one beside it", () => {
+  const layout = new Layout(manifest("backgammon"));
+  const point = (col: number, row: number): Location => ({ zone: "points", cell: { col, row } });
+  const hints = [point(0, 0), point(2, 0)];
+  // The first is around x -24, from z 20 to 2.5; the other around x -16.
+  for (const z of [19.5, 11, 3]) assert.deepEqual(hintAt(hints, [-24, z], layout, none, null), point(0, 0), `z ${z}`);
+  assert.equal(hintAt(hints, [-20, 11], layout, none, null), null, "the point between them");
+  assert.equal(hintAt(hints, [-24, -11], layout, none, null), null, "the one across");
+});
+
 test("a drop is where the pointer meets the board's top, not the table under it", () => {
   const chess = new Layout(manifest("chess"));
   const [x, z] = chess.cellCentre("board", 4, 1);

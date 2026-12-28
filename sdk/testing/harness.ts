@@ -380,6 +380,15 @@ class Store implements Table<Names> {
     o.owner = owner;
     return this.snapshot(o);
   }
+  setValue(id: ObjectId, value: number) {
+    if (!this.isDie(id)) throw new EngineError(`${id} is not a die`);
+    if (this.inFlight(id)) throw new EngineError(`${id} is still rolling`);
+    const o = this.get(id);
+    const { appearance } = this.manifest.prototypes[o.proto]!;
+    if (appearance.shape !== "die" || !Number.isInteger(value) || value < 1 || value > appearance.sides) throw new EngineError(`${id} has no face ${value}`);
+    o.value = value;
+    return this.snapshot(o);
+  }
   flip(id: ObjectId, faceUp?: boolean) {
     const o = this.get(id);
     o.faceUp = faceUp ?? !o.faceUp;

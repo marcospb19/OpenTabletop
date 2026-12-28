@@ -1,5 +1,5 @@
-// Builds the packs' models from their zizi3d scripts (in chess's, Ludo's and
-// Five Dice's art/ folders) and copies them into each pack's assets folder:
+// Builds the packs' models from their zizi3d scripts (in chess's, Ludo's, Five
+// Dice's and Backgammon's art/ folders) and copies them into each pack's assets folder:
 //   npm run pieces            (then npm run fixtures; `-- ludo` for one pack's)
 // It needs uv and a checkout of zizi3d with its previewer built; ZIZI3D says
 // where, ~/zizi3d by default. The contact sheets, to look at before keeping a
@@ -20,6 +20,7 @@ const MODELS: Record<string, string[]> = {
   chess: each(["white", "black"], ["pawn", "rook", "knight", "bishop", "queen", "king"]),
   ludo: each(["red", "green", "yellow", "blue"], ["pawn", "pawn-lit"]),
   "five-dice": ["tray"],
+  backgammon: ["case"],
 };
 
 const zizi3d = process.env.ZIZI3D ?? `${homedir()}/zizi3d`;

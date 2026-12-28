@@ -1,4 +1,4 @@
-// The middle of a game, with the dice thrown.
+// The middle of a game, with White's dice thrown and nothing played yet.
 
 import { type Cover, playAtRandom } from "../../sdk/testing/cover.ts";
 import { harness } from "../../sdk/testing/harness.ts";
@@ -8,11 +8,10 @@ export default {
   play: () => {
     let turns = 0;
     let last = "";
-    return playAtRandom(harness(game, { seed: 2 }), 2, (h) => {
+    return playAtRandom(harness(game, { seed: 5 }), 5, (h) => {
       if (h.state.turn !== last) [last, turns] = [h.state.turn, turns + 1];
-      return turns >= 14 && h.state.phase === "move" && h.state.dice.length === 2;
+      return turns >= 14 && h.state.turn === "white" && h.state.phase === "move" && h.state.dice.length === 2;
     });
   },
-  dice: [{ x: 10.5, y: 1.5, z: -4, turn: 20 }, { x: 14, y: 1.5, z: -5.5, turn: 65 }],
-  camera: { at: [6, 1, 1], distance: 40, side: 28 },
+  camera: { at: [7, 0, 2], distance: 43, side: 22 },
 } satisfies Cover;

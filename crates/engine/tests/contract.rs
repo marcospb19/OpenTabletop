@@ -580,6 +580,23 @@ fn dice_in_the_air_are_locked_until_they_settle_in_a_transaction_of_their_own() 
     accepted(mv(&mut r, "a", d[0], Location::cell("grid", 1, 0)));
 }
 
+#[test]
+fn a_die_can_be_turned_to_a_face_it_has_unless_it_is_in_the_air() {
+    let mut r = room();
+    let d = dice(&r);
+    let t = token(&r);
+    accepted(roll(&mut r, "a", vec![d[1]]));
+    r.edit(|table, _| {
+        assert_eq!(table.set_value(d[0], 4).unwrap().value, Some(4));
+        let mut refusal = |id, value| table.set_value(id, value).unwrap_err().to_string();
+        assert!(refusal(d[0], 0).contains("no face"));
+        assert!(refusal(d[0], 7).contains("no face"));
+        assert!(refusal(t, 1).contains("not a die"));
+        assert!(refusal(d[1], 4).contains("still rolling"));
+    });
+    assert_eq!(r.table().object(d[0]).unwrap().value, Some(4));
+}
+
 // ---------------------------------------------------------------- take-backs
 
 #[test]

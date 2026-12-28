@@ -9,6 +9,7 @@ use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Location, Refusal, ServerMessage, Stage, close,
 };
 use opentabletop_server::{ASSETS_PATH, Packs, PacksError, Settings};
+use std::collections::HashMap;
 use std::time::Duration;
 
 fn cell(col: i32, row: i32) -> Location {
@@ -255,60 +256,45 @@ async fn dice_land_on_their_own_and_moves_can_be_taken_back() {
         (ben, ana)
     };
     assert_eq!(player.press("roll").await, Ok(()));
-    // The dice are in the air for everyone, on the same paths, then land.
+    // Each player's die is in the air for everyone, a throw of its own, then lands.
     let rolling = |c: &Client| c.game.as_ref().unwrap().rolling.clone().unwrap_or_default();
-    player.until(|c| !rolling(c).is_empty()).await;
-    let throw = rolling(player)[0].clone();
-    assert_eq!(throw.dice.len(), 2);
-    assert_eq!(throw.paths.len(), 2);
-    assert!(
-        throw
-            .paths
-            .iter()
-            .all(|p| p.len() > 5 && p.len() == throw.paths[0].len())
-    );
-    // A tied opening roll is thrown again as it lands: follow it to the last.
-    let mut throw = throw;
-    loop {
-        let start = throw.start;
-        player
-            .until(|c| rolling(c).first().is_none_or(|t| t.start != start))
-            .await;
-        match rolling(player).first() {
-            Some(again) => throw = again.clone(),
-            None => break,
-        }
+    player.until(|c| rolling(c).len() == 2).await;
+    for throw in rolling(player) {
+        assert_eq!((throw.dice.len(), throw.paths.len()), (1, 1));
+        assert!(throw.paths[0].len() > 5);
     }
-    let dice: Vec<(String, u32)> = player
-        .objects()
-        .iter()
-        .filter_map(|o| Some((o.id.clone(), o.value?)))
-        .collect();
+    // Where each die's last path ended. A tied opening roll is thrown again as it
+    // lands: follow it to the last.
+    let mut landed = HashMap::new();
+    loop {
+        let throws = rolling(player);
+        if throws.is_empty() {
+            break;
+        }
+        for throw in &throws {
+            landed.insert(throw.dice[0].clone(), *throw.paths[0].last().unwrap());
+        }
+        let now: Vec<_> = throws.iter().map(|t| t.start).collect();
+        player
+            .until(|c| rolling(c).iter().map(|t| t.start).ne(now.iter().copied()))
+            .await;
+    }
+    // Each shows the value it landed on, in the row of whoever starts.
+    let starter = player.game.as_ref().unwrap().active[0].clone();
+    let row = format!("row-{starter}");
+    let dice: Vec<_> = player.in_zone(&row).into_iter().cloned().collect();
     assert_eq!(dice.len(), 2, "{dice:?}");
-    // Each lies where its path ended, showing its value.
-    let poses = player
-        .game
-        .as_ref()
-        .unwrap()
-        .poses
-        .clone()
-        .unwrap_or_default();
-    for (id, value) in &dice {
-        let i = throw.dice.iter().position(|d| d == id).unwrap();
-        assert_eq!(poses.get(id), throw.paths[i].last(), "{id}");
-        assert_eq!(d6_face(&poses[id]), *value, "{id}");
+    for die in &dice {
+        assert_eq!(Some(d6_face(&landed[&die.id])), die.value, "{}", die.id);
     }
     other
-        .until(|c| {
-            rolling(c).is_empty()
-                && c.game
-                    .as_ref()
-                    .unwrap()
-                    .poses
-                    .as_ref()
-                    .is_some_and(|p| p.len() == 2)
-        })
+        .until(|c| rolling(c).is_empty() && c.in_zone(&row).len() == 2)
         .await;
+    let player = if player.game.as_ref().unwrap().seat.as_deref() == Some(&starter) {
+        player
+    } else {
+        other
+    };
 
     // Some checker can move: move it, and take that back.
     let mut moved = None;

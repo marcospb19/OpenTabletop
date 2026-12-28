@@ -3,7 +3,7 @@
 // moves, except the zone names and the sun, which the scene turns to whoever is looking.
 
 import * as THREE from "three";
-import { type Layout, turn, yawOf } from "../lib/layout";
+import { type Layout, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
 import { felt } from "./cloth";
 import { label } from "./paint";
 
@@ -144,7 +144,6 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
           faint(points);
           break;
         }
-        const stacking = (zone.capacity ?? 1) > 1 && !zone.share;
         // Squares and points of my own, until the board under them shows its art.
         const cells = new THREE.Group();
         scene.add(cells);
@@ -154,17 +153,14 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
           for (let row = 0; row < zone.rows; row++) {
             const usable = zone.mask?.[row]?.[col] !== ".";
             const [x, z] = layout.cellCentre(id, col, row);
-            if (stacking) {
+            if (isWedge(zone)) {
               if (!usable) continue;
-              // A point, from the cell's inner edge outward, as on a
-              // backgammon board: where its checkers stack.
-              const away = row < (zone.rows - 1) / 2 ? 1 : -1;
-              const length = layout.pointLength(id);
+              const foot = (-wideEnd(row) * zone.length) / 2;
               const shape = new THREE.Shape();
               const half = zone.cell * 0.45;
-              shape.moveTo(-half, 0);
-              shape.lineTo(half, 0);
-              shape.lineTo(0, -away * length);
+              shape.moveTo(-half, foot);
+              shape.lineTo(half, foot);
+              shape.lineTo(0, -foot);
               const point = new THREE.Mesh(
                 new THREE.ShapeGeometry(shape),
                 new THREE.MeshStandardMaterial({
@@ -174,7 +170,6 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
                 }),
               );
               point.rotation.x = -Math.PI / 2;
-              point.position.z = (-away * zone.cell) / 2;
               point.receiveShadow = true;
               cells.add(place(point, x, z, zone.rotation ?? 0));
             } else if (usable) {

@@ -64,6 +64,7 @@
     remove: (id) => void call("remove", id),
     setState: (id, state) => call("setState", id, state),
     setOwner: (id, owner) => call("setOwner", id, owner),
+    setValue: (id, value) => call("setValue", id, value),
     flip: (id, faceUp) => call("flip", id, faceUp ?? null),
     shuffle: (zone) => void call("shuffle", zone),
     roll: (dice) => void call("roll", dice),

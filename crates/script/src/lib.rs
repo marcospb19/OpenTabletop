@@ -341,6 +341,10 @@ impl Shared {
                 let (id, owner): (ObjectId, Option<String>) = args(op, a)?;
                 self.write(|d| Ok(to_json(d.table_mut().set_owner(id, owner.as_deref())?)))
             }
+            "setValue" => {
+                let (id, value): (ObjectId, u32) = args(op, a)?;
+                self.write(|d| Ok(to_json(d.table_mut().set_value(id, value)?)))
+            }
             "flip" => {
                 let (id, face_up): (ObjectId, Option<bool>) = args(op, a)?;
                 self.write(|d| Ok(to_json(d.table_mut().flip(id, face_up)?)))

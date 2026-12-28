@@ -176,13 +176,24 @@ export interface GridZone extends ZoneBase {
    * "square" (the default) or "hex": hexagons with corners toward ±Z, so the
    * cells of a row share flat sides; odd rows sit half a cell toward higher
    * columns. `hexNeighbours` gives a hex cell's six neighbours.
+   *
+   * Or "wedge": long and narrow, coming to a tip, as the points of a backgammon
+   * board. One row of them, or two with their tips toward each other.
    */
-  readonly shape?: "square" | "hex";
-  /** Edge length of one square cell; for hexagons, the distance between neighbours' centres. */
-  readonly cell: number;
+  readonly shape?: "square" | "hex" | "wedge";
   /**
-   * Objects per cell; more than 1 stacks them (along a point on a square grid,
-   * as in backgammon; straight up on a hex one). Default 1. Enforced by the engine.
+   * Edge length of one square cell; for hexagons, the distance between
+   * neighbours' centres; for wedges, how wide their wide end is.
+   */
+  readonly cell: number;
+  /** For wedges, which need one: how long they are. */
+  readonly length?: number;
+  /** For two rows of wedges: how far apart their tips are. Default 0. */
+  readonly gap?: number;
+  /**
+   * Objects per cell; more than 1 stacks them straight up, or on a wedge in a
+   * line from its wide end, and on top of those once it's full. Default 1.
+   * Enforced by the engine.
    */
   readonly capacity?: number;
   /**
@@ -235,7 +246,7 @@ export interface GridZone extends ZoneBase {
 }
 
 /**
- * An ordered stack at one spot: a deck, a discard pile, a backgammon point.
+ * An ordered stack at one spot: a deck, a discard pile.
  * Players can only take the top object.
  */
 export interface PileZone extends ZoneBase {
@@ -285,6 +296,11 @@ export interface AreaZone extends ZoneBase {
    * rows. Shuffling it stirs the heap.
    */
   readonly scatter?: boolean;
+  /**
+   * What's in it stands on edge in a line from its near end, one against the
+   * next, as chips in a rack: pieces taken or brought home.
+   */
+  readonly rack?: boolean;
   readonly visibility?: Visibility;
 }
 

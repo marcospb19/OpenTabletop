@@ -1,24 +1,31 @@
 // Backgammon, with the doubling cube and match play, written against the draft SDK.
 //
-// The 24 points are a 13×2 grid whose middle column is masked out for the bar,
-// with up to 15 checkers stacked per cell. Hit checkers go to their owner's bar
-// area; borne-off checkers go to their owner's tray. Players drag one checker per
-// die. The full move rules apply: enter from the bar first, use both dice if any
-// sequence allows it, otherwise the larger die if either can be used alone, and
-// bear off only with every checker home.
+// The 24 points are the wedges of a 13×2 grid whose middle column is masked out
+// for the bar, with up to 15 checkers on each. Hit checkers go to their owner's
+// end of the bar; borne-off checkers go to their owner's rack beside the board.
+// A click moves a checker with one place to go; one with more shows them. The full
+// move rules apply: enter from the bar first, use both dice if any sequence allows
+// it, otherwise the larger die if either can be used alone, and bear off only with
+// every checker home.
+//
+// There are four dice. Two are thrown, on the right of whoever's turn it is; the
+// others wait in the well, and come out to show a double as the four it is. A die
+// goes back to the well once it's played.
 //
 // Moves are provisional: a player may take checkers back until they press Done
 // (or the dice are rolled again). A match to N points carries the score from
 // game to game, with the Crawford rule.
 //
-// This pack exercises stacking on a grid, two dice and re-rolls from `settled`,
-// move legality that needs a search, a modal prompt for the player whose turn
-// it isn't (accepting a double), take-backs, options and matches.
+// This pack exercises stacking on wedges, racks, dice that are turned by the rules,
+// two throws in the air at once and re-rolls from `settled`, move legality that
+// needs a search, a modal prompt for the player whose turn it isn't (accepting a
+// double), take-backs, options and matches.
 
 import {
   button,
   defineGame,
   defineManifest,
+  player,
   text,
   zoneOf,
   type Cell,
@@ -27,42 +34,100 @@ import {
   type HandleCtx,
   type Location,
   type NamesOf,
+  type ObjectId,
   type Panel,
   type SeenTable,
+  type UiNode,
 } from "../../sdk/src/index.ts";
 
+/** How wide a point is. The rest of the case's measures are in art/case.py. */
 const POINT = 4;
+
+/** The case, which both players see from their own side. */
+const CASE = { at: [2.8, 0], size: [60.4, 43.8] } as const;
+
+/** The sides they sit at. A zone turned the same way faces its player. */
+const [TO_WHITE, TO_BLACK] = [0, 180];
 
 const manifest = defineManifest({
   id: "org.tabletop.backgammon",
   name: "Backgammon",
-  version: "0.1.0",
+  version: "0.2.0",
   sdk: 0,
   seats: [
-    { id: "white", name: "White", color: "#eee", side: 0 },
-    { id: "black", name: "Black", color: "#222", side: 180 },
+    { id: "white", name: "White", color: "#eee", side: TO_WHITE, focus: CASE },
+    { id: "black", name: "Black", color: "#222", side: TO_BLACK, focus: CASE },
   ],
   assets: {
     cover: { kind: "image", path: "cover.webp" },
     board: { kind: "image", path: "board.svg" },
+    bar: { kind: "image", path: "bar.svg" },
+    case: { kind: "model", path: "case.glb" },
+    "cube-2": { kind: "image", path: "cube-2.svg" },
+    "cube-4": { kind: "image", path: "cube-4.svg" },
+    "cube-8": { kind: "image", path: "cube-8.svg" },
+    "cube-16": { kind: "image", path: "cube-16.svg" },
+    "cube-32": { kind: "image", path: "cube-32.svg" },
+    "cube-64": { kind: "image", path: "cube-64.svg" },
   },
   prototypes: {
-    board: { appearance: { shape: "board", size: [13 * POINT + 4, 30], thickness: 1.5, image: "board" }, fixed: true },
-    "white-checker": { appearance: { shape: "token", diameter: 3.4, height: 0.6, color: "#eee" }, physics: false },
-    "black-checker": { appearance: { shape: "token", diameter: 3.4, height: 0.6, color: "#222" }, physics: false },
-    die: { appearance: { shape: "die", sides: 6, size: 1.5 } },
+    board: { appearance: { shape: "board", size: [59, 42.4], thickness: 0.5, image: "board" }, fixed: true },
+    bar: { appearance: { shape: "board", size: [3.7, 41.6], thickness: 1.1, image: "bar" }, fixed: true },
+    case: { appearance: { shape: "model", model: "case" }, fixed: true },
+    "white-checker": { appearance: { shape: "token", diameter: 3.5, height: 0.85, color: "#ece3d0" }, physics: false, quick: true },
+    "black-checker": { appearance: { shape: "token", diameter: 3.5, height: 0.85, color: "#262321" }, physics: false, quick: true },
+    die: { appearance: { shape: "die", sides: 6, size: 1.8, color: "#fbf8f0" }, quick: true },
+    // Nobody has doubled yet: it lies with its 64 up, as the real one does.
+    cube: {
+      appearance: { shape: "board", size: [2.4, 2.4], thickness: 2.2, image: "cube-64", color: "#e6dcc6" },
+      states: {
+        x64: { image: "cube-64" },
+        x2: { image: "cube-2" },
+        x4: { image: "cube-4" },
+        x8: { image: "cube-8" },
+        x16: { image: "cube-16" },
+        x32: { image: "cube-32" },
+      },
+      fixed: true,
+    },
   },
   zones: {
     // Row 0 is White's side: points 12..7, bar, 6..1 from left to right.
     // Row 1 is Black's side: points 13..18, bar, 19..24.
-    points: { kind: "grid", at: [0, 0], cols: 13, rows: 2, cell: POINT, capacity: 15, mask: ["xxxxxx.xxxxxx", "xxxxxx.xxxxxx"] },
-    "bar-white": { kind: "area", at: [0, 4], size: [3, 6] },
-    "bar-black": { kind: "area", at: [0, -4], size: [3, 6] },
-    "off-white": { kind: "area", at: [30, 8], size: [4, 14] },
-    "off-black": { kind: "area", at: [30, -8], size: [4, 14] },
-    dice: { kind: "area", at: [13, 0], size: [16, 6] },
+    points: {
+      kind: "grid",
+      shape: "wedge",
+      at: [0, 0],
+      cols: 13,
+      rows: 2,
+      cell: POINT,
+      length: 17.5,
+      gap: 5,
+      capacity: 15,
+      mask: ["xxxxxx.xxxxxx", "xxxxxx.xxxxxx"],
+      unmarked: true,
+    },
+    "bar-white": { kind: "area", at: [0, 7.3], rotation: TO_WHITE, size: [3.6, 8.9], unmarked: true },
+    "bar-black": { kind: "area", at: [0, -7.3], rotation: TO_BLACK, size: [3.6, 8.9], unmarked: true },
+    "off-white": { kind: "area", at: [29.3, 11.8], rotation: TO_WHITE, size: [4.6, 16.4], rack: true, unmarked: true },
+    "off-black": { kind: "area", at: [29.3, -11.8], rotation: TO_BLACK, size: [4.6, 16.4], rack: true, unmarked: true },
+    /** Where dice are thrown, and where they line up once they've landed. */
+    "throw-white": { kind: "area", at: [14, 0], rotation: TO_WHITE, size: [22, 6.5], unmarked: true },
+    "throw-black": { kind: "area", at: [-14, 0], rotation: TO_BLACK, size: [22, 6.5], unmarked: true },
+    "row-white": { kind: "grid", at: [14, 0], rotation: TO_WHITE, cols: 4, rows: 1, cell: 2.5, unmarked: true },
+    "row-black": { kind: "grid", at: [-14, 0], rotation: TO_BLACK, cols: 4, rows: 1, cell: 2.5, unmarked: true },
+    /** Dice that aren't in play. */
+    well: { kind: "area", at: [29.3, 0], size: [4.6, 6], unmarked: true },
+    /** The cube: nobody's, and sideways so that it's upside down for neither, or its owner's. */
+    cube: { kind: "area", at: [0, 0], rotation: 90, size: [3, 3], unmarked: true },
+    "cube-white": { kind: "area", at: [0, 17.6], rotation: TO_WHITE, size: [3, 3], unmarked: true },
+    "cube-black": { kind: "area", at: [0, -17.6], rotation: TO_BLACK, size: [3, 3], unmarked: true },
   },
-  objects: [{ proto: "board", at: { free: [0, 0, 0] } }],
+  objects: [
+    { proto: "board", at: { free: [2.8, 0, 0] } },
+    { proto: "bar", at: { free: [0, 0, 0] } },
+    { proto: "case", at: { free: [0, 0, 0] } },
+  ],
   options: {
     matchLength: { label: "Match to", choices: [1, 3, 5, 7, 11], default: 1 },
   },
@@ -73,8 +138,12 @@ type Seat = N["seat"];
 type Table = SeenTable<N>;
 
 type State = {
-  /** "confirm": the dice are used up (or can't be), and Done ends the turn. */
-  phase: "opening" | "roll" | "move" | "confirm" | "doubled";
+  /**
+   * "opening": each has a die to throw, to see who starts. "confirm": the dice are
+   * used up (or can't be), and Done ends the turn. "stuck": nothing can be moved,
+   * for a moment, for everyone to see the dice.
+   */
+  phase: "opening" | "roll" | "rolling" | "move" | "confirm" | "stuck" | "doubled";
   turn: Seat;
   /** Dice still to use this turn. */
   dice: number[];
@@ -251,9 +320,64 @@ function finish(ctx: HandleCtx<State, N>, winner: Seat, points: number, how: str
   ctx.end({ winners: [winner], reason: `${reason} ${tally}.`, points: { [winner]: points }, next: { carry: next } });
 }
 
-// ---------------------------------------------------------------- the game
+// ---------------------------------------------------------------- the dice and the cube
 
-const diceValues = (table: Table) => table.objects({ proto: "die" }).map((d) => d.value ?? 0);
+/** How long a roll that can't be played stays, in ms, before the turn passes. */
+const STUCK_MS = 2600;
+
+type Ctx = HandleCtx<State, N>;
+
+const allDice = (table: Table) => table.objects({ proto: "die" });
+
+/** Stands dice in a seat's row, in the middle of it; the others wait in the well. */
+function layOut(ctx: Ctx, seat: Seat, dice: readonly ObjectId[]) {
+  const first = dice.length > 2 ? 0 : 1;
+  for (const { id, location } of allDice(ctx.table)) {
+    const i = dice.indexOf(id);
+    if (i >= 0) ctx.table.move(id, { zone: `row-${seat}`, cell: { col: first + i, row: 0 } });
+    else if (zoneOf(location) !== "well") ctx.table.move(id, { zone: "well" });
+  }
+}
+
+/** The dice that are thrown next: the two of whoever's turn it is, or at first one of each player's. */
+const toThrow = (table: Table) => [...table.objects({ zone: "row-white" }), ...table.objects({ zone: "row-black" })].map((d) => d.id);
+
+/** Throws the dice, but for those the engine is throwing already: the ones that were clicked. */
+function throwDice({ table, state }: Ctx, clicked: readonly ObjectId[] = []) {
+  for (const id of toThrow(table)) {
+    const side = zoneOf(table.object(id)!.location) === "row-white" ? "white" : "black";
+    table.move(id, { zone: `throw-${side}` });
+  }
+  if (state.phase !== "opening") state.phase = "rolling";
+  for (const side of ["white", "black"] as const) {
+    const dice = table.objects({ zone: `throw-${side}` }).map((d) => d.id).filter((id) => !clicked.includes(id));
+    if (dice.length) table.roll(dice);
+  }
+}
+
+/** The dice that were thrown last, White's first: in the air, or just landed. */
+const thrown = (table: Table) => [...table.objects({ zone: "throw-white" }), ...table.objects({ zone: "throw-black" })];
+
+/** A die showing `value` has been played. */
+function putAway(ctx: Ctx, seat: Seat, value: number) {
+  const die = ctx.table.objects({ zone: `row-${seat}` }).filter((d) => d.value === value).at(-1);
+  if (die) ctx.table.move(die.id, { zone: "well" });
+}
+
+type CubeState = Extract<N["state"], `x${number}`>;
+
+/** Hands the cube over, showing `value`. */
+function giveCube({ table }: Ctx, seat: Seat, value: number) {
+  const cube = table.objects({ proto: "cube" })[0];
+  if (!cube) return;
+  table.move(cube.id, { zone: `cube-${seat}` });
+  table.setState(cube.id, `x${value}` as CubeState);
+}
+
+/** A roll in words: "5 and 3", "double 4". */
+const inWords = ([a, b]: readonly number[]) => (a === b ? `double ${a}` : `${a} and ${b}`);
+
+// ---------------------------------------------------------------- the game
 
 export default defineGame(manifest, {
   setup(ctx): State {
@@ -262,10 +386,12 @@ export default defineGame(manifest, {
     for (const seat of ["white", "black"] as const)
       for (const [i, n] of start)
         for (let k = 0; k < n; k++) table.spawn(`${seat}-checker`, locationOf(seat, i), { owner: seat });
-    table.spawn("die", { zone: "dice" });
-    table.spawn("die", { zone: "dice" });
+    for (const seat of ["white", "black"] as const) table.spawn("die", { zone: `row-${seat}`, cell: { col: 1, row: 0 } });
+    for (let i = 0; i < 2; i++) table.spawn("die", { zone: "well" });
     ctx.setActive(["white", "black"]);
     const crawford = ctx.match.carry !== null && matchOf(ctx).crawford === "now";
+    // Without doubling, there's no cube either.
+    if (!crawford) table.spawn("cube", { zone: "cube" }, { state: "x64" });
     return { phase: "opening", turn: "white", dice: [], cube: 1, cubeOwner: null, crawford };
   },
 
@@ -276,26 +402,38 @@ export default defineGame(manifest, {
       state.turn = seat;
       state.phase = "roll";
       state.dice = [];
+      layOut(ctx, seat, allDice(table).slice(0, 2).map((d) => d.id));
       ctx.setActive([seat]);
     };
     const stuck = () => state.dice.length > 0 && legalSteps(position(table, state.turn), state.dice).length === 0;
 
     switch (intent.kind) {
       case "timeout":
+        if (state.phase === "stuck") startTurn(other(state.turn));
+        return;
+
       case "flip":
-      case "roll":
-        return ctx.reject("Move checkers, or use the buttons.");
+        return ctx.reject("Move checkers, or roll the dice.");
+
+      case "roll": {
+        const mine = state.phase === "opening" || (state.phase === "roll" && intent.seat === state.turn);
+        if (!mine) return ctx.reject(intent.seat === state.turn ? "You've rolled: move your checkers." : "It isn't your turn to roll.");
+        const dice = toThrow(table);
+        if (!intent.dice.every((d) => dice.includes(d))) return ctx.reject("Those dice aren't in play.");
+        return throwDice(ctx, intent.dice);
+      }
 
       case "button": {
         // The ui hook decides which buttons are shown to whom; the engine
         // refuses any other press.
         const seat = intent.seat;
         if (intent.button === "roll") {
-          table.roll(table.objects({ proto: "die" }).map((d) => d.id));
+          throwDice(ctx);
         } else if (intent.button === "done") {
           startTurn(other(seat));
         } else if (intent.button === "double") {
           state.phase = "doubled";
+          giveCube(ctx, other(seat), state.cube * 2);
           ctx.setActive([other(seat)]);
           ctx.log(`${NAME[seat]} doubles to ${state.cube * 2}`);
         } else if (intent.button === "take") {
@@ -311,32 +449,43 @@ export default defineGame(manifest, {
       }
 
       case "settled": {
-        const [a, b] = diceValues(table) as [number, number];
+        const dice = thrown(table);
+        // At first there are two throws, and the other may still be in the air.
+        if (dice.some((d) => d.value === null)) return;
+        const [a, b] = dice.map((d) => d.value!) as [number, number];
         if (state.phase === "opening") {
-          if (a === b) {
-            table.roll(table.objects({ proto: "die" }).map((d) => d.id));
-            return;
-          }
+          if (a === b) return throwDice(ctx);
           state.turn = a > b ? "white" : "black";
           ctx.setActive([state.turn]);
           ctx.log(`${NAME[state.turn]} starts with ${a} and ${b}`);
         } else {
-          ctx.log(`${NAME[state.turn]} rolls ${a} and ${b}`);
+          ctx.log(`${NAME[state.turn]} rolls ${inWords([a, b])}`);
         }
         state.dice = a === b ? [a, a, a, a] : [a, b];
+        const shown = dice.map((d) => d.id);
+        if (a === b) {
+          for (const { id } of table.objects({ zone: "well" })) {
+            table.setValue(id, a);
+            shown.push(id);
+          }
+        }
+        layOut(ctx, state.turn, shown);
         state.phase = "move";
         if (stuck()) {
-          // Nothing to take back, so no Done to press: the turn passes at once.
-          ctx.log(`${NAME[state.turn]} can't move ${a} and ${b}`);
-          startTurn(other(state.turn));
+          // Nothing to take back, so no Done to press: the turn passes by itself.
+          ctx.log(`${NAME[state.turn]} can't move ${inWords([a, b])}`);
+          state.phase = "stuck";
+          ctx.timer("pass", STUCK_MS);
         }
         return;
       }
 
       case "move": {
         const seat = state.turn;
-        if (intent.seat !== seat || state.phase !== "move") return ctx.reject("It isn't your move.");
-        if (table.object(intent.object)?.proto !== `${seat}-checker`) return ctx.reject("That isn't your checker.");
+        const object = table.object(intent.object);
+        if (object?.proto === "die") return ctx.reject("Click the dice to roll them.");
+        if (intent.seat !== seat || state.phase !== "move") return ctx.reject(intent.seat === seat && state.phase === "roll" ? "Roll the dice first." : "It isn't your move.");
+        if (object?.proto !== `${seat}-checker`) return ctx.reject("That isn't your checker.");
         const step = stepFor(table, state, intent.from, intent.to);
         if (!step) {
           if (position(table, seat).mine[25]! > 0) return ctx.reject("Enter your checkers from the bar first.");
@@ -351,6 +500,7 @@ export default defineGame(manifest, {
         ctx.perform();
         ctx.provisional(); // until Done, or the next roll
         state.dice.splice(state.dice.indexOf(step.die), 1);
+        putAway(ctx, seat, step.die);
         ctx.log(`${NAME[seat]} ${step.from === 25 ? "bar" : step.from}/${step.to <= 0 ? "off" : step.to}`);
 
         if (table.pile(`off-${seat}`).objects.length === 15) {
@@ -373,40 +523,62 @@ export default defineGame(manifest, {
 
   hints(seat, object, { table, state }) {
     const checker = table.object(object);
-    if (!checker || seat !== state.turn || state.phase !== "move") return [];
+    if (!checker || checker.owner !== seat || seat !== state.turn || state.phase !== "move") return [];
     const from = indexOf(seat, checker.location);
-    return legalSteps(position(table, seat), state.dice)
-      .filter((s) => s.from === from)
-      .map((s) => locationOf(seat, s.to));
+    const to = legalSteps(position(table, seat), state.dice).filter((s) => s.from === from).map((s) => Math.max(s.to, 0));
+    return [...new Set(to)].map((i) => locationOf(seat, i));
   },
 
-  status(seat, { state, result }) {
+  status(seat, { table, state, result }) {
     if (result) return `${NAME[result.winners[0]!]} wins. ${result.reason}`;
-    if (state.phase === "opening") return "Roll to see who starts";
-    if (state.phase === "doubled") return seat === other(state.turn) ? `Take the double to ${state.cube * 2}, or drop?` : "Waiting for an answer to your double";
-    if (seat !== state.turn) return `${NAME[state.turn]} to play`;
-    if (state.phase === "confirm") return "Done? (You can still take moves back)";
+    const mine = seat === state.turn;
+    if (state.phase === "opening") return thrown(table).length ? "Rolling…" : "Roll to see who starts";
+    if (state.phase === "rolling") return "Rolling…";
+    if (state.phase === "stuck") return `${mine ? "You" : NAME[state.turn]} can't move with ${inWords(state.dice)}`;
+    if (state.phase === "doubled") return seat === other(state.turn) ? `Take the double to ${state.cube * 2}, or drop?` : "Waiting for an answer to the double";
+    if (!mine) return `${NAME[state.turn]} to play`;
+    if (state.phase === "confirm") {
+      const left = table.objects({ zone: `row-${state.turn}` }).map((d) => d.value);
+      return left.length ? `You can't use the ${left.join(" and ")}. Done?` : "Done? (You can still take moves back)";
+    }
     return state.phase === "roll" ? (state.crawford ? "Roll (no doubling in the Crawford game)" : "Roll, or double") : `Move ${state.dice.join(", ")}`;
   },
 
   ui(seat, ctx) {
     const { table, state, result } = ctx;
-    const info = [
-      text(`Pips: White ${pips(table, "white")}, Black ${pips(table, "black")}`),
-      text(`Cube: ${state.cube}${state.cubeOwner ? ` (${NAME[state.cubeOwner]})` : ""}`, "muted"),
+    const length = ctx.options.matchLength;
+    const m = matchOf(ctx);
+    const line = (s: Seat): (UiNode | number)[] => [player(s), pips(table, s), ...(length > 1 ? [m.score[ctx.players[s]] ?? 0] : [])];
+    const panels: Panel[] = [
+      {
+        id: "race",
+        place: "right",
+        pinned: true,
+        body: [
+          {
+            kind: "table",
+            head: [text(length > 1 ? `Match to ${length}` : "The race", "muted"), "Pips to go", ...(length > 1 ? ["Points"] : [])],
+            rows: [line("white"), line("black")],
+          },
+          ...(state.crawford ? [text("The Crawford game: no doubling", "muted")] : []),
+        ],
+      },
+      {
+        id: "how",
+        title: "How to play",
+        place: "left",
+        body: [
+          text("Move your checkers round to your home, the quarter of the board nearest you and beside the rack, by the number on each die. A double counts four times."),
+          text("Two or more checkers hold a point: nobody else can land there. Land on a single one to send it to the bar, where it has to come back in first."),
+          text("With all your checkers home, take them off the board. The first to take all 15 off wins."),
+          text("Before you roll, you can double what the game is worth. The other player takes the cube and plays on, or drops and loses."),
+        ],
+      },
     ];
-    if (ctx.options.matchLength > 1) {
-      const m = matchOf(ctx);
-      info.unshift(
-        text(`Match to ${ctx.options.matchLength}: White ${m.score[ctx.players.white]}, Black ${m.score[ctx.players.black]}`, "strong"),
-      );
-      if (state.crawford) info.push(text("Crawford game", "muted"));
-    }
-    const panels: Panel[] = [{ id: "info", place: "left", body: info }];
     if (result || seat === null) return panels;
 
     const mine = seat === state.turn;
-    if (state.phase === "opening" || (state.phase === "roll" && mine)) {
+    if ((state.phase === "opening" && !thrown(table).length) || (state.phase === "roll" && mine)) {
       const canDouble =
         state.phase === "roll" && !state.crawford && (state.cubeOwner === null || state.cubeOwner === seat) && state.cube < 64;
       panels.push({

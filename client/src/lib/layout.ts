@@ -42,6 +42,15 @@ type GridZone = Extract<Zone, { kind: "grid" }>;
 /** Whether a grid's cells stand in a wall rather than lie on the table. */
 export const isUpright = (zone: Zone | undefined): zone is GridZone & { upright: true } => zone?.kind === "grid" && !!zone.upright;
 
+/** Whether a grid's cells are wedges: long, and narrowing to a tip. */
+export const isWedge = (zone: Zone | undefined): zone is GridZone & { shape: "wedge"; length: number } => zone?.kind === "grid" && zone.shape === "wedge";
+
+/** Which way a row of wedges points: 1 with its wide end toward +Z in the zone's frame, -1 the other way. */
+export const wideEnd = (row: number): 1 | -1 => (row === 0 ? 1 : -1);
+
+/** How far apart the middles of a grid's rows are. */
+const rowStep = (zone: GridZone) => (isWedge(zone) ? zone.length + (zone.gap ?? 0) : zone.shape === "hex" ? zone.cell * HEX_ROW : zone.cell);
+
 /** How high the middle of an upright grid's row is. */
 const rowHeight = (zone: GridZone, row: number) => (zone.elevation ?? 0) + (row + 0.5) * zone.cell;
 
@@ -68,7 +77,7 @@ function cellLocal(zone: GridZone, col: number, row: number): Vec2 {
     // Odd rows sit half a cell toward higher columns.
     return [(col + (row & 1) / 2 - (zone.cols - 0.5) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell * HEX_ROW];
   }
-  return [(col - (zone.cols - 1) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell];
+  return [(col - (zone.cols - 1) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * rowStep(zone)];
 }
 
 /**
@@ -213,6 +222,7 @@ export class Layout {
         // Standing up, it takes no room on the table to speak of.
         if (zone.upright) return [zone.cols * zone.cell, 1];
         if (zone.shape === "hex") return [(zone.cols + 0.5) * zone.cell, ((zone.rows - 1) * HEX_ROW + 2 / Math.sqrt(3)) * zone.cell];
+        if (isWedge(zone)) return [zone.cols * zone.cell, (zone.rows - 1) * rowStep(zone) + zone.length];
         return [zone.cols * zone.cell, zone.rows * zone.cell];
       case "area":
         return zone.size;
@@ -309,15 +319,6 @@ export class Layout {
     return [wx, this.floor(wx, wz) + layer * thickness(a) + originHeight(a), wz];
   }
 
-  /**
-   * How far a stacking grid's outer cells reach, from their inner edge
-   * outward: a backgammon point, as long as four checkers.
-   */
-  pointLength(zoneId: string): number {
-    const zone = this.zone(zoneId);
-    return zone?.kind === "grid" ? zone.cell * 3.6 : 0;
-  }
-
   /** A grid cell's `index`th object of `count`, when cells hold more than one. */
   stackSpot(zoneId: string, col: number, row: number, index: number, a: Appearance, count = index + 1): [number, number, number] {
     const zone = this.zone(zoneId);
@@ -327,18 +328,24 @@ export class Layout {
       const [ox, oz] = turn(beside(index, count, footprint(a)[0], zone.cell), zone.rotation ?? 0);
       return [cx + ox, this.floor(cx, cz) + originHeight(a), cz + oz];
     }
-    // A hex grid's tiles pile straight up.
-    if (zone.shape === "hex") return [cx, this.floor(cx, cz) + (index + 0.5) * thickness(a), cz];
-    // Lines of four, running from the cell away from the grid's middle, as on a
-    // backgammon point; then another layer on top.
+    if (!isWedge(zone)) return [cx, this.floor(cx, cz) + (index + 0.5) * thickness(a), cz];
+    // On a wedge, in a line from its wide end; then another on top of that one,
+    // half a step in, so that how many there are can still be seen.
     const [, d] = footprint(a);
-    const away = row < (zone.rows - 1) / 2 ? 1 : row > (zone.rows - 1) / 2 ? -1 : 0;
-    const along = index % 4;
-    const layer = Math.floor(index / 4);
-    const [ox, oz] = turn([0, away * (along + layer * 0.5) * d], zone.rotation ?? 0);
-    const x = cx + ox;
-    const z = cz + oz;
-    return [x, this.floor(x, z) + (layer + 0.5) * thickness(a), z];
+    const line = Math.max(1, Math.floor(zone.length / d + 0.01));
+    const layer = Math.floor(index / line);
+    const inward = (index % line) + 0.5 + (layer % 2) * 0.5;
+    const [ox, oz] = turn([0, wideEnd(row) * (zone.length / 2 - inward * d)], zone.rotation ?? 0);
+    return [cx + ox, this.floor(cx, cz) + (layer + 0.5) * thickness(a), cz + oz];
+  }
+
+  /** Where the `index`th thing in a rack stands: on edge, against the one before, from the near end. */
+  rackSpot(zoneId: string, index: number, a: Appearance): [number, number, number] {
+    const zone = this.zone(zoneId);
+    if (zone?.kind !== "area") return [0, 0, 0];
+    const [x, z] = turn([0, zone.size[1] / 2 - (index + 0.5) * thickness(a)], zone.rotation ?? 0);
+    const at: Vec2 = [zone.at[0] + x, zone.at[1] + z];
+    return [at[0], this.floor(...at) + footprint(a)[1] / 2, at[1]];
   }
 
   /**
@@ -410,6 +417,11 @@ export class Layout {
       } else if (zone.kind === "area") {
         const index = "index" in loc ? loc.index : (inArea.get(loc.zone) ?? 0);
         inArea.set(loc.zone, Math.max(inArea.get(loc.zone) ?? 0, index + 1));
+        if (zone.rack) {
+          const [x, y, z] = this.rackSpot(loc.zone, index, a);
+          spots.set(o.id, { ...lying(x, y, z, rotation), tilt: Math.PI / 2 });
+          continue;
+        }
         const [x, y, z] = this.areaSpot(loc.zone, index, a, areaCount.get(loc.zone));
         spots.set(o.id, lying(x, y, z, rotation));
       }
@@ -488,8 +500,9 @@ export class Layout {
     if ("cell" in location) {
       const [x, z] = this.cellCentre(location.zone, location.cell.col, location.cell.row);
       if (isUpright(zone)) return [x, rowHeight(zone, location.cell.row), z];
-      // On top of a hex grid's stack.
-      const on = zone.kind === "grid" && zone.shape === "hex" ? count * this.#tile : 0;
+      // On top of a stack, where cells hold one.
+      const stacks = zone.kind === "grid" && (zone.capacity ?? 1) > 1 && !zone.share && !isWedge(zone);
+      const on = stacks ? count * this.#tile : 0;
       return [x, this.floor(x, z) + on, z];
     }
     switch (zone.kind) {
@@ -522,6 +535,7 @@ export class Layout {
     switch (zone?.kind) {
       case "grid":
         if (isWall(held) && !zone.upright) return [held.size[0], Math.max(held.thickness, 2.2)];
+        if (isWedge(zone)) return [zone.cell * 0.9, zone.length];
         return zone.shape === "hex" ? [zone.cell * 0.92, zone.cell * 0.92] : [zone.cell * 0.9, zone.cell * 0.9];
       case "area":
         return zone.size;
@@ -566,15 +580,10 @@ export class Layout {
         }
       } else if (zone.kind === "grid") {
         const col = Math.floor(lx / zone.cell + zone.cols / 2);
-        let row = Math.floor(zone.rows / 2 - lz / zone.cell);
-        // A stacking grid's outer cells run on along their points.
-        if ((zone.capacity ?? 1) > 1 && !zone.share) {
-          const beyond = this.pointLength(id) - zone.cell;
-          const edge = (zone.rows / 2) * zone.cell;
-          if (row < 0 && lz <= edge + beyond) row = 0;
-          if (row >= zone.rows && lz >= -edge - beyond) row = zone.rows - 1;
-        }
-        const usable = zone.mask?.[row]?.[col] !== ".";
+        const row = Math.floor(zone.rows / 2 - lz / rowStep(zone));
+        // Between the tips of two rows of wedges is on neither.
+        const on = !isWedge(zone) || Math.abs(lz - cellLocal(zone, col, row)[1]) <= zone.length / 2;
+        const usable = on && zone.mask?.[row]?.[col] !== ".";
         if (col >= 0 && col < zone.cols && row >= 0 && row < zone.rows && usable) {
           consider({ zone: id, cell: { col, row } }, 0);
         }

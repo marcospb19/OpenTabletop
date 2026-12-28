@@ -304,6 +304,17 @@ test("dice in the air are locked until they settle, in a transaction of their ow
   assert.ok(h.move("a", d1!, { zone: "grid", cell: { col: 1, row: 0 } }).ok);
 });
 
+test("a die can be turned to a face it has, unless it's in the air", () => {
+  const h = harness(game, { dice: "manual" });
+  const [d1, d2] = dice(h);
+  assert.equal(h.table.setValue(d1!, 4).value, 4);
+  assert.equal(h.table.object(d1!)!.value, 4);
+  for (const value of [0, 7, 1.5]) assert.throws(() => h.table.setValue(d1!, value), /no face/);
+  assert.throws(() => h.table.setValue(token(h), 1), /not a die/);
+  assert.ok(h.act({ kind: "roll", seat: "a", dice: [d2!] }).ok);
+  assert.throws(() => h.table.setValue(d2!, 4), /still rolling/);
+});
+
 // ---------------------------------------------------------------- take-backs
 
 test("only provisional actions can be taken back, by the seat that made them", () => {

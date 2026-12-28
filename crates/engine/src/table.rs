@@ -34,6 +34,8 @@ pub enum TableError {
     NotADie(ObjectId),
     #[error("{0} is still rolling")]
     Rolling(ObjectId),
+    #[error("{die} has no face {value}")]
+    NoFace { die: ObjectId, value: u32 },
 }
 
 type Result<T> = std::result::Result<T, TableError>;
@@ -497,6 +499,20 @@ impl Table {
 
     pub fn set_owner(&mut self, id: ObjectId, owner: Option<&str>) -> Result<ObjectView> {
         self.get_mut(id)?.owner = owner.map(str::to_owned);
+        Ok(self.reader().object(id).expect("exists"))
+    }
+
+    /// Turns a die, by hand as it were, so that it shows `value`.
+    pub fn set_value(&mut self, id: ObjectId, value: u32) -> Result<ObjectView> {
+        self.get(id)?;
+        let sides = self.die_sides(id).ok_or(TableError::NotADie(id))?;
+        if self.in_flight(id) {
+            return Err(TableError::Rolling(id));
+        }
+        if !(1..=sides).contains(&value) {
+            return Err(TableError::NoFace { die: id, value });
+        }
+        self.get_mut(id)?.value = Some(value);
         Ok(self.reader().object(id).expect("exists"))
     }
 

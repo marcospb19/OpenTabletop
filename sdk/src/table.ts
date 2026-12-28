@@ -22,7 +22,7 @@ export interface TableObject<N extends Names = Names> {
   readonly state: N["state"] | null;
   readonly faceUp: boolean;
   readonly location: Location<N["zone"]>;
-  /** For dice: the face up once it has settled; null before the first roll and while rolling. */
+  /** For dice: the face up once it has settled, or been turned up; null before that and while rolling. */
   readonly value: number | null;
 }
 
@@ -99,6 +99,8 @@ export interface Table<N extends Names = Names> extends ReadonlyTable<N> {
   remove(id: ObjectId): void;
   setState(id: ObjectId, state: N["state"]): TableObject<N>;
   setOwner(id: ObjectId, owner: N["seat"] | null): TableObject<N>;
+  /** Turns a die so that it shows `value`, without throwing it: a counter, or a copy of one that was thrown. */
+  setValue(id: ObjectId, value: number): TableObject<N>;
   flip(id: ObjectId, faceUp?: boolean): TableObject<N>;
   /** Reorders a pile with the room's seeded RNG. Seals take-backs. */
   shuffle(pile: N["zone"]): void;

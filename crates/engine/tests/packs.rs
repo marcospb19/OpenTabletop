@@ -66,6 +66,11 @@ fn details_the_engine_relies_on_survive_the_trip() {
     };
     assert_eq!(points.capacity(), 15);
     assert!(!points.usable(Cell::new(6, 0)), "the bar column is masked");
+    assert_eq!((points.length, points.gap), (Some(17.5), Some(5.0)));
+    let Zone::Area(off) = &backgammon.zones["off-white"] else {
+        panic!("a rack is an area")
+    };
+    assert!(off.rack);
     assert_eq!(backgammon.options["matchLength"].default, 1);
 
     let eights = pack("crazy-eights");

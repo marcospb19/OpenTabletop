@@ -54,10 +54,13 @@
   // Always in sight: first at the side, or, on a phone, under the table rather than in the drawer.
   const pinned = $derived(panels.filter((p) => p.pinned));
   const topButtons = $derived(place("top").flatMap((p) => p.body.flatMap((node) => (node.kind === "button" ? [node] : []))));
-  /** How a side panel folds. What's only there to be read starts folded where it'd cover the table. */
+  /**
+   * How a side panel folds. What's only there to be read starts folded where it'd cover
+   * the table: on a narrow page, or on the left with something pinned on the right.
+   */
   const foldOf = (panel: Panel) => ({
     name: `${room.manifest?.id}/${panel.id}`,
-    startShut: !narrow && cramped.current && onlyWords(panel),
+    startShut: !narrow && (cramped.current || (panel.place === "left" && pinned.length > 0)) && onlyWords(panel),
   });
   const press = (button: string) => void room.act({ kind: "button", button });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
@@ -776,6 +779,9 @@
       top: 3.2rem;
       right: 0.5rem;
       width: 19.5rem;
+    }
+    .pinned:not(:has(:global(table + table))) {
+      width: 12rem;
     }
     .pinning .bottom {
       transform: translateX(calc(var(--right) / -2));

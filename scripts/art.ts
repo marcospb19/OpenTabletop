@@ -1,7 +1,7 @@
 // The packs' own art, drawn here so that it's ours to give away: card faces
 // and backs, and boards. `npm run art` writes it into each pack's assets
-// folder; games/assets.test.ts fails while it is out of date. Chess's pieces
-// and Ludo's pawns are models built with zizi3d from their games' art/ folders
+// folder; games/assets.test.ts fails while it is out of date. Models (chess's
+// pieces, Backgammon's case) are built with zizi3d from their games' art/ folders
 // (`npm run pieces`), and Arcana's cards are made from scans of an old deck
 // (`npm run tarot`).
 //
@@ -153,22 +153,78 @@ export const checkersBoard = () => squares("#e8dcc0", "#2f5a3f", false);
  * the middle out toward each long edge, as the client stacks checkers on them.
  * Row 0 (+Z, the bottom of the image) is White's side.
  */
+/** Leather's grain, as noise to lay over a colour. */
+const grain = (id: string, seed: number, depth: number) =>
+  `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+  `<feTurbulence type="fractalNoise" baseFrequency=".32 .36" numOctaves="4" seed="${seed}"/>\n` +
+  `<feColorMatrix values="0 0 0 0 .03  0 0 0 0 .03  0 0 0 0 .05  ${depth} 0 0 0 ${-depth * 0.36}"/>\n` +
+  `</filter>\n`;
+
+/**
+ * The floor of backgammon's case, 59 by 42.4 cm at 40 to the centimetre: the
+ * field with its points, wide ends at the outer edge, and the gutter for what's
+ * out of play. The case's walls and bar (games/backgammon/art/case.py) cover its
+ * edges; its points are the cells of `points` in the game's manifest.
+ */
 export function backgammonBoard(): string {
-  const parts = [`<rect width="560" height="300" fill="${WOOD}"/>`, `<rect x="20" y="10" width="520" height="280" fill="#1f4a33"/>`];
+  const [w, d] = [2360, 1696];
+  // From the table's centimetres, the middle of the bar at 0, 0.
+  const x = (cm: number) => +((cm + 26.7) * 40).toFixed(1);
+  const z = (cm: number) => +((cm + 21.2) * 40).toFixed(1);
+  const parts = [
+    grain("hide", 7, 0.7),
+    `<rect width="${w}" height="${d}" fill="#35505c"/>`,
+    `<rect x="${x(26.5)}" y="0" width="${w - x(26.5)}" height="${d}" fill="#2a2320"/>`,
+  ];
   for (let col = 0; col < 13; col++) {
     if (col === 6) continue;
-    const x = 20 + col * 40;
-    for (const row of [0, 1]) {
-      const fill = (col + row) % 2 === 0 ? "#e6d2a6" : "#9b3129";
-      const [base, tip] = row === 0 ? [152, 288] : [148, 12];
-      parts.push(`<path d="M${x + 2},${base} L${x + 38},${base} L${x + 20},${tip} Z" fill="${fill}"/>`);
+    const middle = (col - 6) * 4;
+    for (const side of [1, -1]) {
+      const light = (col + (side > 0 ? 0 : 1)) % 2 === 0;
+      const at = `M${x(middle - 1.8)},${z(side * 20)} L${x(middle + 1.8)},${z(side * 20)} L${x(middle)},${z(side * 2.5)} Z`;
+      parts.push(`<path d="${at}" fill="${light ? "#d9bf92" : "#8c3b34"}" stroke="${light ? "#a98d5e" : "#5f2420"}" stroke-width="4" stroke-linejoin="round"/>`);
     }
   }
-  parts.push(`<rect x="260" y="0" width="40" height="300" fill="${WOOD}"/>`);
-  parts.push(`<rect x="262" y="10" width="36" height="280" fill="none" stroke="#2e1d10" stroke-width="1.5"/>`);
-  parts.push(`<rect x="19" y="9" width="522" height="282" fill="none" stroke="#2e1d10" stroke-width="2"/>`);
-  return svg(560, 300, parts.join("\n"));
+  // Stitching round each leaf, just inside its walls.
+  for (const [left, right] of [[-25.75, -2.25], [2.25, 25.75]] as const) {
+    parts.push(
+      `<rect x="${x(left)}" y="${z(-20.25)}" width="${x(right) - x(left)}" height="${z(20.25) - z(-20.25)}" rx="12" ` +
+        `fill="none" stroke="#c9b88f" stroke-opacity=".55" stroke-width="3" stroke-dasharray="14 9"/>`,
+    );
+  }
+  parts.push(`<rect width="${w}" height="${d}" filter="url(#hide)"/>`);
+  return svg(w, d, parts.join("\n"));
 }
+
+/** The top of the bar, 3.7 by 41.6 cm: the two leaves' edges, meeting in the middle. */
+export function backgammonBar(): string {
+  const [w, d] = [148, 1664];
+  return svg(
+    w,
+    d,
+    `<filter id="wood" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency=".12 .006" numOctaves="3" seed="4"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .02  1.3 0 0 0 -.42"/>\n` +
+      `</filter>\n` +
+      `<rect width="${w}" height="${d}" fill="#6b4328"/>\n` +
+      `<rect width="${w}" height="${d}" filter="url(#wood)"/>\n` +
+      `<rect x="${w / 2 - 2}" width="4" height="${d}" fill="#21130a"/>`,
+  );
+}
+
+/** The top of the doubling cube, showing `n`. */
+export function doublingCube(n: number): string {
+  const size = n < 10 ? 150 : 124;
+  return svg(
+    200,
+    200,
+    `<rect width="200" height="200" fill="#efe6d2"/>\n` +
+      `<rect x="14" y="14" width="172" height="172" rx="26" fill="none" stroke="#8c3b34" stroke-width="7"/>\n` +
+      `<text x="100" y="${100 + size * 0.34}" font-size="${size}" text-anchor="middle" ${SERIF} font-weight="bold" fill="#2a2320">${n}</text>`,
+  );
+}
+
+const CUBE = [2, 4, 8, 16, 32, 64] as const;
 
 // ---------------------------------------------------------------- hexbugs
 
@@ -939,7 +995,11 @@ export function art(): Record<string, Record<string, string>> {
     "crazy-eights": cards,
     chess: { "board.svg": chessBoard() },
     checkers: { "board.svg": checkersBoard() },
-    backgammon: { "board.svg": backgammonBoard() },
+    backgammon: {
+      "board.svg": backgammonBoard(),
+      "bar.svg": backgammonBar(),
+      ...Object.fromEntries(CUBE.map((n) => [`cube-${n}.svg`, doublingCube(n)])),
+    },
     hex: hexArt(),
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
