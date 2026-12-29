@@ -25,13 +25,46 @@ export interface Shown {
   text?: string | undefined;
 }
 
+// Cache for shapes/surfaces that were already built but can be shared
+// E.g. cards. We don't need many different instances of a card in GPU memory,
+// even if we have several of them in-game, so this helps performance
+//
+// Each table has its own cache, since three.js links surfaces to the
+// table that drew them, so one cache for all would keep old tables in memory
+const caches = new WeakMap<Art, Map<string, THREE.BufferGeometry | THREE.Material>>();
+
+// Looks up `key` in the table's cache. If it isn't there yet, creates it and saves it for next time
+function getOrCreate<T extends THREE.BufferGeometry | THREE.Material>(art: Art, key: string, create: () => T): T {
+  let cache = caches.get(art);
+  if (!cache) {
+    cache = new Map();
+    caches.set(art, cache);
+  }
+
+  const existing = cache.get(key) as T | undefined;
+  if (existing) return existing;
+
+  const created = create();
+  cache.set(key, created);
+  return created;
+}
+
+// A surface that takes in a light
+const surface = (art: Art, look: THREE.MeshStandardMaterialParameters) =>
+  getOrCreate(art, `lit ${sayLook(look)}`, () => new THREE.MeshStandardMaterial(look));
+
+// A surface that looks the same in any light
+const unlit = (art: Art, look: THREE.MeshBasicMaterialParameters) =>
+  getOrCreate(art, `unlit ${sayLook(look)}`, () => new THREE.MeshBasicMaterial(look));
+
+const sayLook = ({ map, ...rest }: THREE.MeshBasicMaterialParameters) => `${map?.uuid} ${JSON.stringify(rest)}`;
+
 /**
  * How rough each kind of thing is says how clearly the room shows in it: pieces
  * and dice are a bit polished, cards aren't. What has a picture or signs to read
  * is rougher than it might be, or from a low angle a window's reflection hides them.
  */
-const material = (color: THREE.ColorRepresentation, roughness = 0.6) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
+const plain = (art: Art, color: string, roughness = 0.6) => surface(art, { color, roughness, metalness: 0.05 });
 
 /** How many times as wide as it's high the line written on a card may be. */
 const LINE = 4.6;
@@ -49,7 +82,7 @@ function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown,
   const thick = a.thickness ?? 0.04;
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({
+    surface(art, {
       map: proto ? (art.card(a.sheet, a.index) ?? cardFace(proto, aspect)) : back,
       roughness: a.thickness ? 0.65 : 0.9,
       transparent: true,
@@ -60,22 +93,22 @@ function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown,
   face.position.y = thick / 2 + 0.001;
   const under = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ map: back, roughness: a.thickness ? 0.65 : 0.9, transparent: true, alphaTest: 0.5 }),
+    surface(art, { map: back, roughness: a.thickness ? 0.65 : 0.9, transparent: true, alphaTest: 0.5 }),
   );
   under.rotation.x = Math.PI / 2;
   under.position.y = -thick / 2 - 0.001;
   // Thinner than the faces are apart, so that from afar they don't fight its top
   // and bottom: closer than about 0.01, the depth buffer can't tell them apart.
   const edge = a.thickness
-    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), material("#f3f1ea", 0.65))
-    : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
+    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), plain(art, "#f3f1ea", 0.65))
+    : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), plain(art, "#f3f1ea", 0.9));
   group.add(face, under, edge);
   const line = text ? art.written(text, a.ink ?? "#26221d", LINE) : null;
   if (line) {
     const wide = w * 0.88;
     const words = new THREE.Mesh(
       new THREE.PlaneGeometry(wide, wide / LINE),
-      new THREE.MeshStandardMaterial({ map: line, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      surface(art, { map: line, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     );
     words.rotation.x = -Math.PI / 2;
     words.position.y = thick / 2 + 0.01;
@@ -90,19 +123,19 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   const color = a.color ?? "#999";
   const group = new THREE.Group();
   const top = a.image ? art.image(a.image) : null;
-  const side = material(color, 0.52);
+  const side = plain(art, color, 0.52);
   // Its image on top, if it has one; then it needs no ring.
-  const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.65 }), side] : side;
+  const faces = top ? [side, surface(art, { map: top, roughness: 0.65 }), side] : side;
   const geometry = new THREE.CylinderGeometry(r, r, a.height, a.sides ?? 40);
   if (top) upright(geometry, r);
   const body = new THREE.Mesh(geometry, faces);
   group.add(body);
-  if (!a.sides) group.add(...rimLines(r, a.height, color));
+  if (!a.sides) group.add(...rimLines(r, a.height, color, art));
   if (top) return group;
   // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(r * 0.62, r * 0.06, 8, 40),
-    material(state === "king" ? "#d8b13a" : isDark(color) ? "#444" : "#ccc", 0.28),
+    plain(art, state === "king" ? "#d8b13a" : isDark(color) ? "#444" : "#ccc", 0.28),
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = a.height / 2;
@@ -111,7 +144,7 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
 }
 
 /** Thin dark lines round a chip's top and bottom edges, just proud of it so they don't fight. */
-function rimLines(r: number, height: number, color: THREE.ColorRepresentation): THREE.Mesh[] {
+function rimLines(r: number, height: number, color: string, art: Art): THREE.Mesh[] {
   const width = Math.min(r * 0.03, height * 0.15);
   const out = 0.012;
   const y = height / 2;
@@ -122,7 +155,7 @@ function rimLines(r: number, height: number, color: THREE.ColorRepresentation): 
     new THREE.Vector2(r - width, y + out),
   ];
   // Unlit: under the light the top one would shine as bright as the chip, and the bottom one go black.
-  const dark = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.2) });
+  const dark = unlit(art, { color: new THREE.Color(color).multiplyScalar(0.2) });
   const top = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), dark);
   const bottom = top.clone();
   bottom.rotation.x = Math.PI;
@@ -146,6 +179,9 @@ function upright(geometry: THREE.CylinderGeometry, r: number) {
     uv.setXY(v, position.getX(v) / (2 * r) + 0.5, -position.getZ(v) / (2 * r) + 0.5);
   }
   uv.needsUpdate = true;
+  // Sharing goes by a shape's name and size. Without a name of its own, this could be
+  // swapped for a plain cylinder of the same size, and its image would show sideways.
+  geometry.name = "upright";
 }
 
 /** Which face of a d6 points up: +y is 1, and the opposite sides add up to 7. */
@@ -164,13 +200,13 @@ export function faceUp(a: Appearance, value: number | null): THREE.Quaternion | 
   return turn ? new THREE.Quaternion().setFromEuler(turn) : null;
 }
 
-function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): THREE.Object3D {
+function die(a: Extract<Appearance, { shape: "die" }>, value: number | null, art: Art): THREE.Object3D {
   const color = a.color ?? "#f5f2ea";
   const group = new THREE.Group();
   if (a.sides === 6) {
     // BoxGeometry's faces: +x, -x, +y, -y, +z, -z.
     const faces = [2, 5, 1, 6, 3, 4].map(
-      (n) => new THREE.MeshStandardMaterial({ map: dieFace(n, color), roughness: 0.3 }),
+      (n) => surface(art, { map: dieFace(n, color), roughness: 0.3 }),
     );
     const cube = new THREE.Mesh(new RoundedBoxGeometry(a.size, a.size, a.size, 4, a.size * 0.12), faces);
     cube.rotation.copy(UP[value ?? 1]!);
@@ -186,11 +222,11 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
         : a.sides === 12
           ? new THREE.DodecahedronGeometry(r)
           : new THREE.IcosahedronGeometry(r);
-  group.add(new THREE.Mesh(geometry, material(color, 0.3)));
+  group.add(new THREE.Mesh(geometry, plain(art, color, 0.3)));
   if (value !== null) {
     const top = new THREE.Mesh(
       new THREE.PlaneGeometry(r, r),
-      new THREE.MeshBasicMaterial({ map: dieFace(value, color), transparent: true }),
+      unlit(art, { map: dieFace(value, color), transparent: true }),
     );
     top.rotation.x = -Math.PI / 2;
     top.position.y = r * 0.95;
@@ -206,9 +242,9 @@ function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Obje
     // Where the image is transparent there's a hole, and what's in it shows.
     const image = art.image(a.image);
     const face = image
-      ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.4, alphaTest: 0.5, side: THREE.DoubleSide })
-      : material("#a8794c", 0.7);
-    const edge = material(a.color ?? "#6b4426", 0.7);
+      ? surface(art, { map: image, roughness: 0.4, alphaTest: 0.5, side: THREE.DoubleSide })
+      : plain(art, "#a8794c", 0.7);
+    const edge = plain(art, a.color ?? "#6b4426", 0.7);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, d, a.thickness), [edge, edge, edge, edge, face, face]);
     mesh.position.y = d / 2;
     const group = new THREE.Group();
@@ -217,11 +253,11 @@ function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Obje
   }
   // Its image is its top, the top of the image toward -Z.
   const image = art.image(a.image);
-  const edge = material(a.color ?? "#6b4426", 0.7);
+  const edge = plain(art, a.color ?? "#6b4426", 0.7);
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, a.thickness, d), [
     edge,
     edge,
-    image ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.75 }) : material("#a8794c", 0.7),
+    image ? surface(art, { map: image, roughness: 0.75 }) : plain(art, "#a8794c", 0.7),
     edge,
     edge,
     edge,
@@ -243,11 +279,11 @@ const PROFILES: Record<string, [number, number][]> = {
   king: [[0, 0], [1.8, 0], [1.8, 0.4], [1.4, 0.65], [0.8, 1.6], [0.65, 3.9], [1.2, 4.1], [0.85, 4.3], [1.15, 5.1], [0, 5.1]],
 };
 
-function model(name: string, scale: number): THREE.Object3D {
+function model(name: string, scale: number, art: Art): THREE.Object3D {
   const lower = name.toLowerCase();
   const kind = Object.keys(PROFILES).find((k) => lower.includes(k));
   const color = lower.includes("black") ? "#2a2724" : lower.includes("white") ? "#ece4d2" : "#b89a6a";
-  const paint = material(color, 0.3);
+  const paint = plain(art, color, 0.3);
   const group = new THREE.Group();
   if (!kind) {
     group.add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 3, 24), paint));
@@ -309,7 +345,7 @@ export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
       object = token(a, shown.state, art);
       break;
     case "die":
-      object = die(a, shown.value);
+      object = die(a, shown.value, art);
       break;
     case "board":
       object = board(a, art);
@@ -322,7 +358,7 @@ export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
       // A pack's model is in metres, as glTF has it, and the table is in cm.
       const loaded = art.model(a.model);
       if (loaded) loaded.scale.setScalar(scale * 100);
-      const piece = loaded ?? model(a.model, scale);
+      const piece = loaded ?? model(a.model, scale, art);
       piece.position.y = -2.5 * scale;
       object.add(piece);
       break;
@@ -330,6 +366,9 @@ export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
   }
   object.traverse((o) => {
     if (o instanceof THREE.Mesh) {
+      // (A pack's own models have no parameters, and share their shapes already.)
+      const { type, name, parameters } = o.geometry;
+      if (parameters) o.geometry = getOrCreate(art, `${type} ${name} ${JSON.stringify(parameters)}`, () => o.geometry);
       // What's written on something has its shadow already.
       o.castShadow = !o.renderOrder;
       o.receiveShadow = true;
