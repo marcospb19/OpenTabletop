@@ -33,14 +33,16 @@ import { renames } from "../lib/renames";
 import type { Cell, ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
 import { wayBetween } from "../lib/walk";
 import { Assets } from "./assets";
+import { Contacts, type Footprint, footprint } from "./contacts";
 import { Dropper } from "./dropper";
 import { Falls } from "./falls";
 import { Flights } from "./flights";
 import { Frames } from "./frames";
 import { Ghosts } from "./ghosts";
+import { Lamps } from "./lamps";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { surround } from "./surroundings";
-import { type TableArt, drawTable, light, shineFrom } from "./tableArt";
+import { type TableArt, drawTable } from "./tableArt";
 import { build, faceUp } from "./things";
 import { Walks } from "./walks";
 
@@ -88,7 +90,7 @@ export interface Probe {
   markers: { location: Location; at: PagePoint }[];
   /** Whether something is at hand to let fall, and the cell it would land in from where the pointer is. */
   drop: { ready: boolean; over: Location | null };
-  /** How far round the table the sun is from the camera, in degrees. */
+  /** How far round the table the light on the viewer's own cards is from the camera, in degrees. */
   sun: number;
   /** How many times the table has been drawn. */
   drawn: number;
@@ -145,7 +147,8 @@ export class TableScene {
   readonly #things = new THREE.Group();
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
-  readonly #sun: THREE.DirectionalLight;
+  readonly #lamps: Lamps;
+  readonly #contacts = new Contacts();
   readonly #unsurround: () => void;
   readonly #ray = new THREE.Raycaster();
   readonly #frames = new Frames((dt) => this.#animate(dt));
@@ -222,7 +225,7 @@ export class TableScene {
     this.#renderer = new THREE.WebGLRenderer({ antialias: true });
     this.#renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.#renderer.shadowMap.enabled = true;
-    this.#renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.#renderer.shadowMap.type = THREE.PCFShadowMap;
     this.#renderer.toneMapping = THREE.ACESFilmicToneMapping;
     container.append(this.#renderer.domElement);
     this.#renderer.domElement.style.display = "block";
@@ -238,9 +241,9 @@ export class TableScene {
     this.#controls.addEventListener("change", this.#wake);
 
     this.#scene.background = new THREE.Color("#0d2619");
-    this.#scene.add(this.#things, this.#markers, this.#ghosts.group);
+    this.#scene.add(this.#things, this.#contacts.group, this.#markers, this.#ghosts.group);
     this.#unsurround = surround(this.#renderer, this.#scene);
-    this.#sun = light(this.#scene, this.#layout);
+    this.#lamps = new Lamps(this.#scene, this.#layout);
     this.#art = drawTable(this.#scene, this.#layout);
     this.#look(null);
 
@@ -278,6 +281,8 @@ export class TableScene {
     this.#unsurround();
     this.#art.dispose();
     this.#ghosts.dispose();
+    this.#contacts.dispose();
+    this.#lamps.dispose();
     this.#box?.drawn?.remove();
     this.#renderer.dispose();
     this.#renderer.domElement.remove();
@@ -285,11 +290,11 @@ export class TableScene {
 
   // ---------------------------------------------------------------- the camera
 
-  /** Puts the camera behind a seat (or the first one, to watch), and the sun with it. */
+  /** Puts the camera behind a seat (or the first one, to watch), and the lamps with it. */
   #look(seat: string | null) {
     const side = this.#layout.seatSide(seat);
     for (const label of this.#art.labels) label.rotation.y = yawOf(side);
-    shineFrom(this.#sun, this.#layout, side);
+    this.#lamps.shineFor(side);
     const { position, target } = this.#framing(seat);
     this.#glide = null;
     this.#camera.position.set(...position);
@@ -544,6 +549,7 @@ export class TableScene {
     const root = new THREE.Group();
     root.add(build(this.#lookOf(object), object.proto, object.state, this.#shownValue(object), this.#assets));
     root.userData.alias = object.id;
+    root.userData.footprint = footprint(root, this.#lookOf(object));
     if (from) {
       root.position.copy(from.position);
       root.quaternion.copy(from.quaternion);
@@ -603,9 +609,13 @@ export class TableScene {
     if (this.#controls.update() || this.#glide) moving = true;
     this.#camera.near = nearest(this.#camera.position.length(), this.#layout);
     this.#camera.updateProjectionMatrix();
+    for (const { root } of this.#items.values()) this.#contacts.add(root, root.userData.footprint as Footprint, this.#floor);
+    this.#contacts.draw();
     this.#renderer.render(this.#scene, this.#camera);
     return moving;
   }
+
+  readonly #floor = (x: number, z: number) => this.#layout.floor(x, z);
 
   // ---------------------------------------------------------------- what's under the pointer
 
@@ -680,7 +690,7 @@ export class TableScene {
 
   /** What's on the table and where on the page: browser tests read the table with it. */
   probe(): Probe {
-    const round = ({ position }: THREE.Object3D) => THREE.MathUtils.radToDeg(Math.atan2(position.x, position.z));
+    const round = (position: THREE.Vector3) => THREE.MathUtils.radToDeg(Math.atan2(position.x, position.z));
     return {
       viewer: this.#viewer ?? null,
       selected: this.#selected,
@@ -701,7 +711,7 @@ export class TableScene {
         })),
       ),
       drop: { ready: !!this.#dropper.ready, over: this.#dropper.over },
-      sun: THREE.MathUtils.euclideanModulo(round(this.#sun) - round(this.#camera), 360),
+      sun: THREE.MathUtils.euclideanModulo(round(this.#lamps.behind) - round(this.#camera.position), 360),
       drawn: this.#frames.drawn,
     };
   }

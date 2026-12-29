@@ -65,7 +65,7 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   const color = a.color ?? "#999";
   const group = new THREE.Group();
   const top = a.image ? art.image(a.image) : null;
-  const side = material(color, 0.38);
+  const side = material(color, 0.52);
   // Its image on top, if it has one; then it needs no ring.
   const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.65 }), side] : side;
   const geometry = new THREE.CylinderGeometry(r, r, a.height, a.sides ?? 40);

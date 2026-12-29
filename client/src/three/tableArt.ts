@@ -1,6 +1,6 @@
-// The table itself, drawn once: its light, the cloth, and the pack's zones on it
-// (cells, points, piles, areas), with each seat's name at its edge. Nothing here
-// moves, except the zone names and the sun, which the scene turns to whoever is looking.
+// The table itself, drawn once: the cloth, and the pack's zones on it (cells,
+// points, piles, areas), with each seat's name at its edge. Nothing here moves,
+// except the zone names, which the scene turns to whoever is looking.
 
 import * as THREE from "three";
 import { type Layout, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
@@ -18,40 +18,19 @@ export interface TableArt {
   dispose(): void;
 }
 
-/** A sun that casts shadows across the whole table, for `shineFrom` to place. The rest of the light comes from the room (`surroundings`). */
-export function light(scene: THREE.Scene, layout: Layout): THREE.DirectionalLight {
-  const sun = new THREE.DirectionalLight("#fff4e0", 2.2);
-  const r = layout.handDistance + 15;
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
-  sun.shadow.bias = -0.0005;
-  scene.add(sun);
-  return sun;
-}
-
-/**
- * Puts the sun behind the seat at `side`, over its right shoulder: it lights the
- * cards that player holds up. Everyone's own table is drawn for them alone, so
- * it's behind every player at once.
- */
-export function shineFrom(sun: THREE.DirectionalLight, layout: Layout, side: number) {
-  const r = layout.handDistance + 15;
-  const [x, z] = turn([r * 0.4, r * 0.7], side);
-  sun.position.set(x, r * 1.6, z);
-}
-
 /** The cloth, and every zone drawn on it. */
 export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   const manifest = layout.manifest;
   const size = layout.edge * 2;
   const cloth = felt(size);
+  // Lit from the side, its fuzz glows more than it does lit from behind the viewer.
+  cloth.sheenColor.set("#2c4a3a");
   const art: TableArt = { labels: [], marks: [], ownCells: [], dispose: () => cloth.dispose() };
   const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);
   table.position.y = -1;
   table.receiveShadow = true;
   scene.add(table);
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(size + 6, 4, size + 6), new THREE.MeshStandardMaterial({ color: "#4a2e1b", roughness: 0.6 }));
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(size + 6, 4, size + 6), new THREE.MeshStandardMaterial({ color: "#4a2e1b", roughness: 0.8 }));
   rim.position.y = -2.2;
   scene.add(rim);
 
