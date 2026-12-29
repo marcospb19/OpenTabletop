@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Cell } from "../../sdk/src/index.ts";
-import { harness } from "../../sdk/testing/harness.ts";
+import { harness, seededRandom } from "../../sdk/testing/harness.ts";
 import game, { internals } from "./game.ts";
+import { LEVELS, WIDE, choose, type Done, type Level, type Turn } from "./think.ts";
 
 type Seat = "red" | "blue" | "yellow";
 type Kind = "square" | "round";
-type Options = { turnTime?: 60 | 90 | 120 | "none" };
+type Options = { turnTime?: 60 | 90 | 120 | "none"; level?: Level };
 
 const newGame = (seats: Seat[] = ["red", "blue"], options: Options = {}, seed = 1) => harness(game, { seats, seed, options });
 type H = ReturnType<typeof newGame>;
@@ -530,5 +531,196 @@ test("resigning while pieces are being placed: the others place theirs", () => {
     assert.equal(h.state.phase, "move");
     assert.equal(h.table.objects({ zone: "board" }).length, 4);
     assert.ok(h.state.order.length === 2 && !h.state.order.includes(seat));
+  }
+});
+
+// ---------------------------------------------------------------- the computer
+
+const LEVEL_NAMES = ["easy", "medium", "hard"] as const;
+
+// Squares and walls as think.ts numbers them.
+const square = (name: string) => at(name).col + at(name).row * WIDE;
+const wallNumber = (a: string, b: string) => 2 * Math.min(square(a), square(b)) + (at(a).row === at(b).row ? 0 : 1);
+
+/**
+ * The turn a level takes in a position, as player 0 of two, or of three if a
+ * third has pieces: never a slip. With `moved`, the move is made, and this is the wall.
+ */
+function turnOf(level: Level, pieces: [player: number, kind: Kind, square: string][], built: [string, string][], moved: string | null = null, seed = 1): Turn {
+  const players = Math.max(...pieces.map(([p]) => p)) + 1;
+  const seen = {
+    pieces: pieces.map(([owner, kind, name]) => ({ owner, round: kind === "round", at: square(name) })),
+    walls: built.map(([a, b]) => wallNumber(a, b)),
+    breaks: new Array<number>(players).fill(players > 2 ? 1 : 0),
+  };
+  const done: Done = { moved: moved === null ? null : square(moved), breaking: false, choices: [] };
+  return choose(seen, 0, done, { ...LEVELS[level][players - 2]!, slips: 0 }, seededRandom(seed))!;
+}
+
+/** A wall across the board between rows 3 and 4, but for the last square: 21 squares on one side, 28 on the other. */
+const across = ["A", "B", "C", "D", "E", "F"].map((c): [string, string] => [`${c}3`, `${c}4`]);
+
+test("the computer ends the game when that wins it, and not when that loses it", () => {
+  for (const level of LEVEL_NAMES) {
+    for (let seed = 1; seed <= 4; seed++) {
+      // On the larger side: to G4, and the last wall.
+      const wins = turnOf(level, [[0, "square", "F4"], [0, "round", "B6"], [1, "square", "D2"], [1, "round", "B1"]], across, null, seed);
+      assert.deepEqual([wins.from, wins.to, wins.wall], [square("F4"), square("G4"), wallNumber("G4", "G3")], level);
+      // On the smaller side, the same wall would lose.
+      const loses = turnOf(level, [[0, "square", "F3"], [0, "round", "B1"], [1, "square", "D5"], [1, "round", "B6"]], across, null, seed);
+      assert.notEqual(loses.wall, wallNumber("G4", "G3"), level);
+    }
+  }
+});
+
+test("the computer's wall goes with its move: it doesn't wall itself in", () => {
+  // Its □ has gone to A2, and can build toward B2 or toward A1. The first shuts it in with A1.
+  const pieces: [number, Kind, string][] = [[0, "square", "A2"], [0, "round", "E5"], [1, "square", "D4"], [1, "round", "F2"]];
+  for (const level of LEVEL_NAMES) {
+    for (let seed = 1; seed <= 4; seed++) {
+      assert.equal(turnOf(level, pieces, [["A2", "A3"], ["A1", "B1"]], "A2", seed).wall, wallNumber("A2", "A1"), level);
+    }
+  }
+});
+
+/** The computer does whatever is left of a turn. What it did, a step at a time. */
+function finishTurn(h: H) {
+  const seat = h.state.turn;
+  const did: string[] = [];
+  for (let building = false; !building && !h.result; ) {
+    building = h.state.phase === "build";
+    const step = h.bot(seat);
+    assert.ok(step && (step.kind === "move" || step.kind === "button"), `${seat} has nothing to do`);
+    ok(step.kind === "move" ? h.move(seat, step.object, step.to) : h.press(seat, step.button));
+    did.push(step.kind === "move" ? (building ? "build" : "move") : step.button.replace(/:.*/, ""));
+  }
+  return did;
+}
+
+/** A turn by hand, so that the next one is the computer's to take. */
+const after = (h: H, from: string, to: string, beside: string) => {
+  ok(move(h, from, to));
+  ok(build(h, to, beside));
+  return h;
+};
+
+test("with three, the computer breaks a wall when it pays: first the button, then the move", () => {
+  for (const level of ["medium", "hard"] as const) {
+    // Red's □ is in a room of two squares, and its ○ shut in; the others have the rest of the board.
+    const h = position(
+      [["red", "square", "A1"], ["red", "round", "G7"], ["blue", "square", "F4"], ["blue", "round", "F2"], ["yellow", "square", "E6"], ["yellow", "round", "G4"]],
+      [["A1", "B1"], ["A2", "B2"], ["A2", "A3"], ...around("G7")],
+      { seats: ["yellow", "red", "blue"], options: { level } },
+    );
+    after(h, "E6", "E7", "D7");
+    assert.deepEqual(finishTurn(h), ["break", "move", "build"], level);
+    assert.equal(h.state.breaks.red, 0);
+    assert.equal(walls(h), 6, "one broken, one built");
+    assert.equal(h.state.turn, "blue");
+    assert.deepEqual(finishTurn(h), ["move", "build"], "nothing worth breaking for blue");
+  }
+});
+
+test("walled in, the computer breaks a wall without being asked; with one round either corner, it says which", () => {
+  const h = position([["red", "square", "D4"], ["blue", "square", "A1"], ["yellow", "round", "G7"]], around("A1"), three);
+  ok(move(h, "D4", "D5"));
+  ok(build(h, "D5", "D6"));
+  assert.equal(h.state.breaking, true);
+  assert.deepEqual(finishTurn(h), ["move", "build"]);
+  assert.equal(h.state.breaks.blue, 0);
+  assert.equal(h.state.turn, "yellow");
+
+  const corner = position([["red", "round", "D4"], ["blue", "square", "G7"], ["yellow", "square", "A7"]], [["D4", "E4"], ["D3", "E3"]], { seats: ["yellow", "red", "blue"] });
+  after(corner, "A7", "A6", "A5");
+  ok(corner.press("red", "break"));
+  ok(move(corner, "D4", "E3"));
+  assert.deepEqual(finishTurn(corner), ["break", "build"]);
+  assert.equal(walls(corner), 3);
+  assert.equal(corner.state.turn, "blue");
+});
+
+type Player = Level | "anyhow";
+
+/**
+ * Plays a whole game: in each seat a computer, or someone who does anything that's
+ * allowed ("anyhow"). Each level has a table of its own to think at, as the level is
+ * the table's; they're dealt alike and kept the same. `midway` is called once, after
+ * a few turns.
+ */
+function match(seed: number, players: Partial<Record<Seat, Player>>, options: Options = {}, midway?: (tables: H[]) => void): H {
+  const seats = Object.keys(players) as Seat[];
+  const rnd = seededRandom(seed);
+  const tables = new Map<Player, H>();
+  for (const who of Object.values(players)) {
+    if (!tables.has(who)) tables.set(who, newGame(seats, { ...options, level: who === "anyhow" ? "easy" : who }, seed));
+  }
+  const all = [...tables.values()];
+  const first = all[0]!;
+  for (let steps = 0; !first.result; steps++) {
+    assert.ok(steps < 1000, "it never ends");
+    if (steps === 20) midway?.(all);
+    const seat = first.state.turn;
+    const h = tables.get(players[seat]!)!;
+    let step = h.bot(seat);
+    if (players[seat] === "anyhow") {
+      const moves = h.table.objects({ owner: seat }).flatMap((o) => h.hints(seat, o.id).map((to) => ({ kind: "move" as const, object: o.id, to })));
+      step = moves.length ? rnd.pick(moves) : { kind: "button", button: rnd.pick(buttons(h, seat)).id };
+    }
+    assert.ok(step && (step.kind === "move" || step.kind === "button"), `seed ${seed}: ${seat} has nothing to do`);
+    for (const t of all) {
+      const v: { ok: boolean } = step.kind === "move" ? t.move(seat, step.object, step.to) : t.press(seat, step.button);
+      assert.ok(v.ok, `seed ${seed}: ${seat}'s ${JSON.stringify(step)}: ${reason(v)}`);
+    }
+  }
+  return first;
+}
+
+const TWO: Seat[] = ["red", "blue"];
+const THREE: Seat[] = ["red", "blue", "yellow"];
+const seated = (seats: Seat[], one: Seat, who: Player, rest: Player) => Object.fromEntries(seats.map((s) => [s, s === one ? who : rest]));
+const won = (h: H, seat: Seat) => h.result!.winners.length === 1 && h.result!.winners[0] === seat;
+
+test("computers play each other to the end at every level, two and three of them, with a clock or without", () => {
+  for (const level of LEVEL_NAMES) {
+    for (const seats of [TWO, THREE]) {
+      for (let seed = 1; seed <= 2; seed++) {
+        const h = match(seed, seated(seats, "red", level, level), { turnTime: seed === 1 ? "none" : 90 });
+        assert.match(h.result!.reason, /^Everyone is walled off|^Nobody can move/);
+        for (const seat of seats) assert.equal(h.bot(seat), null, "nothing to do once it's over");
+      }
+    }
+  }
+});
+
+test("when one of three resigns, the computers play on to the end", () => {
+  for (const [seed, quitter] of [[1, "red"], [2, "blue"], [3, "yellow"]] as const) {
+    const h = match(seed, seated(THREE, "red", "medium", "medium"), {}, (tables) => tables.forEach((t) => resign(t, quitter)));
+    assert.deepEqual(h.state.resigned, [quitter]);
+    assert.ok(!h.result!.winners.includes(quitter));
+  }
+});
+
+test("every level beats someone who does anything that's allowed, in any seat", () => {
+  for (const level of LEVEL_NAMES) {
+    for (const seats of [TWO, THREE]) {
+      for (const seat of seats) assert.ok(won(match(7, seated(seats, seat, level, "anyhow")), seat), `${level} as ${seat} of ${seats.length}`);
+    }
+  }
+});
+
+test("of two, each level mostly beats the one below it, in either seat", () => {
+  for (const [better, worse] of [["medium", "easy"], ["hard", "medium"]] as const) {
+    let wins = 0;
+    // Who goes first is drawn, so the seeds see to that.
+    for (let seed = 1; seed <= 5; seed++) for (const seat of TWO) if (won(match(seed, seated(TWO, seat, better, worse)), seat)) wins++;
+    assert.ok(wins >= 8, `${better} won ${wins} of 10 against ${worse}`);
+  }
+});
+
+test("of three, a level against two of the one below wins half the time, where a third would be its share", () => {
+  for (const [better, worse] of [["medium", "easy"], ["hard", "medium"]] as const) {
+    let wins = 0;
+    for (let seed = 1; seed <= 8; seed++) for (const seat of THREE) if (won(match(seed, seated(THREE, seat, better, worse)), seat)) wins++;
+    assert.ok(wins >= 12, `${better} won ${wins} of 24 against two at ${worse}`);
   }
 });
