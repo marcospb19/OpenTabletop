@@ -15,7 +15,7 @@ const SOFT = 0.28;
 const GRAINY = 4;
 
 /** Where the lamp hangs, in parts of the table's reach: to the right, up, and toward the viewer. */
-const LAMP = { right: -0.95, up: 1.4, back: 0.4 };
+const LAMP = { right: -1.15, up: 1.25, back: 0.7 };
 /** How far from under it its pool goes, over how high it hangs. */
 const POOL = 0.8;
 
@@ -24,10 +24,10 @@ export class Lamps {
    * The lamp. It lights a pool in the middle of the table that fades toward the
    * edges, and it alone casts shadows. It hangs far to the left of whoever is
    * looking: things have a bright and a dark side, and their shadows lie beside them,
-   * where one sees them. And a little on this side of the table: beyond it, it would
-   * mirror in the tops of black pieces, which then look white.
+   * where one sees them. And low, and well on this side of the table: higher or further
+   * off, it mirrors in the tops of black pieces near the viewer, which then look grey.
    */
-  readonly #lamp = new THREE.SpotLight("#ffefdb", 3.1);
+  readonly #lamp = new THREE.SpotLight("#ffefdb", 2.8);
   /**
    * Over the viewer's right shoulder, and low: it's for the cards they hold up, which
    * the lamp only grazes. What lies flat gets little of it.
