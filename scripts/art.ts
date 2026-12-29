@@ -1042,6 +1042,97 @@ function doubleMeaningArt(): Record<string, string> {
   };
 }
 
+// ---------------------------------------------------------------- Borrowed Words
+
+/** The four books' cloth, and a darker one for their spines. */
+const CLOTH = [
+  ["#8e2f35", "#6d2228"],
+  ["#2b5d86", "#1f4666"],
+  ["#3f6f45", "#2e5434"],
+  ["#a06a1c", "#7d5113"],
+] as const;
+
+/** A star with five points, `r` from its middle to each. */
+const star = (x: number, y: number, r: number, fill: string) => {
+  const at = Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const out = i % 2 ? r * 0.44 : r;
+    return `${(x + Math.cos(a) * out).toFixed(1)},${(y + Math.sin(a) * out).toFixed(1)}`;
+  });
+  return `<polygon points="${at.join(" ")}" fill="${fill}"/>`;
+};
+
+/**
+ * Borrowed Words' tiles, 7.7 by 5.5 cm at 100 to the centimetre, without the word;
+ * the four books, 9.6 by 7.4, as they are and with the ribbon of whoever's it is; the
+ * same to choose from, 19.6 by 8.5 at 50: as they are, chosen, what a clue was for,
+ * and what it wasn't; and a desk, 44 by 55.4, at 50 to the
+ * centimetre: a place for the books, a ruled sheet for a clue, and a tray for tiles.
+ */
+function borrowedWordsArt(): Record<string, string> {
+  const at = (x: number, y: number, body: string) => `<g transform="translate(${x} ${y})">${body}</g>`;
+  const box = (x: number, y: number, w: number, h: number, r: number, look: string) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${look}/>`;
+
+  const [w, h] = [770, 550];
+  const tile = box(0, 0, w, h, 34, 'fill="#fbf7ec"') + box(16, 16, w - 32, h - 32, 24, 'fill="none" stroke="#dccfb2" stroke-width="7"');
+  const back =
+    box(0, 0, w, h, 34, 'fill="#b99c6b"') +
+    box(28, 28, w - 56, h - 56, 22, 'fill="none" stroke="#d9c398" stroke-width="9"') +
+    [0.36, 0.5, 0.64].map((part, i) => `<path d="M${[250, 210, 290][i]},${h * part} H${[520, 560, 480][i]}" stroke="#d9c398" stroke-width="16" stroke-linecap="round"/>`).join("");
+
+  const GOLD = "#f3cd62";
+  const FADED = ["#cfc6b4", "#b9af9b"] as const;
+  /** A book's cover: its spine, and lines over and under the title. */
+  const cover = (w: number, h: number, [cloth, spine]: readonly [string, string], line: string) =>
+    box(0, 0, w, h, 26, `fill="${cloth}"`) +
+    `<path d="M26,0 H46 V${h} H26 A26,26 0 0 1 0,${h - 26} V26 A26,26 0 0 1 26,0 Z" fill="${spine}"/>` +
+    [70, 92, h - 92, h - 70].map((y) => `<path d="M90,${y} H${w - 44}" stroke="${line}" stroke-width="7"/>`).join("");
+  const edge = (w: number, h: number) => box(13, 13, w - 26, h - 26, 18, `fill="none" stroke="${GOLD}" stroke-width="26"`);
+  const LINE = "#e9d9b0";
+
+  const [bw, bh] = [960, 740];
+  const ribbon = `<path d="M${bw - 206},0 h110 v214 l-55,-50 l-55,50 Z" fill="${GOLD}"/>`;
+  const books = [0, 1].flatMap((mine) => CLOTH.map((cloth, n) => at(n * bw, mine * bh, cover(bw, bh, cloth, LINE) + (mine ? edge(bw, bh) + ribbon : ""))));
+
+  const [cw, ch] = [980, 425];
+  const choice = (n: number, look: "plain" | "chosen" | "right" | "wrong") => {
+    const cloth = CLOTH[n]!;
+    const [fill, spine] = look === "wrong" ? FADED : cloth;
+    return (
+      box(0, 0, cw, ch, 20, `fill="${fill}"`) +
+      `<path d="M20,0 H34 V${ch} H20 A20,20 0 0 1 0,${ch - 20} V20 A20,20 0 0 1 20,0 Z" fill="${spine}"/>` +
+      [34, 46, ch - 46, ch - 34].map((y) => `<path d="M60,${y} H${cw - 26}" stroke="${look === "wrong" ? FADED[1] : LINE}" stroke-width="4"/>`).join("") +
+      (look === "chosen" || look === "right" ? box(9, 9, cw - 18, ch - 18, 14, `fill="none" stroke="${GOLD}" stroke-width="18"`) : "") +
+      (look === "right" ? [-1, 0, 1].map((i) => star(cw / 2 + i * 84, 78, i ? 27 : 36, GOLD)).join("") : "")
+    );
+  };
+  type Look = Parameters<typeof choice>[1];
+  const four = (...looks: Look[]) => svg(cw * 4, ch * 2, looks.flatMap((look, r) => [0, 1, 2, 3].map((n) => at(n * cw, r * ch, choice(n, look)))).join("\n"));
+
+  // The desk: a tile's line is 6 cm, and the middle of the lines is 4.2 below the desk's.
+  const [dw, dh] = [2200, 2770];
+  const bottom = (27.7 + 4.2 + 22) * 50;
+  const [tray, sheet] = [18 * 50, 24 * 50];
+  const lines = [1, 2, 3].map((i) => `<path d="M130,${bottom - tray - 100 - sheet + i * 300} H${dw - 130}" stroke="#9c8660" stroke-width="5"/>`).join("");
+  const desk =
+    box(0, 0, dw, dh, 70, 'fill="#4a3324"') +
+    box(22, 22, dw - 44, dh - 44, 54, 'fill="none" stroke="#7a583d" stroke-width="8"') +
+    // The sheet.
+    box(70, bottom - tray - 100 - sheet - 20, dw - 140, sheet + 40, 16, 'fill="#b9a47c"') +
+    lines +
+    // The tray.
+    box(70, bottom - tray - 20, dw - 140, tray + 40, 36, 'fill="#33221a"') +
+    box(84, bottom - tray - 6, dw - 168, tray + 12, 26, 'fill="none" stroke="#5f432f" stroke-width="6"');
+  return {
+    "tile.svg": svg(w, h, tile),
+    "tile-back.svg": svg(w, h, back),
+    "books.svg": svg(bw * 4, bh * 2, books.join("\n")),
+    "choices.svg": four("plain", "chosen"),
+    "answers.svg": four("right", "wrong"),
+    "desk.svg": svg(dw, dh, desk),
+  };
+}
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -1070,6 +1161,7 @@ export function art(): Record<string, Record<string, string>> {
     "four-in-a-row": fourInARowArt(),
     "four-walls": fourWallsArt(),
     dominoes: dominoesArt(),
+    "borrowed-words": borrowedWordsArt(),
     "double-meaning": doubleMeaningArt(),
     "loose-letters": looseLettersArt(),
     fireworks: fireworksArt(),

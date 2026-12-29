@@ -16,7 +16,6 @@ type Thing = {
   pack: string;
   look: Appearance;
   proto?: string | null;
-  state?: string | null;
   value?: number | null;
   at: [number, number, number];
   yaw?: number;
@@ -135,8 +134,7 @@ function things(): Thing[] {
   }
   list.push({
     pack: "org.tabletop.checkers",
-    look: { shape: "token", diameter: 4, height: 0.8, color: "#222" },
-    state: "king",
+    look: { shape: "token", diameter: 4, height: 0.8, color: "#222", ring: "#d8b13a" },
     at: [-15, 0.4, 23],
   });
   return list;
@@ -260,7 +258,7 @@ export class HeroTable {
     this.#contents.clear();
     for (const thing of things()) {
       const art = this.#art.get(thing.pack) ?? NO_ART;
-      const object = build(thing.look, { proto: thing.proto ?? null, state: thing.state ?? null, value: thing.value ?? null }, art);
+      const object = build(thing.look, { proto: thing.proto ?? null, value: thing.value ?? null }, art);
       object.position.set(...thing.at);
       object.rotation.y = thing.yaw ?? 0;
       this.#contents.add(object);

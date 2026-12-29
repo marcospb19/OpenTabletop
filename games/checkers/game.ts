@@ -26,6 +26,9 @@ import { SIZE, choose, named } from "./think.ts";
 
 const CELL = 5;
 
+/** A crowned piece is two high, with a gold ring. */
+const KING = { height: 1.6, ring: "#d8b13a" };
+
 const manifest = defineManifest({
   id: "org.tabletop.checkers",
   name: "Checkers",
@@ -47,12 +50,12 @@ const manifest = defineManifest({
     },
     "black-piece": {
       appearance: { shape: "token", diameter: 4, height: 0.8, color: "#222" },
-      states: { man: {}, king: { height: 1.6 } },
+      states: { man: {}, king: KING },
       physics: false,
     },
     "red-piece": {
       appearance: { shape: "token", diameter: 4, height: 0.8, color: "#c22" },
-      states: { man: {}, king: { height: 1.6 } },
+      states: { man: {}, king: KING },
       physics: false,
     },
   },

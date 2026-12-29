@@ -1,0 +1,960 @@
+{
+  "id": "org.tabletop.borrowed-words",
+  "name": "Borrowed Words",
+  "about": "Plays like Haiclue, a game by Will Leaf.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Red",
+      "color": "#c8372d",
+      "side": 0,
+      "focus": {
+        "at": [
+          -24,
+          25.7
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p2",
+      "name": "Blue",
+      "color": "#2f6fc4",
+      "side": 0,
+      "focus": {
+        "at": [
+          24,
+          25.7
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p3",
+      "name": "Green",
+      "color": "#2f9a55",
+      "side": 0,
+      "focus": {
+        "at": [
+          -72,
+          25.7
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p4",
+      "name": "Yellow",
+      "color": "#e0ac1b",
+      "side": 0,
+      "focus": {
+        "at": [
+          72,
+          25.7
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p5",
+      "name": "Purple",
+      "color": "#8450b8",
+      "side": 0,
+      "focus": {
+        "at": [
+          -24,
+          -33.3
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p6",
+      "name": "Orange",
+      "color": "#e2711d",
+      "side": 0,
+      "focus": {
+        "at": [
+          24,
+          -33.3
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p7",
+      "name": "Pink",
+      "color": "#dd6aa6",
+      "side": 0,
+      "focus": {
+        "at": [
+          -72,
+          -33.3
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    },
+    {
+      "id": "p8",
+      "name": "Teal",
+      "color": "#1d9c9c",
+      "side": 0,
+      "focus": {
+        "at": [
+          72,
+          -33.3
+        ],
+        "size": [
+          44,
+          63
+        ]
+      }
+    }
+  ],
+  "minPlayers": 2,
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "tile": {
+      "kind": "cardSheet",
+      "path": "tile.svg",
+      "cols": 1,
+      "rows": 1,
+      "back": "tile-back"
+    },
+    "tile-back": {
+      "kind": "image",
+      "path": "tile-back.svg"
+    },
+    "books": {
+      "kind": "cardSheet",
+      "path": "books.svg",
+      "cols": 4,
+      "rows": 2,
+      "back": "tile-back"
+    },
+    "choices": {
+      "kind": "cardSheet",
+      "path": "choices.svg",
+      "cols": 4,
+      "rows": 2,
+      "back": "tile-back"
+    },
+    "answers": {
+      "kind": "cardSheet",
+      "path": "answers.svg",
+      "cols": 4,
+      "rows": 2,
+      "back": "tile-back"
+    },
+    "desk": {
+      "kind": "cardSheet",
+      "path": "desk.svg",
+      "cols": 1,
+      "rows": 1,
+      "back": "tile-back"
+    }
+  },
+  "prototypes": {
+    "tile": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.7,
+          5.5
+        ],
+        "sheet": "tile",
+        "index": 0,
+        "thickness": 0.4
+      },
+      "quick": true
+    },
+    "read": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.7,
+          5.5
+        ],
+        "sheet": "tile",
+        "index": 0,
+        "thickness": 0.4
+      },
+      "fixed": true
+    },
+    "book": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          9.6,
+          7.4
+        ],
+        "sheet": "books",
+        "index": 0,
+        "thickness": 0.5
+      },
+      "fixed": true,
+      "states": {
+        "plain-0": {
+          "index": 0,
+          "ink": "#fff8e6"
+        },
+        "plain-1": {
+          "index": 1,
+          "ink": "#fff8e6"
+        },
+        "plain-2": {
+          "index": 2,
+          "ink": "#fff8e6"
+        },
+        "plain-3": {
+          "index": 3,
+          "ink": "#fff8e6"
+        },
+        "mine-0": {
+          "index": 4,
+          "ink": "#fff8e6"
+        },
+        "mine-1": {
+          "index": 5,
+          "ink": "#fff8e6"
+        },
+        "mine-2": {
+          "index": 6,
+          "ink": "#fff8e6"
+        },
+        "mine-3": {
+          "index": 7,
+          "ink": "#fff8e6"
+        }
+      }
+    },
+    "choice": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          19.6,
+          8.5
+        ],
+        "sheet": "choices",
+        "index": 0,
+        "thickness": 0.3
+      },
+      "quick": true,
+      "states": {
+        "plain-0": {
+          "index": 0,
+          "ink": "#fff8e6"
+        },
+        "plain-1": {
+          "index": 1,
+          "ink": "#fff8e6"
+        },
+        "plain-2": {
+          "index": 2,
+          "ink": "#fff8e6"
+        },
+        "plain-3": {
+          "index": 3,
+          "ink": "#fff8e6"
+        },
+        "chosen-0": {
+          "index": 4,
+          "ink": "#fff8e6"
+        },
+        "chosen-1": {
+          "index": 5,
+          "ink": "#fff8e6"
+        },
+        "chosen-2": {
+          "index": 6,
+          "ink": "#fff8e6"
+        },
+        "chosen-3": {
+          "index": 7,
+          "ink": "#fff8e6"
+        }
+      }
+    },
+    "answer": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          19.6,
+          8.5
+        ],
+        "sheet": "answers",
+        "index": 0,
+        "thickness": 0.3
+      },
+      "fixed": true,
+      "states": {
+        "right-0": {
+          "index": 0,
+          "ink": "#fff8e6"
+        },
+        "right-1": {
+          "index": 1,
+          "ink": "#fff8e6"
+        },
+        "right-2": {
+          "index": 2,
+          "ink": "#fff8e6"
+        },
+        "right-3": {
+          "index": 3,
+          "ink": "#fff8e6"
+        },
+        "wrong-0": {
+          "index": 4,
+          "ink": "#857c6b"
+        },
+        "wrong-1": {
+          "index": 5,
+          "ink": "#857c6b"
+        },
+        "wrong-2": {
+          "index": 6,
+          "ink": "#857c6b"
+        },
+        "wrong-3": {
+          "index": 7,
+          "ink": "#857c6b"
+        }
+      }
+    },
+    "desk": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          44,
+          55.4
+        ],
+        "sheet": "desk",
+        "index": 0
+      },
+      "fixed": true
+    },
+    "guess": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 2.1,
+        "height": 0.9
+      },
+      "fixed": true,
+      "states": {
+        "p1": {
+          "color": "#c8372d"
+        },
+        "p2": {
+          "color": "#2f6fc4"
+        },
+        "p3": {
+          "color": "#2f9a55"
+        },
+        "p4": {
+          "color": "#e0ac1b"
+        },
+        "p5": {
+          "color": "#8450b8"
+        },
+        "p6": {
+          "color": "#e2711d"
+        },
+        "p7": {
+          "color": "#dd6aa6"
+        },
+        "p8": {
+          "color": "#1d9c9c"
+        }
+      }
+    }
+  },
+  "zones": {
+    "tiles-p1": {
+      "kind": "grid",
+      "at": [
+        -24,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p2": {
+      "kind": "grid",
+      "at": [
+        24,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p3": {
+      "kind": "grid",
+      "at": [
+        -72,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p4": {
+      "kind": "grid",
+      "at": [
+        72,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p5": {
+      "kind": "grid",
+      "at": [
+        -24,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p6": {
+      "kind": "grid",
+      "at": [
+        24,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p7": {
+      "kind": "grid",
+      "at": [
+        -72,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "tiles-p8": {
+      "kind": "grid",
+      "at": [
+        72,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "clue-p1": {
+      "kind": "grid",
+      "at": [
+        -24,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p2": {
+      "kind": "grid",
+      "at": [
+        24,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p3": {
+      "kind": "grid",
+      "at": [
+        -72,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p4": {
+      "kind": "grid",
+      "at": [
+        72,
+        33.7
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p5": {
+      "kind": "grid",
+      "at": [
+        -24,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p6": {
+      "kind": "grid",
+      "at": [
+        24,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p7": {
+      "kind": "grid",
+      "at": [
+        -72,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "clue-p8": {
+      "kind": "grid",
+      "at": [
+        72,
+        -25.3
+      ],
+      "cols": 21,
+      "rows": 22,
+      "cell": 2,
+      "unmarked": true
+    },
+    "books-p1": {
+      "kind": "grid",
+      "at": [
+        -24,
+        7.100000000000001
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p2": {
+      "kind": "grid",
+      "at": [
+        24,
+        7.100000000000001
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p3": {
+      "kind": "grid",
+      "at": [
+        -72,
+        7.100000000000001
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p4": {
+      "kind": "grid",
+      "at": [
+        72,
+        7.100000000000001
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p5": {
+      "kind": "grid",
+      "at": [
+        -24,
+        -51.9
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p6": {
+      "kind": "grid",
+      "at": [
+        24,
+        -51.9
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p7": {
+      "kind": "grid",
+      "at": [
+        -72,
+        -51.9
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "books-p8": {
+      "kind": "grid",
+      "at": [
+        72,
+        -51.9
+      ],
+      "cols": 4,
+      "rows": 1,
+      "cell": 10.2,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p1": {
+      "kind": "grid",
+      "at": [
+        -24,
+        46.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p2": {
+      "kind": "grid",
+      "at": [
+        24,
+        46.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p3": {
+      "kind": "grid",
+      "at": [
+        -72,
+        46.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p4": {
+      "kind": "grid",
+      "at": [
+        72,
+        46.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p5": {
+      "kind": "grid",
+      "at": [
+        -24,
+        -12.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p6": {
+      "kind": "grid",
+      "at": [
+        24,
+        -12.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p7": {
+      "kind": "grid",
+      "at": [
+        -72,
+        -12.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "choices-p8": {
+      "kind": "grid",
+      "at": [
+        72,
+        -12.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true,
+      "visibility": "owner"
+    },
+    "guesses-p1": {
+      "kind": "grid",
+      "at": [
+        -24,
+        49.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p2": {
+      "kind": "grid",
+      "at": [
+        24,
+        49.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p3": {
+      "kind": "grid",
+      "at": [
+        -72,
+        49.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p4": {
+      "kind": "grid",
+      "at": [
+        72,
+        49.7
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p5": {
+      "kind": "grid",
+      "at": [
+        -24,
+        -9.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p6": {
+      "kind": "grid",
+      "at": [
+        24,
+        -9.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p7": {
+      "kind": "grid",
+      "at": [
+        -72,
+        -9.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "guesses-p8": {
+      "kind": "grid",
+      "at": [
+        72,
+        -9.3
+      ],
+      "cols": 18,
+      "rows": 5,
+      "cell": 2.25,
+      "unmarked": true
+    },
+    "desk-p1": {
+      "kind": "area",
+      "at": [
+        -24,
+        29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p2": {
+      "kind": "area",
+      "at": [
+        24,
+        29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p3": {
+      "kind": "area",
+      "at": [
+        -72,
+        29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p4": {
+      "kind": "area",
+      "at": [
+        72,
+        29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p5": {
+      "kind": "area",
+      "at": [
+        -24,
+        -29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p6": {
+      "kind": "area",
+      "at": [
+        24,
+        -29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p7": {
+      "kind": "area",
+      "at": [
+        -72,
+        -29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    },
+    "desk-p8": {
+      "kind": "area",
+      "at": [
+        72,
+        -29.5
+      ],
+      "size": [
+        44,
+        55.4
+      ],
+      "unmarked": true
+    }
+  }
+}

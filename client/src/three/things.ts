@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Appearance } from "../lib/protocol";
-import { cardBack, cardFace, dieFace, isDark } from "./paint";
+import { cardBack, cardFace, dieFace, isDark } from "./paint.ts";
 
 /** The pack's art, where it has it and it has come in. */
 export interface Art {
@@ -20,7 +20,6 @@ export interface Art {
 /** What there is to an object that shows. */
 export interface Shown {
   proto: string | null;
-  state: string | null;
   value: number | null;
   text?: string | undefined;
 }
@@ -118,7 +117,7 @@ function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown,
   return group;
 }
 
-function token(a: Extract<Appearance, { shape: "token" }>, state: string | null, art: Art): THREE.Object3D {
+function token(a: Extract<Appearance, { shape: "token" }>, art: Art): THREE.Object3D {
   const r = a.diameter / 2;
   const color = a.color ?? "#999";
   const group = new THREE.Group();
@@ -131,11 +130,11 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   const body = new THREE.Mesh(geometry, faces);
   group.add(body);
   if (!a.sides) group.add(...rimLines(r, a.height, color, art));
-  if (top) return group;
-  // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
+  // One with an image has no ring, not even while the image is loading.
+  if (a.image) return group;
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(r * 0.62, r * 0.06, 8, 40),
-    plain(art, state === "king" ? "#d8b13a" : isDark(color) ? "#444" : "#ccc", 0.28),
+    plain(art, a.ring ?? (isDark(color) ? "#444" : "#ccc"), 0.28),
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = a.height / 2;
@@ -334,6 +333,9 @@ function model(name: string, scale: number, art: Art): THREE.Object3D {
 /**
  * An object's look, with its origin at its middle (a board's: the middle of its
  * underside), as the layout places them.
+ *
+ * Its shapes and materials are shared with everything that looks the same, so
+ * don't change or dispose of them: to make one thing look different, give it copies.
  */
 export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
   let object: THREE.Object3D;
@@ -342,7 +344,7 @@ export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
       object = card(a, shown, art);
       break;
     case "token":
-      object = token(a, shown.state, art);
+      object = token(a, art);
       break;
     case "die":
       object = die(a, shown.value, art);

@@ -92,6 +92,8 @@ export type Appearance =
       readonly height: number;
       readonly color?: string;
       readonly image?: string;
+      /** The colour of the ring on top, which one with an `image` doesn't have. Default: grey. */
+      readonly ring?: string;
       /**
        * A tile with this many straight sides instead of a disc. 6 is a hexagon
        * with corners toward ±Z, as the cells of a hex grid are.

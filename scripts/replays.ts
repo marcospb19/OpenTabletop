@@ -77,6 +77,8 @@ export const scenarios: Scenario[] = [
   { name: "ludo-house-rules", pack: "ludo", seed: 8, options: { pieces: 3, enter: "1 or 6", blocks: "on", until: "only one is left" }, steps: 300 },
   { name: "arcana", pack: "arcana", seed: 5, seats: ["p1", "p2"], steps: 200 },
   { name: "arcana-stacking", pack: "arcana", seed: 11, seats: ["p1", "p2", "p3"], options: { stacking: "on", level: "hard" }, steps: 200 },
+  { name: "borrowed-words", pack: "borrowed-words", seed: 8, seats: ["p1", "p2", "p3", "p4"], steps: 300 },
+  { name: "borrowed-words-two", pack: "borrowed-words", seed: 2, seats: ["p1", "p2"], steps: 300 },
   { name: "double-meaning", pack: "double-meaning", seed: 1, steps: 200 },
   { name: "double-meaning-four", pack: "double-meaning", seed: 2, seats: ["red-clue", "blue-clue", "red-1", "blue-1"], steps: 150 },
   { name: "fireworks", pack: "fireworks", seed: 4, seats: ["p1", "p2"], steps: 200 },

@@ -235,6 +235,7 @@ var pack = (() => {
 
   // games/checkers/game.ts
   var CELL = 5;
+  var KING2 = { height: 1.6, ring: "#d8b13a" };
   var manifest = defineManifest({
     id: "org.tabletop.checkers",
     name: "Checkers",
@@ -256,12 +257,12 @@ var pack = (() => {
       },
       "black-piece": {
         appearance: { shape: "token", diameter: 4, height: 0.8, color: "#222" },
-        states: { man: {}, king: { height: 1.6 } },
+        states: { man: {}, king: KING2 },
         physics: false
       },
       "red-piece": {
         appearance: { shape: "token", diameter: 4, height: 0.8, color: "#c22" },
-        states: { man: {}, king: { height: 1.6 } },
+        states: { man: {}, king: KING2 },
         physics: false
       }
     },

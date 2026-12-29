@@ -33,10 +33,10 @@
           </b>
           <small>{seat.name}{#if who && !who.here} · away{/if}</small>
         </span>
-        {#if turn}
-          <span class="to-move">{who?.id === room.you ? "Your turn" : "To move"}</span>
-        {:else if canTake(seat.id)}
+        {#if canTake(seat.id)}
           <button class="btn small brass" onclick={() => room.sit(seat.id)}>Take over</button>
+        {:else if turn}
+          <span class="to-move">{who?.id === room.you ? "Your turn" : "To move"}</span>
         {/if}
       </li>
     {/each}

@@ -226,7 +226,7 @@ export class Table {
    * their own and seated in turn, and starts the game. The first is the host.
    */
   async sitDown(game: string, players = 2, { start = true, phone = false } = {}): Promise<Player[]> {
-    const names = ["Ana", "Ben", "Cleo", "Dev"].slice(0, players);
+    const names = ["Ana", "Ben", "Cleo", "Dev", "Eva", "Finn", "Gus", "Hana"].slice(0, players);
     const seated: Player[] = [];
     const device = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {};
     for (const [i, name] of names.entries()) {

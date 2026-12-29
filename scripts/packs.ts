@@ -5,6 +5,7 @@
 import { buildSync } from "esbuild";
 import arcana from "../games/arcana/game.ts";
 import backgammon from "../games/backgammon/game.ts";
+import borrowedWords from "../games/borrowed-words/game.ts";
 import checkers from "../games/checkers/game.ts";
 import chess from "../games/chess/game.ts";
 import crazyEights from "../games/crazy-eights/game.ts";
@@ -23,6 +24,7 @@ import ludo from "../games/ludo/game.ts";
 export const packs = {
   arcana,
   backgammon,
+  "borrowed-words": borrowedWords,
   checkers,
   chess,
   "crazy-eights": crazyEights,
