@@ -141,7 +141,8 @@ pub struct ClientObject {
 
 /// What a player wrote, as one line with no space to spare.
 fn one_line(text: &str) -> String {
-    let spare = |c: char| c.is_whitespace() || c.is_control();
+    // The last is an invisible space that comes along with pasted text.
+    let spare = |c: char| c.is_whitespace() || c.is_control() || c == '\u{feff}';
     let words: Vec<&str> = text.split(spare).filter(|w| !w.is_empty()).collect();
     words.join(" ")
 }
@@ -538,7 +539,11 @@ impl Room {
                     return Ok(Some(format!("There is no \"{button}\" button for you.")));
                 }
             }
-            Action::Write { field, text } => {
+            Action::Write {
+                field,
+                text,
+                choice,
+            } => {
                 let panels = self.ui(Some(seat))?;
                 let fields = fields_in(&panels);
                 let Some(shown) = fields.iter().find(|f| f.id == field && !f.disabled) else {
@@ -552,6 +557,16 @@ impl Room {
                         "That's too long: {} characters at most.",
                         shown.max
                     )));
+                }
+                match (shown.choice, choice) {
+                    (None, None) => {}
+                    (Some(c), Some(choice)) if c.from.contains(choice) => {}
+                    (Some(c), _) => {
+                        return Ok(Some(format!("Choose one of these first: {}.", c.label)));
+                    }
+                    (None, Some(_)) => {
+                        return Ok(Some(format!("There's nothing to choose in \"{field}\".")));
+                    }
                 }
             }
         }
@@ -654,11 +669,16 @@ impl Room {
                 },
                 None,
             ),
-            Action::Write { field, text } => (
+            Action::Write {
+                field,
+                text,
+                choice,
+            } => (
                 Intent::Write {
                     seat: seat.clone(),
                     field,
                     text,
+                    choice,
                 },
                 None,
             ),

@@ -29,7 +29,7 @@ export type ClientAction = { "kind": "move", object: string, to: Location,
  * For a free spot: how it's turned, in degrees clockwise seen from
  * above. Missing: facing the mover.
  */
-turn?: number, } | { "kind": "shift", objects: Array<string>, by: Cell, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, } | { "kind": "write", field: string, text: string, };
+turn?: number, } | { "kind": "shift", objects: Array<string>, by: Cell, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, } | { "kind": "write", field: string, text: string, choice?: string, };
 
 /**
  * What a client may send. Every request with an `id` is answered by a message

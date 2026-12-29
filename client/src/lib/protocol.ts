@@ -3,10 +3,12 @@
 
 export type * from "../../../sdk/client/protocol.ts";
 export { CLOSE } from "../../../sdk/client/protocol.ts";
+export { fieldsIn } from "../../../sdk/src/ui.ts";
 export type {
   Appearance,
   ButtonIcon,
   Cell,
+  FieldChoice,
   GameResult,
   GameRecord,
   Location,

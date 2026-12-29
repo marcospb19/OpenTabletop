@@ -58,7 +58,7 @@
 {:else if node.kind === "button"}
   <ActButton label={node.label} confirm={node.confirm} icon={node.icon} primary={node.primary} disabled={node.disabled} act={() => press(node.id)} />
 {:else if node.kind === "field"}
-  <Field label={node.label} send={node.send} max={node.max} example={node.example} disabled={node.disabled} act={(text) => act({ kind: "write", field: node.id, text })} />
+  <Field id={node.id} label={node.label} send={node.send} max={node.max} example={node.example} choice={node.choice} disabled={node.disabled} act={(draft) => act({ kind: "write", field: node.id, ...draft })} />
 {:else if node.kind === "row"}
   <div class="row">
     {#each node.children as child, i (i)}

@@ -2,6 +2,7 @@
 // and sends requests.
 
 import { change } from "./change.ts";
+import type { Draft } from "./drafts";
 import type {
   ClientAction,
   ClientMessage,
@@ -20,7 +21,7 @@ import type {
   Stage,
   Update,
 } from "./protocol";
-import { CLOSE } from "./protocol";
+import { CLOSE, fieldsIn } from "./protocol";
 import { forgetSeat, keepSeat } from "./seats";
 
 /** An update with every part filled in from the ones before. */
@@ -97,6 +98,8 @@ export class Room {
   rules = $state(true);
   view = $state.raw<View | null>(null);
   log = $state.raw<string[]>([]);
+  /** What's half written in the game's fields: see drafts.ts. */
+  drafts = $state<Record<string, Draft>>({});
   /** A short message, e.g. why a move was refused. */
   notice = $state.raw<{ text: string; at: number } | null>(null);
 
@@ -206,6 +209,7 @@ export class Room {
         this.host = message.host;
         this.members = message.members;
         this.stage = message.stage;
+        if (this.stage !== "playing") this.drafts = {};
         this.options = message.options;
         this.rules = message.rules;
         break;
@@ -227,6 +231,11 @@ export class Room {
   #update(update: Update) {
     const old = this.view;
     const { rolling, poses, objects, changed, panels, log, players, history, ...rest } = update;
+    if (panels) {
+      // A field that's gone took what was written, even if the connection dropped before saying so.
+      const shown = fieldsIn(panels);
+      for (const id of Object.keys(this.drafts)) if (!shown.some((f) => f.id === id)) delete this.drafts[id];
+    }
     if (log) this.log = [...this.log.slice(0, log.keep), ...log.add];
     this.view = {
       ...rest,

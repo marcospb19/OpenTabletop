@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use opentabletop_engine::ui::{PanelPlace, UiNode, button};
+use opentabletop_engine::ui::{FieldChoice, PanelPlace, UiNode, button};
 use opentabletop_engine::{
     Action, Cell, Error, Filter, GameResult, HandleCtx, HookError, Intent, Location, Manifest,
     Next, ObjectId, Panel, Room, RoomConfig, Rules, SetupCtx, SpawnOptions, Verdict, ViewCtx,
@@ -126,7 +126,16 @@ impl Rules for Probe {
                 let now = ctx.info.now;
                 ctx.log(format!("timer {timer} at {now}"))?;
             }
-            Intent::Write { field, text, .. } => ctx.log(format!("{field}: {text}"))?,
+            Intent::Write {
+                field,
+                text,
+                choice,
+                ..
+            } => {
+                let words = [Some(text), choice.as_ref()].into_iter().flatten();
+                let words: Vec<&str> = words.map(String::as_str).collect();
+                ctx.log(format!("{field}: {}", words.join(" ")))?;
+            }
             Intent::Button { seat, button } => match button.as_str() {
                 "arm" => ctx.timer("t", Some(1000))?,
                 "disarm" => ctx.timer("t", None)?,
@@ -196,12 +205,13 @@ impl Rules for Probe {
         if seat != Some("a") {
             return Ok(Vec::new());
         }
-        let field = |id: &str, disabled| UiNode::Field {
+        let field = |id: &str, disabled, choice| UiNode::Field {
             id: id.into(),
             label: "Name".into(),
             max: 8,
             send: "Save".into(),
             example: None,
+            choice,
             disabled,
         };
         let off = UiNode::Button {
@@ -219,8 +229,16 @@ impl Rules for Probe {
             button("disarm", "Disarm"),
             button("secret", "Secret"),
             off,
-            field("name", false),
-            field("shut", true),
+            field("name", false, None),
+            field("shut", true, None),
+            field(
+                "bid",
+                false,
+                Some(FieldChoice {
+                    label: "How many".into(),
+                    from: vec!["1".into(), "2".into()],
+                }),
+            ),
         ];
         Ok(vec![Panel {
             id: "p".into(),
@@ -1082,10 +1100,18 @@ fn a_broken_setup_is_reported() {
 fn whats_written_is_checked_and_comes_as_one_line() {
     let mut r = room();
     let write = |r: &mut Room, seat: &str, field: &str, text: &str| {
-        let (field, text) = (field.into(), text.into());
-        r.act(seat, Action::Write { field, text }).unwrap()
+        let (field, text, choice) = (field.into(), text.into(), None);
+        r.act(
+            seat,
+            Action::Write {
+                field,
+                text,
+                choice,
+            },
+        )
+        .unwrap()
     };
-    accepted(write(&mut r, "a", "name", "  Mr\t\n X\u{0} "));
+    accepted(write(&mut r, "a", "name", "\u{feff}  Mr\t\n X\u{0} "));
     assert_eq!(r.log_for(Some("b")), ["name: Mr X"]);
     refused(
         write(&mut r, "a", "name", "Mr Xavier"),
@@ -1097,6 +1123,32 @@ fn whats_written_is_checked_and_comes_as_one_line() {
     refused(write(&mut r, "a", "arm", "X"), "no \"arm\" field");
     refused(write(&mut r, "b", "name", "X"), "no \"name\" field");
     refused(press(&mut r, "a", "name"), "no \"name\" button");
+}
+
+#[test]
+fn a_fields_choice_is_one_of_its_own_and_has_to_be_made() {
+    let mut r = room();
+    let write = |r: &mut Room, field: &str, choice: Option<&str>| {
+        let (field, text) = (field.into(), "pears".into());
+        let choice = choice.map(String::from);
+        r.act(
+            "a",
+            Action::Write {
+                field,
+                text,
+                choice,
+            },
+        )
+        .unwrap()
+    };
+    accepted(write(&mut r, "bid", Some("2")));
+    assert_eq!(r.log_for(Some("b")), ["bid: pears 2"]);
+    refused(write(&mut r, "bid", None), "first: How many");
+    refused(write(&mut r, "bid", Some("3")), "first: How many");
+    refused(
+        write(&mut r, "name", Some("1")),
+        "nothing to choose in \"name\"",
+    );
 }
 
 #[test]

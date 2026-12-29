@@ -50,7 +50,7 @@ const letters: Scenario["player"] = (table, seat, random) => {
 };
 
 /** What the random player writes in fields. */
-const LINES = ["river 2", "  Sky\t 1 ", "very 0", "two words 2", "nothing", " ", "ox 3", "much too long for a line like this, whatever it's for, 1"];
+const LINES = ["river", "  Sky\t ", "very", "two words", "nothing", " ", "24/7", "much too long for a line like this, whatever it's for"];
 
 /** Each seed is one whose random player gets round to most of what the game has. */
 export const scenarios: Scenario[] = [
@@ -230,7 +230,9 @@ export function record(s: Scenario): Replay {
     // Something sensible: a line in a field, an enabled button, or a drop on a hinted place.
     const fields = fieldsIn(h.ui(seat as never)).filter((f) => !f.disabled);
     if (fields.length && chance(0.7)) {
-      act(seat, { kind: "write", field: rnd.pick(fields).id, text: rnd.pick(LINES) });
+      const { id, choice } = rnd.pick(fields);
+      const chosen = choice && !chance(0.1) ? { choice: rnd.pick([...choice.from, "none of them"]) } : {};
+      act(seat, { kind: "write", field: id, text: rnd.pick(LINES), ...chosen });
       continue;
     }
     const buttons = buttonsIn(h.ui(seat as never)).filter((b) => !b.disabled);

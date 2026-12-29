@@ -147,17 +147,21 @@ const guessesLeft = ({ number, guesses }: DeepReadonly<Clue>) => (number === 0 ?
 
 const said = (clue: DeepReadonly<Clue>) => `${clue.word} ${clue.number}`;
 
-/** Whether two words are the same, or one is the other's plural. */
-const alike = (a: string, b: string) => [a, `${a}S`, `${a}ES`].includes(b) || [`${b}S`, `${b}ES`].includes(a);
+/** What could be a word's plural, by its spelling. MICE and the like are for the players to spot. */
+const pluralsOf = (word: string) => [
+  `${word}S`,
+  ...(/(S|X|Z|CH|SH|O)$/.test(word) ? [`${word}ES`] : []),
+  ...(/[^AEIOU]Y$/.test(word) ? [`${word.slice(0, -1)}IES`] : []),
+];
 
-/** A clue as it was written, "ocean 2"; or what's wrong with it. */
-function clueIn(written: string): { word: string; number: number } | string {
-  const parts = /^(.*\S)\s+(\d)$/.exec(written);
-  if (!parts) return "Put a number after your clue, from 0 to 9: how many words it's for.";
-  const word = parts[1]!.toUpperCase();
-  if (!/^[\p{L}\p{N}][\p{L}\p{N}'’-]*$/u.test(word)) return "A clue is one word, and then a number.";
-  return { word, number: Number(parts[2]) };
-}
+/** Whether two words are the same, or one is the other's plural. */
+const alike = (a: string, b: string) => a === b || pluralsOf(a).includes(b) || pluralsOf(b).includes(a);
+
+/** A word: letters or digits, with no spaces but any punctuation, as in "24/7". */
+const WORD = /^(?=.*[\p{L}\p{N}])[\p{L}\p{M}\p{N}\p{P}]+$/u;
+
+/** What a clue can be for: this many words. */
+const NUMBERS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /** The word that's being pointed at, before everyone. */
 const pointed = (table: SeenTable<Names>): SeenObject<Names> | undefined => table.grid("guess").top(SLOT.cell);
@@ -241,14 +245,16 @@ export default defineGame(manifest, {
     switch (intent.kind) {
       // Only whose turn it is has the field and the buttons: see `ui`.
       case "write": {
-        const clue = clueIn(intent.text);
-        if (typeof clue === "string") return ctx.reject(clue);
-        const same = table.objects({ zone: "words" }).find((o) => isNew(o) && alike(o.text!, clue.word));
+        if (!WORD.test(intent.text)) return ctx.reject("A clue is one word. The number goes beside it.");
+        const clue: Clue = { team: turn, word: intent.text.toUpperCase(), number: Number(intent.choice), guesses: [] };
+        // "CHERRY!" is still CHERRY.
+        const bare = clue.word.replace(/\p{P}/gu, "");
+        const same = table.objects({ zone: "words" }).find((o) => isNew(o) && alike(o.text!, bare));
         if (same) return ctx.reject(`${same.text} is still on the table.`);
-        state.clues.push({ team: turn, ...clue, guesses: [] });
+        state.clues.push(clue);
         state.guessing = true;
         ctx.setActive(guessers(ctx, turn));
-        return ctx.log(`${NAME[turn]}'s clue: ${clue.word} ${clue.number}.`);
+        return ctx.log(`${NAME[turn]}'s clue: ${said(clue)}.`);
       }
       case "button":
         if (intent.button !== "end") return guess(ctx);
@@ -291,7 +297,7 @@ export default defineGame(manifest, {
     if (!result && seat !== null && active.includes(seat)) {
       const body: UiNode[] = [];
       if (!state.guessing) {
-        body.push(field("clue", "One word, and how many it's for", { max: 30, send: "Give clue", example: "ocean 2" }));
+        body.push(field("clue", "One word, and how many it's for", { max: 20, send: "Give clue", example: "ocean", choice: { label: "How many words", from: NUMBERS } }));
       } else {
         const word = pointed(table)?.text;
         // With the word in its name, so that a guess is never of one just put in its place.
@@ -333,4 +339,4 @@ export default defineGame(manifest, {
 });
 
 /** For tests. */
-export const internals = { alike, clueIn };
+export const internals = { alike };

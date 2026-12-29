@@ -712,6 +712,9 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       if (!shown || shown.disabled) return `There is no "${intent.field}" field for you.`;
       if (!intent.text) return "Write something first.";
       if ([...intent.text].length > shown.max) return `That's too long: ${shown.max} characters at most.`;
+      if (intent.choice === undefined ? shown.choice : !shown.choice?.from.includes(intent.choice)) {
+        return shown.choice ? `Choose one of these first: ${shown.choice.label}.` : `There's nothing to choose in "${intent.field}".`;
+      }
     }
     return null;
   }
@@ -952,8 +955,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     press(seat: Seat, button: string) {
       return act({ kind: "button", seat, button });
     },
-    write(seat: Seat, field: string, text: string) {
-      return act({ kind: "write", seat, field, text });
+    write(seat: Seat, field: string, text: string, choice?: string) {
+      return act({ kind: "write", seat, field, text, ...(choice === undefined ? {} : { choice }) });
     },
     status(seat: Seat | null) {
       return rules?.status?.(seat, viewCtx(seat)) ?? "";

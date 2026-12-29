@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import { tellDrafts } from "../lib/drafts";
   import type { Room } from "../lib/room.svelte";
   import { type Covered, sharedFocus } from "../lib/camera";
   import { onlyWords } from "../lib/panels";
@@ -65,6 +66,7 @@
   });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
   const seatColor = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.color ?? "#999";
+  tellDrafts(() => room.drafts);
   tellSeated({
     get me() {
       return view?.seat ?? null;

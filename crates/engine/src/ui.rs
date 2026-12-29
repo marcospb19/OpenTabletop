@@ -67,6 +67,8 @@ pub enum UiNode {
         send: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         example: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<FieldChoice>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         disabled: bool,
     },
@@ -78,6 +80,13 @@ pub enum UiNode {
         head: Vec<TableCell>,
         rows: Vec<Vec<TableCell>>,
     },
+}
+
+/// Something to choose beside a field, which goes along with what's written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldChoice {
+    pub label: String,
+    pub from: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -153,6 +162,7 @@ pub struct FieldSeen<'a> {
     pub id: &'a str,
     /// The most characters it takes.
     pub max: usize,
+    pub choice: Option<&'a FieldChoice>,
     pub disabled: bool,
 }
 
@@ -202,9 +212,15 @@ pub fn fields_in(panels: &[Panel]) -> Vec<FieldSeen<'_>> {
         &UiNode::Field {
             ref id,
             max,
+            ref choice,
             disabled,
             ..
-        } => Some(FieldSeen { id, max, disabled }),
+        } => Some(FieldSeen {
+            id,
+            max,
+            choice: choice.as_ref(),
+            disabled,
+        }),
         _ => None,
     };
     nodes_in(panels).into_iter().filter_map(seen).collect()
@@ -256,17 +272,30 @@ mod tests {
     fn fields_read_as_the_sdk_writes_them_and_are_found_anywhere() {
         let json = json!([{
             "id": "p", "place": "bottom", "body": [
-                {"kind": "field", "id": "clue", "label": "Your clue", "max": 30, "send": "Give clue", "example": "ocean 2"},
+                {"kind": "field", "id": "clue", "label": "Your clue", "max": 30, "send": "Give clue", "example": "ocean",
+                 "choice": {"label": "How many words", "from": ["1", "2"]}},
                 {"kind": "row", "children": [
                     {"kind": "field", "id": "name", "label": "Name", "max": 8, "send": "Save", "disabled": true}
                 ]}
             ]
         }]);
         let panels: Vec<Panel> = serde_json::from_value(json.clone()).unwrap();
-        let seen = |id, max, disabled| FieldSeen { id, max, disabled };
+        let choice = FieldChoice {
+            label: "How many words".into(),
+            from: vec!["1".into(), "2".into()],
+        };
+        let seen = |id, max, choice, disabled| FieldSeen {
+            id,
+            max,
+            choice,
+            disabled,
+        };
         assert_eq!(
             fields_in(&panels),
-            [seen("clue", 30, false), seen("name", 8, true)]
+            [
+                seen("clue", 30, Some(&choice), false),
+                seen("name", 8, None, true)
+            ]
         );
         assert!(buttons_in(&panels).is_empty());
         assert_eq!(serde_json::to_value(&panels).unwrap(), json);

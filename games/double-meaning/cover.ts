@@ -17,7 +17,7 @@ export default {
     const h = harness(game, { seed: 5 });
     for (const guesses of TURNS) {
       const { turn } = h.state;
-      h.write(`${turn}-clue`, "clue", `clue ${guesses.length}`);
+      h.write(`${turn}-clue`, "clue", "clue", String(guesses.length));
       for (const want of guesses) {
         const kind = want === "own" ? turn : want === "plain" ? want : turn === "red" ? "blue" : "red";
         const key = h.table.grid("key");

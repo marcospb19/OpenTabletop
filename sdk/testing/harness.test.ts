@@ -85,7 +85,7 @@ const game = defineGame(manifest, {
       ctx.log(`timer ${intent.timer} at ${ctx.now}`);
       return;
     }
-    if (intent.kind === "write") return ctx.log(`${intent.field}: ${intent.text}`);
+    if (intent.kind === "write") return ctx.log([`${intent.field}: ${intent.text}`, intent.choice].filter(Boolean).join(" "));
     if (intent.kind === "button") {
       if (intent.button === "arm") ctx.timer("t", 1000);
       if (intent.button === "disarm") ctx.timer("t", null);
@@ -126,7 +126,11 @@ const game = defineGame(manifest, {
   ui(seat) {
     if (seat !== "a") return [];
     const buttons = [button("arm", "Arm"), button("disarm", "Disarm"), button("secret", "Secret"), button("off", "Off", { disabled: true })];
-    const fields = [field("name", "Name", { max: 8, send: "Save" }), field("shut", "Name", { max: 8, send: "Save", disabled: true })];
+    const fields = [
+      field("name", "Name", { max: 8, send: "Save" }),
+      field("shut", "Name", { max: 8, send: "Save", disabled: true }),
+      field("bid", "Bid", { max: 8, send: "Bid", choice: { label: "How many", from: ["1", "2"] } }),
+    ];
     return [{ id: "p", place: "bottom", body: [...buttons, ...fields] }];
   },
 
@@ -547,7 +551,7 @@ test("a saved position gives the same random numbers again", () => {
 
 test("what's written is checked, and comes as one line", () => {
   const h = harness(game);
-  assert.ok(h.write("a", "name", "  Mr\t\n X\u0000 ").ok);
+  assert.ok(h.write("a", "name", "\uFEFF  Mr\t\n X\u0000 ").ok);
   assert.deepEqual(h.logFor("b"), ["name: Mr X"]);
   assert.match(reason(h.write("a", "name", "Mr Xavier")), /8 characters at most/);
   assert.ok(h.write("a", "name", "ééé éééé").ok);
@@ -556,6 +560,15 @@ test("what's written is checked, and comes as one line", () => {
   assert.match(reason(h.write("a", "arm", "X")), /no "arm" field/);
   assert.match(reason(h.write("b", "name", "X")), /no "name" field/);
   assert.match(reason(h.press("a", "name")), /no "name" button/);
+});
+
+test("a field's choice is one of its own, and has to be made", () => {
+  const h = harness(game);
+  assert.ok(h.write("a", "bid", "pears", "2").ok);
+  assert.deepEqual(h.logFor("b"), ["bid: pears 2"]);
+  assert.match(reason(h.write("a", "bid", "pears")), /first: How many/);
+  assert.match(reason(h.write("a", "bid", "pears", "3")), /first: How many/);
+  assert.match(reason(h.write("a", "name", "X", "1")), /nothing to choose in "name"/);
 });
 
 test("a zone can show its faces to some seats only", () => {

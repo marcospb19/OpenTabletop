@@ -21,7 +21,7 @@ const wordsOf = (h: H, kind: Kind) => {
   const of = (c: Cell) => key.top(c)!.proto === `key-${kind}` && words.top(c)?.state === "new";
   return key.cells().filter(of).map((c) => words.top(c)!);
 };
-const clue = (h: H, written = "zzz 2") => h.write(`${h.state.turn}-clue`, "clue", written);
+const clue = (h: H, word = "zzz", number = 2) => h.write(`${h.state.turn}-clue`, "clue", word, String(number));
 const point = (h: H, id: ObjectId) => h.move(`${h.state.turn}-1`, id, SLOT);
 /** Points at a word of this kind and guesses it. */
 const guess = (h: H, kind: Kind) => {
@@ -74,35 +74,42 @@ test("a clue is a word and a number", () => {
   const h = newGame();
   const { turn } = h.state;
   const seat = `${turn}-clue` as const;
-  assert.match(reason(clue(h, "ocean")), /number/);
-  assert.match(reason(clue(h, "3")), /number/);
-  assert.match(reason(clue(h, "big ocean 2")), /one word/);
-  assert.match(reason(clue(h, "ocean 12")), /number/);
-  assert.match(reason(clue(h, "??? 1")), /one word/);
-  assert.match(reason(h.write(`${other(turn)}-clue`, "clue", "ocean 2")), /no "clue" field/);
-  assert.match(reason(h.write(`${turn}-1`, "clue", "ocean 2")), /no "clue" field/);
+  assert.match(reason(h.write(seat, "clue", "ocean")), /How many words/);
+  for (const number of [10, -1, 1.5]) assert.match(reason(clue(h, "ocean", number)), /How many words/);
+  for (const word of ["big ocean", "ocean 2", "???", "oce\u200Ban"]) assert.match(reason(clue(h, word)), /one word/, word);
+  assert.match(reason(h.write(`${other(turn)}-clue`, "clue", "ocean", "2")), /no "clue" field/);
+  assert.match(reason(h.write(`${turn}-1`, "clue", "ocean", "2")), /no "clue" field/);
   assert.deepEqual(fieldsIn(h.ui(seat)).map((f) => f.id), ["clue"]);
-  ok(clue(h, " vovó   3 "));
+  ok(clue(h, " vovó  ", 3));
   assert.deepEqual(h.state.clues.at(-1), { team: turn, word: "VOVÓ", number: 3, guesses: [] });
   assert.deepEqual(h.active, [1, 2, 3].map((n) => `${turn}-${n}`));
   assert.deepEqual(fieldsIn(h.ui(seat)), []);
-  assert.deepEqual(internals.clueIn("x-ray 0"), { word: "X-RAY", number: 0 });
+});
+
+test("a clue may have digits and punctuation in it, and accents that are characters of their own", () => {
+  for (const word of ["X-RAY", "MP3", "24/7", "1,000", "1984", "O'CLOCK", "CAFE\u0301", "नदी", "น้ำ"]) {
+    const h = newGame();
+    ok(clue(h, word));
+    assert.equal(h.state.clues.at(-1)!.word, word);
+  }
 });
 
 test("a clue can't be a word on the table, or its plural, until it's guessed", () => {
   const h = newGame();
   const { turn } = h.state;
   const [word] = wordsOf(h, turn);
-  assert.match(reason(clue(h, `${word!.text!.toLowerCase()} 1`)), new RegExp(`${word!.text} is still on the table`));
-  assert.match(reason(clue(h, `${word!.text}s 1`)), /still on the table/);
+  assert.match(reason(clue(h, word!.text!.toLowerCase())), new RegExp(`${word!.text} is still on the table`));
+  for (const same of [`${word!.text}s`, `${word!.text}!`, `"${word!.text}"`]) assert.match(reason(clue(h, same)), /still on the table/, same);
   ok(clue(h));
   guess(h, turn);
   guess(h, "plain");
   ok(clue(h));
   guess(h, "plain");
-  ok(clue(h, `${word!.text} 1`));
-  assert.ok(internals.alike("BOXES", "BOX"));
-  assert.ok(!internals.alike("BOX", "BOXER"));
+  ok(clue(h, word!.text));
+  for (const [one, many] of [["BOX", "BOXES"], ["CHERRY", "CHERRIES"], ["BAY", "BAYS"], ["HERO", "HEROES"], ["PIANO", "PIANOS"], ["WITCH", "WITCHES"]] as const) {
+    assert.ok(internals.alike(one, many) && internals.alike(many, one), many);
+  }
+  for (const [word, another] of [["BOX", "BOXER"], ["RAT", "RATES"], ["PIN", "PINES"]] as const) assert.ok(!internals.alike(word, another), another);
 });
 
 test("a word is pointed at before it's guessed, and another takes its place", () => {
@@ -136,7 +143,7 @@ test("a team has a guess more than its clue's number, and must make one", () => 
   const h = newGame();
   const { turn } = h.state;
   const me = `${turn}-1` as const;
-  ok(clue(h, "zzz 1"));
+  ok(clue(h, "zzz", 1));
   assert.match(reason(h.press(me, "end")), /no "end" button/);
   assert.equal(guess(h, turn).state, turn);
   assert.equal(h.state.turn, turn);
@@ -163,7 +170,7 @@ test("ending the turn puts back the word that was pointed at", () => {
 test("after a 0 a team guesses as often as it likes", () => {
   const h = newGame();
   const { turn } = h.state;
-  ok(clue(h, "zzz 0"));
+  ok(clue(h, "zzz", 0));
   for (let i = 0; i < 8; i++) guess(h, turn);
   assert.equal(h.state.turn, turn);
   assert.match(h.status(`${turn}-1`), /any number/);
@@ -177,7 +184,7 @@ test("another team's word, or nobody's, ends the turn; the last one wins for who
   ok(clue(h));
   assert.equal(guess(h, "plain").state, "plain");
   assert.equal(h.state.turn, other(starts));
-  ok(clue(h, "zzz 0"));
+  ok(clue(h, "zzz", 0));
   while (h.state.left[other(starts)] > 1) guess(h, other(starts));
   ok(h.press(`${other(starts)}-1`, "end"));
   ok(clue(h));
@@ -189,6 +196,6 @@ test("another team's word, or nobody's, ends the turn; the last one wins for who
 test("four can play", () => {
   const h = harness(game, { seed: 3, seats: ["red-clue", "blue-clue", "red-1", "blue-1"] });
   const { turn } = h.state;
-  ok(h.write(`${turn}-clue`, "clue", "zzz 2"));
+  ok(h.write(`${turn}-clue`, "clue", "zzz", "2"));
   assert.deepEqual(h.active, [`${turn}-1`]);
 });

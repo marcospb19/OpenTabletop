@@ -167,14 +167,14 @@ var pack = (() => {
   var SLOT = { zone: "guess", cell: { col: 0, row: 0 } };
   var guessesLeft = ({ number, guesses }) => number === 0 ? Infinity : number + 1 - guesses.length;
   var said = (clue) => `${clue.word} ${clue.number}`;
-  var alike = (a, b) => [a, `${a}S`, `${a}ES`].includes(b) || [`${b}S`, `${b}ES`].includes(a);
-  function clueIn(written) {
-    const parts = /^(.*\S)\s+(\d)$/.exec(written);
-    if (!parts) return "Put a number after your clue, from 0 to 9: how many words it's for.";
-    const word = parts[1].toUpperCase();
-    if (!/^[\p{L}\p{N}][\p{L}\p{N}'’-]*$/u.test(word)) return "A clue is one word, and then a number.";
-    return { word, number: Number(parts[2]) };
-  }
+  var pluralsOf = (word) => [
+    `${word}S`,
+    .../(S|X|Z|CH|SH|O)$/.test(word) ? [`${word}ES`] : [],
+    .../[^AEIOU]Y$/.test(word) ? [`${word.slice(0, -1)}IES`] : []
+  ];
+  var alike = (a, b) => a === b || pluralsOf(a).includes(b) || pluralsOf(b).includes(a);
+  var WORD = /^(?=.*[\p{L}\p{N}])[\p{L}\p{M}\p{N}\p{P}]+$/u;
+  var NUMBERS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
   var pointed = (table) => table.grid("guess").top(SLOT.cell);
   var gap = (table) => table.grid("words").cells().find((c) => !table.grid("words").top(c));
   var isNew = (o) => o.proto === "word" && o.state === "new";
@@ -239,14 +239,15 @@ var pack = (() => {
       switch (intent.kind) {
         // Only whose turn it is has the field and the buttons: see `ui`.
         case "write": {
-          const clue = clueIn(intent.text);
-          if (typeof clue === "string") return ctx.reject(clue);
-          const same = table.objects({ zone: "words" }).find((o) => isNew(o) && alike(o.text, clue.word));
+          if (!WORD.test(intent.text)) return ctx.reject("A clue is one word. The number goes beside it.");
+          const clue = { team: turn, word: intent.text.toUpperCase(), number: Number(intent.choice), guesses: [] };
+          const bare = clue.word.replace(/\p{P}/gu, "");
+          const same = table.objects({ zone: "words" }).find((o) => isNew(o) && alike(o.text, bare));
           if (same) return ctx.reject(`${same.text} is still on the table.`);
-          state.clues.push({ team: turn, ...clue, guesses: [] });
+          state.clues.push(clue);
           state.guessing = true;
           ctx.setActive(guessers(ctx, turn));
-          return ctx.log(`${NAME[turn]}'s clue: ${clue.word} ${clue.number}.`);
+          return ctx.log(`${NAME[turn]}'s clue: ${said(clue)}.`);
         }
         case "button":
           if (intent.button !== "end") return guess(ctx);
@@ -286,7 +287,7 @@ var pack = (() => {
       if (!result && seat2 !== null && active.includes(seat2)) {
         const body = [];
         if (!state.guessing) {
-          body.push(field("clue", "One word, and how many it's for", { max: 30, send: "Give clue", example: "ocean 2" }));
+          body.push(field("clue", "One word, and how many it's for", { max: 20, send: "Give clue", example: "ocean", choice: { label: "How many words", from: NUMBERS } }));
         } else {
           const word = pointed(table)?.text;
           if (word) body.push(button(`guess:${word}`, `Guess ${word}`, { primary: true }));
@@ -325,6 +326,6 @@ var pack = (() => {
       return panels;
     }
   });
-  var internals = { alike, clueIn };
+  var internals = { alike };
   return __toCommonJS(game_exports);
 })();

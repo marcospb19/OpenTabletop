@@ -39,10 +39,12 @@ pub enum Action {
     Button {
         button: String,
     },
-    /// Something written in a field.
+    /// Something written in a field, with one of its choices if it has any.
     Write {
         field: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<String>,
     },
 }
 
@@ -92,6 +94,8 @@ pub enum Intent {
         seat: String,
         field: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<String>,
     },
     /// Sent by the engine when a timer runs out. Can't be rejected.
     Timeout {

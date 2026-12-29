@@ -1111,7 +1111,15 @@ fn resolved(room: &Room, seat: &str, action: ClientAction) -> Result<Action, Ref
             dice: dice.iter().map(|d| resolve(d)).collect::<Result<_, _>>()?,
         },
         ClientAction::Button { button } => Action::Button { button },
-        ClientAction::Write { field, text } => Action::Write { field, text },
+        ClientAction::Write {
+            field,
+            text,
+            choice,
+        } => Action::Write {
+            field,
+            text,
+            choice,
+        },
     })
 }
 

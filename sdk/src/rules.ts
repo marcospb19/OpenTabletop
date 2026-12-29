@@ -108,6 +108,8 @@ export interface WriteIntent<N extends Names = Names> {
   readonly seat: N["seat"];
   readonly field: string;
   readonly text: string;
+  /** One of the field's choices; there always is one if it has them, and never if it hasn't. */
+  readonly choice?: string;
 }
 
 /** A timer set with `ctx.timer` ran out. Sent by the engine; it can't be rejected. */
@@ -269,7 +271,7 @@ export type BotMove<N extends Names = Names> =
   | { readonly kind: "flip"; readonly object: ObjectId }
   | { readonly kind: "roll"; readonly dice: readonly ObjectId[] }
   | { readonly kind: "button"; readonly button: string }
-  | { readonly kind: "write"; readonly field: string; readonly text: string };
+  | { readonly kind: "write"; readonly field: string; readonly text: string; readonly choice?: string };
 
 /** Places worth highlighting while a player holds an object. */
 export type Hint<N extends Names = Names> = Location<N["zone"]>;

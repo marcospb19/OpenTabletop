@@ -29,14 +29,23 @@ export interface ButtonOptions {
   readonly chosen?: boolean;
 }
 
+export interface FieldChoice {
+  /** What's being chosen: "How many words". */
+  readonly label: string;
+  /** What there is to choose from, as it's shown. */
+  readonly from: readonly string[];
+}
+
 /** A line for the player to write something in, and a button that sends it. */
 export interface FieldOptions {
   /** The most characters it takes. */
   readonly max: number;
   /** What the button says: "Give clue". */
   readonly send: string;
-  /** Shown in it until something's written: "ocean 2". */
+  /** Shown in it until something's written: "ocean". */
   readonly example?: string;
+  /** Something to choose beside it, which goes along with what's written; nothing's chosen at first. */
+  readonly choice?: FieldChoice;
   readonly disabled?: boolean;
 }
 
@@ -123,5 +132,5 @@ export const buttonsIn = (panels: readonly Panel[]): { id: string; disabled: boo
   nodesIn(panels).flatMap((n) => (n.kind === "button" ? [{ id: n.id, disabled: n.disabled ?? false }] : []));
 
 /** Every field in a list of panels; what the engine checks what's written against. */
-export const fieldsIn = (panels: readonly Panel[]): { id: string; max: number; disabled: boolean }[] =>
-  nodesIn(panels).flatMap((n) => (n.kind === "field" ? [{ id: n.id, max: n.max, disabled: n.disabled ?? false }] : []));
+export const fieldsIn = (panels: readonly Panel[]): { id: string; max: number; choice: FieldChoice | null; disabled: boolean }[] =>
+  nodesIn(panels).flatMap((n) => (n.kind === "field" ? [{ id: n.id, max: n.max, choice: n.choice ?? null, disabled: n.disabled ?? false }] : []));
