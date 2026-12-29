@@ -12,6 +12,7 @@ fn object(id: &str, col: i32) -> ClientObject {
         state: None,
         face_up: true,
         value: None,
+        text: None,
         location: Location::Cell {
             zone: "board".into(),
             cell: Cell::new(col, 0),

@@ -9,7 +9,7 @@ import { felt } from "./cloth";
 import { surround } from "./surroundings";
 import { build, type Art } from "./things";
 
-const NO_ART: Art = { image: () => null, card: () => null, back: () => null, model: () => null };
+const NO_ART: Art = { image: () => null, card: () => null, back: () => null, model: () => null, written: () => null };
 
 /** One thing on the table: its look, where it lies, and how it's turned. */
 type Thing = {
@@ -260,7 +260,7 @@ export class HeroTable {
     this.#contents.clear();
     for (const thing of things()) {
       const art = this.#art.get(thing.pack) ?? NO_ART;
-      const object = build(thing.look, thing.proto ?? null, thing.state ?? null, thing.value ?? null, art);
+      const object = build(thing.look, { proto: thing.proto ?? null, state: thing.state ?? null, value: thing.value ?? null }, art);
       object.position.set(...thing.at);
       object.rotation.y = thing.yaw ?? 0;
       this.#contents.add(object);

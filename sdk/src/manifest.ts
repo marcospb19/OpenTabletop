@@ -57,6 +57,8 @@ export interface SeatDef {
   readonly color: string;
   /** Where the seat sits, in degrees: 0 is the +Z edge ("south"), clockwise. */
   readonly side: number;
+  /** The game can't start without someone in this seat, however many there are in the others. */
+  readonly needed?: boolean;
   /**
    * A zone to start this seat's camera on, close enough to read it, instead of on
    * the whole table: its player's own mat, on a table with a mat for everyone.
@@ -121,6 +123,8 @@ export type Appearance =
        * held and hidden as cards are, and its sheet's back is its underside.
        */
       readonly thickness?: number;
+      /** The colour of what's written on it (its object's `text`). Default: near black. */
+      readonly ink?: string;
     }
   | { readonly shape: "die"; readonly sides: 4 | 6 | 8 | 10 | 12 | 20; readonly size: number; readonly color?: string }
   | { readonly shape: "model"; readonly model: string; readonly scale?: number };
@@ -155,7 +159,8 @@ export interface Prototype {
  */
 export type Visibility =
   | "public"
-  | "owner"; // the object's owner (for a hand: the hand's owner)
+  | "owner" // the object's owner (for a hand: the hand's owner)
+  | readonly string[]; // these seats: what some of the players know, and the others don't
 
 interface ZoneBase {
   /** Centre of the zone on the table. */
@@ -196,6 +201,8 @@ export interface GridZone extends ZoneBase {
    * Enforced by the engine.
    */
   readonly capacity?: number;
+  /** Default "public". */
+  readonly visibility?: Visibility;
   /**
    * Things on the same cell stand side by side in it, as pieces of a race game
    * share a square, instead of in a line or a stack.
@@ -328,6 +335,7 @@ export interface Spawn {
   readonly owner?: string;
   readonly state?: string;
   readonly faceUp?: boolean;
+  readonly text?: string;
 }
 
 // ---------------------------------------------------------------- names

@@ -1,24 +1,27 @@
 <script lang="ts">
-  // One node of a pack's panel: text, a button, a row, a table, a die, a player.
-  import type { UiNode } from "../lib/protocol";
+  // One node of a pack's panel: text, a button, a field, a row, a table, a die, a player.
+  import type { ClientAction, UiNode } from "../lib/protocol";
   import { askSeated } from "../lib/seated";
   import ActButton from "./ActButton.svelte";
   import Avatar from "./Avatar.svelte";
   import Die from "./Die.svelte";
+  import Field from "./Field.svelte";
   import Node from "./Node.svelte";
 
   let {
     node,
-    press,
+    act,
     tight = false,
   }: {
     node: UiNode;
-    press: (button: string) => void;
+    /** Does something in the game. Whether it was done. */
+    act: (action: ClientAction) => Promise<boolean>;
     /** Where there's hardly room: text says what it's shortened to. */
     tight?: boolean;
   } = $props();
 
   const seated = askSeated();
+  const press = (button: string) => void act({ kind: "button", button });
 
   /** A click anywhere in a row with a single quiet button is one on that button: a small thing to hit. */
   function pressRow(e: MouseEvent) {
@@ -34,7 +37,7 @@
 </script>
 
 {#snippet cell(content: string | number | UiNode)}
-  {#if typeof content === "object"}<Node node={content} {press} {tight} />{:else}{content}{/if}
+  {#if typeof content === "object"}<Node node={content} {act} {tight} />{:else}{content}{/if}
 {/snippet}
 
 {#if node.kind === "text"}
@@ -54,10 +57,12 @@
   </button>
 {:else if node.kind === "button"}
   <ActButton label={node.label} confirm={node.confirm} icon={node.icon} primary={node.primary} disabled={node.disabled} act={() => press(node.id)} />
+{:else if node.kind === "field"}
+  <Field label={node.label} send={node.send} max={node.max} example={node.example} disabled={node.disabled} act={(text) => act({ kind: "write", field: node.id, text })} />
 {:else if node.kind === "row"}
   <div class="row">
     {#each node.children as child, i (i)}
-      <Node node={child} {press} {tight} />
+      <Node node={child} {act} {tight} />
     {/each}
   </div>
 {:else if node.kind === "table"}

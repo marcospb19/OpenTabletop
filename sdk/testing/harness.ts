@@ -38,7 +38,7 @@ import type {
   ViewCtx,
   Zone,
 } from "../src/index.ts";
-import { buttonsIn } from "../src/ui.ts";
+import { buttonsIn, fieldsIn } from "../src/ui.ts";
 
 // ---------------------------------------------------------------- randomness
 
@@ -134,6 +134,7 @@ interface Obj {
   state: string | null;
   faceUp: boolean;
   value: number | null;
+  text?: string;
   where: Where;
 }
 
@@ -201,17 +202,18 @@ class Store implements Table<Names> {
   }
 
   snapshot(o: Obj): TableObject {
-    return { id: o.id, proto: o.proto, owner: o.owner, state: o.state, faceUp: o.faceUp, value: o.value, location: this.location(o) };
+    return { id: o.id, proto: o.proto, owner: o.owner, state: o.state, faceUp: o.faceUp, value: o.value, ...(o.text === undefined ? {} : { text: o.text }), location: this.location(o) };
   }
 
   /** Whether `seat` (null: a spectator) can see `o`'s face. */
   visibleTo(o: Obj, seat: string | null): boolean {
     if (!o.faceUp) return false;
-    if (o.where.kind !== "list") return true;
+    if (o.where.kind === "free") return true;
     const z = this.zone(o.where.zone);
     if (z.kind === "hand") return (z.visibility ?? "owner") === "others" ? seat !== z.owner : seat === z.owner;
-    if (z.kind === "grid") return true;
-    return (z.visibility ?? "public") === "public" || (seat !== null && o.owner === seat);
+    const visibility = z.visibility ?? "public";
+    if (typeof visibility !== "string") return seat !== null && visibility.includes(seat);
+    return visibility === "public" || (seat !== null && o.owner === seat);
   }
 
   usable(id: string, c: Cell): boolean {
@@ -289,7 +291,9 @@ class Store implements Table<Names> {
         const z = this.zone(o.where.zone);
         if (z.kind === "hand" && (z.visibility ?? "owner") === "owner" && z.owner !== seat) s = { ...s, location: { zone: o.where.zone } };
       }
-      return hidden(o) ? { ...s, proto: null, state: null, value: null } : s;
+      if (!hidden(o)) return s;
+      const { text: _, ...shown } = s;
+      return { ...shown, proto: null, state: null, value: null };
     }, hidden);
   }
 
@@ -349,6 +353,7 @@ class Store implements Table<Names> {
       state: opts.state ?? (p.states ? Object.keys(p.states)[0]! : null),
       faceUp: opts.faceUp ?? true,
       value: null,
+      ...(opts.text === undefined ? {} : { text: opts.text }),
       where: { kind: "free", at: [0, 0, 0] },
     };
     this.objs.set(id, o);
@@ -702,6 +707,12 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       const shown = buttonsIn(rules?.ui?.(intent.seat, viewCtx(intent.seat)) ?? []).find((b) => b.id === intent.button);
       if (!shown || shown.disabled) return `There is no "${intent.button}" button for you.`;
     }
+    if (intent.kind === "write") {
+      const shown = fieldsIn(rules?.ui?.(intent.seat, viewCtx(intent.seat)) ?? []).find((f) => f.id === intent.field);
+      if (!shown || shown.disabled) return `There is no "${intent.field}" field for you.`;
+      if (!intent.text) return "Write something first.";
+      if ([...intent.text].length > shown.max) return `That's too long: ${shown.max} characters at most.`;
+    }
     return null;
   }
 
@@ -832,6 +843,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   }
   /** Everything a player action goes through. */
   function act(intent: PlayerIntent<N>): Verdict {
+    // One line, with no space to spare.
+    if (intent.kind === "write") intent = { ...intent, text: intent.text.replace(/[\s\p{Cc}]+/gu, " ").trim() };
     const problem = engineCheck(intent);
     if (problem) return { ok: false, reason: problem };
     // Where the object really is; whatever the client said is ignored.
@@ -938,6 +951,9 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     },
     press(seat: Seat, button: string) {
       return act({ kind: "button", seat, button });
+    },
+    write(seat: Seat, field: string, text: string) {
+      return act({ kind: "write", seat, field, text });
     },
     status(seat: Seat | null) {
       return rules?.status?.(seat, viewCtx(seat)) ?? "";

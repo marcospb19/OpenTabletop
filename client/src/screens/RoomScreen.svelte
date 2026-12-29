@@ -63,7 +63,6 @@
     name: `${room.manifest?.id}/${panel.id}`,
     startShut: !narrow && (cramped.current || (panel.place === "left" && pinned.length > 0)) && onlyWords(panel),
   });
-  const press = (button: string) => void room.act({ kind: "button", button });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
   const seatColor = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.color ?? "#999";
   tellSeated({
@@ -202,7 +201,7 @@
         </button>
       {/if}
       {#each topButtons as b (b.id)}
-        <ActButton glass small={tight.current} label={b.label} confirm={b.confirm} icon={b.icon} disabled={b.disabled} act={() => press(b.id)} />
+        <ActButton glass small={tight.current} label={b.label} confirm={b.confirm} icon={b.icon} disabled={b.disabled} act={() => void room.act({ kind: "button", button: b.id })} />
       {/each}
       {#if room.isHost && room.stage === "playing"}
         <ActButton glass small={narrow} label={narrow ? "End" : "End game"} confirm="End it for everyone?" act={() => void room.endGame()} />
@@ -229,7 +228,7 @@
   {/snippet}
 
   {#snippet actions()}
-    {#each place("bottom") as panel (panel.id)}<PanelView {panel} {press} />{/each}
+    {#each place("bottom") as panel (panel.id)}<PanelView {panel} act={room.act} />{/each}
     {#if choice && !room.rules && (choice.flip || choice.roll)}
       <div class="chit choice">
         <button class="btn" onclick={() => actOnChoice()}>{choice.roll ? "Roll" : "Flip"}</button>
@@ -239,13 +238,13 @@
 
   {#if room.manifest && !narrow}
     <aside class="left">
-      {#each place("left") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
+      {#each place("left") as panel (panel.id)}<PanelView {panel} act={room.act} fold={foldOf(panel)} />{/each}
     </aside>
 
     <aside class="right" bind:offsetWidth={sheetWidth}>
-      {#each pinned as panel (panel.id)}<PanelView {panel} {press} sheet="tall" />{/each}
+      {#each pinned as panel (panel.id)}<PanelView {panel} act={room.act} sheet="tall" />{/each}
       {#if room.stage !== "lobby"}<Players {room} />{/if}
-      {#each place("right") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
+      {#each place("right") as panel (panel.id)}<PanelView {panel} act={room.act} fold={foldOf(panel)} />{/each}
       {@render gameLog()}
     </aside>
 
@@ -256,7 +255,7 @@
       <div class="bottom" class:steady={pinned.length}>{@render actions()}</div>
       {#if pinned.length && !drawerOpen}
         <div class="pinned" bind:offsetWidth={sheetWidth}>
-          {#each pinned as panel (panel.id)}<PanelView {panel} {press} sheet="tight" />{/each}
+          {#each pinned as panel (panel.id)}<PanelView {panel} act={room.act} sheet="tight" />{/each}
         </div>
       {/if}
       <section class="drawer paper" class:open={drawerOpen}>
@@ -268,7 +267,7 @@
         {#if drawerOpen}
           <div class="drawer-body">
             <Players {room} />
-            {#each [...place("left"), ...place("right")] as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
+            {#each [...place("left"), ...place("right")] as panel (panel.id)}<PanelView {panel} act={room.act} fold={foldOf(panel)} />{/each}
             {@render gameLog()}
           </div>
         {/if}
@@ -294,7 +293,7 @@
     {/if}
 
     {#each place("modal") as panel (panel.id)}
-      <div class="modal"><PanelView {panel} {press} wide /></div>
+      <div class="modal"><PanelView {panel} act={room.act} wide /></div>
     {/each}
   {/if}
 
@@ -494,16 +493,16 @@
   }
 
   /* Buttons alone need no sheet under them. */
-  .bottom :global(.chit:not(:has(p, table, h3, [role="img"]))) {
+  .bottom :global(.chit:not(:has(p, table, h3, form, [role="img"]))) {
     padding: 0;
     background: none;
     box-shadow: none;
   }
-  .bottom :global(.chit:not(:has(p, table, h3, [role="img"])) .btn) {
+  .bottom :global(.chit:not(:has(p, table, h3, form, [role="img"])) .btn) {
     min-height: 46px;
     padding-inline: 1.4em;
   }
-  .bottom :global(.chit:not(:has(p, table, h3, [role="img"])) .btn:not(.primary)) {
+  .bottom :global(.chit:not(:has(p, table, h3, form, [role="img"])) .btn:not(.primary)) {
     box-shadow: var(--lift);
   }
 
@@ -714,7 +713,7 @@
     .dock .bottom.steady {
       min-height: 54px;
     }
-    .pinning .bottom :global(.chit:has(p, table, h3, [role="img"])) {
+    .pinning .bottom :global(.chit:has(p, table, h3, form, [role="img"])) {
       padding: 0.35rem 0.5rem;
     }
     .pinned {

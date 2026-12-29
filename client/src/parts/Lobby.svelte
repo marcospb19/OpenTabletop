@@ -137,7 +137,7 @@
                   </button>
                 {/if}
               {:else}
-                <span class="empty">Open</span>
+                <span class="empty">{seat.needed ? "Needed" : "Open"}</span>
                 {#if room.computers && room.isHost && room.rules}
                   <button class="btn small" aria-label="Add computer as {seat.name}" onclick={() => room.setComputer(seat.id, true)}>
                     Add computer

@@ -126,6 +126,7 @@ impl Rules for Probe {
                 let now = ctx.info.now;
                 ctx.log(format!("timer {timer} at {now}"))?;
             }
+            Intent::Write { field, text, .. } => ctx.log(format!("{field}: {text}"))?,
             Intent::Button { seat, button } => match button.as_str() {
                 "arm" => ctx.timer("t", Some(1000))?,
                 "disarm" => ctx.timer("t", None)?,
@@ -195,6 +196,14 @@ impl Rules for Probe {
         if seat != Some("a") {
             return Ok(Vec::new());
         }
+        let field = |id: &str, disabled| UiNode::Field {
+            id: id.into(),
+            label: "Name".into(),
+            max: 8,
+            send: "Save".into(),
+            example: None,
+            disabled,
+        };
         let off = UiNode::Button {
             id: "off".into(),
             label: "Off".into(),
@@ -210,6 +219,8 @@ impl Rules for Probe {
             button("disarm", "Disarm"),
             button("secret", "Secret"),
             off,
+            field("name", false),
+            field("shut", true),
         ];
         Ok(vec![Panel {
             id: "p".into(),
@@ -1065,6 +1076,75 @@ fn a_broken_setup_is_reported() {
             "{case}: {err}"
         );
     }
+}
+
+#[test]
+fn whats_written_is_checked_and_comes_as_one_line() {
+    let mut r = room();
+    let write = |r: &mut Room, seat: &str, field: &str, text: &str| {
+        let (field, text) = (field.into(), text.into());
+        r.act(seat, Action::Write { field, text }).unwrap()
+    };
+    accepted(write(&mut r, "a", "name", "  Mr\t\n X\u{0} "));
+    assert_eq!(r.log_for(Some("b")), ["name: Mr X"]);
+    refused(
+        write(&mut r, "a", "name", "Mr Xavier"),
+        "8 characters at most",
+    );
+    accepted(write(&mut r, "a", "name", "ééé éééé"));
+    refused(write(&mut r, "a", "name", " \n "), "Write something");
+    refused(write(&mut r, "a", "shut", "X"), "no \"shut\" field");
+    refused(write(&mut r, "a", "arm", "X"), "no \"arm\" field");
+    refused(write(&mut r, "b", "name", "X"), "no \"name\" field");
+    refused(press(&mut r, "a", "name"), "no \"name\" button");
+}
+
+#[test]
+fn a_zone_can_show_its_faces_to_some_seats_only() {
+    let pack = |seats: Value| {
+        json!({
+            "id": "org.tabletop.key", "name": "Key", "version": "0.0.0", "sdk": 0,
+            "seats": [
+                {"id": "a", "name": "A", "color": "#f00", "side": 0},
+                {"id": "b", "name": "B", "color": "#00f", "side": 180}
+            ],
+            "assets": {"cards": {"kind": "cardSheet", "path": "cards.png", "cols": 2, "rows": 1, "back": "back.png"}},
+            "prototypes": {"x": {"appearance": {"shape": "card", "size": [6, 9], "sheet": "cards", "index": 0}}},
+            "zones": {
+                "key": {"kind": "grid", "at": [0, 0], "cols": 2, "rows": 1, "cell": 9, "visibility": seats},
+                "open": {"kind": "grid", "at": [0, 20], "cols": 2, "rows": 1, "cell": 9}
+            },
+            "objects": [
+                {"proto": "x", "at": {"zone": "key", "cell": {"col": 0, "row": 0}}, "text": "ox"},
+                {"proto": "x", "at": {"zone": "open", "cell": {"col": 0, "row": 0}}, "text": "elk"}
+            ]
+        })
+    };
+    let r = Room::new(
+        Arc::new(Manifest::from_value(pack(json!(["a"]))).unwrap()),
+        None,
+        RoomConfig::default(),
+    )
+    .unwrap();
+    let seen = |viewer| {
+        let mut words: Vec<_> = r
+            .view(viewer)
+            .into_iter()
+            .map(|o| (o.location.zone().unwrap().to_owned(), o.proto, o.text))
+            .collect();
+        words.sort();
+        words
+    };
+    let shows = |zone: &str, text: &str| (zone.into(), Some("x".into()), Some(text.into()));
+    assert_eq!(seen(Some("a")), [shows("key", "ox"), shows("open", "elk")]);
+    for viewer in [Some("b"), None] {
+        assert_eq!(
+            seen(viewer),
+            [("key".into(), None, None), shows("open", "elk")]
+        );
+    }
+    let err = Manifest::from_value(pack(json!(["z"]))).unwrap_err();
+    assert!(err.0.contains("isn't a seat"), "{err}");
 }
 
 #[test]

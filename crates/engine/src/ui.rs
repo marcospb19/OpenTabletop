@@ -59,6 +59,17 @@ pub enum UiNode {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         chosen: bool,
     },
+    /// A line for the player to write in, and a button that sends it.
+    Field {
+        id: String,
+        label: String,
+        max: usize,
+        send: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        example: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        disabled: bool,
+    },
     Row {
         children: Vec<UiNode>,
     },
@@ -136,27 +147,27 @@ pub struct ButtonSeen<'a> {
     pub confirm: bool,
 }
 
-/// Every button in `panels`: what a press is checked against.
-pub fn buttons_in(panels: &[Panel]) -> Vec<ButtonSeen<'_>> {
-    fn walk<'a>(node: &'a UiNode, out: &mut Vec<ButtonSeen<'a>>) {
+/// What there is to know about a field before writing in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldSeen<'a> {
+    pub id: &'a str,
+    /// The most characters it takes.
+    pub max: usize,
+    pub disabled: bool,
+}
+
+/// Every node in `panels`, those in rows and tables too.
+fn nodes_in(panels: &[Panel]) -> Vec<&UiNode> {
+    fn walk<'a>(node: &'a UiNode, out: &mut Vec<&'a UiNode>) {
+        out.push(node);
         match node {
-            UiNode::Button {
-                id,
-                disabled,
-                confirm,
-                ..
-            } => out.push(ButtonSeen {
-                id,
-                disabled: *disabled,
-                confirm: confirm.is_some(),
-            }),
             UiNode::Row { children } => children.iter().for_each(|c| walk(c, out)),
             UiNode::Table { rows, .. } => rows.iter().flatten().for_each(|c| {
                 if let TableCell::Node(n) = c {
                     walk(n, out);
                 }
             }),
-            UiNode::Text { .. } | UiNode::Die { .. } | UiNode::Player { .. } => {}
+            _ => {}
         }
     }
     let mut out = Vec::new();
@@ -165,6 +176,38 @@ pub fn buttons_in(panels: &[Panel]) -> Vec<ButtonSeen<'_>> {
         .flat_map(|p| &p.body)
         .for_each(|n| walk(n, &mut out));
     out
+}
+
+/// Every button in `panels`: what a press is checked against.
+pub fn buttons_in(panels: &[Panel]) -> Vec<ButtonSeen<'_>> {
+    let seen = |node| match node {
+        &UiNode::Button {
+            ref id,
+            disabled,
+            ref confirm,
+            ..
+        } => Some(ButtonSeen {
+            id,
+            disabled,
+            confirm: confirm.is_some(),
+        }),
+        _ => None,
+    };
+    nodes_in(panels).into_iter().filter_map(seen).collect()
+}
+
+/// Every field in `panels`: what's written is checked against them.
+pub fn fields_in(panels: &[Panel]) -> Vec<FieldSeen<'_>> {
+    let seen = |node| match node {
+        &UiNode::Field {
+            ref id,
+            max,
+            disabled,
+            ..
+        } => Some(FieldSeen { id, max, disabled }),
+        _ => None,
+    };
+    nodes_in(panels).into_iter().filter_map(seen).collect()
 }
 
 #[cfg(test)]
@@ -207,6 +250,26 @@ mod tests {
             round[0]["body"][2],
             json!({"kind": "button", "id": "roll", "label": "Roll", "primary": true})
         );
+    }
+
+    #[test]
+    fn fields_read_as_the_sdk_writes_them_and_are_found_anywhere() {
+        let json = json!([{
+            "id": "p", "place": "bottom", "body": [
+                {"kind": "field", "id": "clue", "label": "Your clue", "max": 30, "send": "Give clue", "example": "ocean 2"},
+                {"kind": "row", "children": [
+                    {"kind": "field", "id": "name", "label": "Name", "max": 8, "send": "Save", "disabled": true}
+                ]}
+            ]
+        }]);
+        let panels: Vec<Panel> = serde_json::from_value(json.clone()).unwrap();
+        let seen = |id, max, disabled| FieldSeen { id, max, disabled };
+        assert_eq!(
+            fields_in(&panels),
+            [seen("clue", 30, false), seen("name", 8, true)]
+        );
+        assert!(buttons_in(&panels).is_empty());
+        assert_eq!(serde_json::to_value(&panels).unwrap(), json);
     }
 
     #[test]

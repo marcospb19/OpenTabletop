@@ -120,6 +120,8 @@ export class Room {
     const players = this.members.filter((m) => m.seat);
     const missing = (this.manifest.minPlayers ?? this.manifest.seats.length) - players.length;
     if (missing > 0) return `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}.`;
+    const empty = this.manifest.seats.find((s) => s.needed && !players.some((m) => m.seat === s.id));
+    if (empty) return `Someone has to play as ${empty.name}.`;
     return players.some((m) => !m.computer) ? null : "At least one person has to play.";
   }
 

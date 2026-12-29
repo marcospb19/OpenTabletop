@@ -1,0 +1,308 @@
+{
+  "id": "org.tabletop.double-meaning",
+  "name": "Double Meaning",
+  "about": "Plays like Codenames, a game by Vlaada Chvátil.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "red-clue",
+      "name": "Red clue-giver",
+      "color": "#c23b32",
+      "side": 0,
+      "needed": true,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "blue-clue",
+      "name": "Blue clue-giver",
+      "color": "#2c62b8",
+      "side": 0,
+      "needed": true,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "red-1",
+      "name": "Red guesser",
+      "color": "#c23b32",
+      "side": 0,
+      "needed": true,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "blue-1",
+      "name": "Blue guesser",
+      "color": "#2c62b8",
+      "side": 0,
+      "needed": true,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "red-2",
+      "name": "Red guesser 2",
+      "color": "#c23b32",
+      "side": 0,
+      "needed": false,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "blue-2",
+      "name": "Blue guesser 2",
+      "color": "#2c62b8",
+      "side": 0,
+      "needed": false,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "red-3",
+      "name": "Red guesser 3",
+      "color": "#c23b32",
+      "side": 0,
+      "needed": false,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    },
+    {
+      "id": "blue-3",
+      "name": "Blue guesser 3",
+      "color": "#2c62b8",
+      "side": 0,
+      "needed": false,
+      "focus": {
+        "at": [
+          0,
+          0.6
+        ],
+        "size": [
+          41,
+          54
+        ]
+      }
+    }
+  ],
+  "minPlayers": 4,
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "words": {
+      "kind": "cardSheet",
+      "path": "words.svg",
+      "cols": 4,
+      "rows": 2,
+      "back": "word-back"
+    },
+    "word-back": {
+      "kind": "image",
+      "path": "word-back.svg"
+    },
+    "key": {
+      "kind": "cardSheet",
+      "path": "key.svg",
+      "cols": 4,
+      "rows": 1,
+      "back": "key-back"
+    },
+    "key-back": {
+      "kind": "image",
+      "path": "key-back.svg"
+    }
+  },
+  "prototypes": {
+    "key-red": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.8,
+          7.8
+        ],
+        "sheet": "key",
+        "index": 0
+      },
+      "fixed": true
+    },
+    "key-blue": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.8,
+          7.8
+        ],
+        "sheet": "key",
+        "index": 1
+      },
+      "fixed": true
+    },
+    "key-plain": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.8,
+          7.8
+        ],
+        "sheet": "key",
+        "index": 2
+      },
+      "fixed": true
+    },
+    "key-black": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.8,
+          7.8
+        ],
+        "sheet": "key",
+        "index": 3
+      },
+      "fixed": true
+    },
+    "word": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          7.3,
+          5
+        ],
+        "sheet": "words",
+        "index": 0,
+        "thickness": 0.36
+      },
+      "quick": true,
+      "states": {
+        "new": {
+          "index": 0
+        },
+        "red": {
+          "index": 1,
+          "ink": "#ffffff"
+        },
+        "blue": {
+          "index": 2,
+          "ink": "#ffffff"
+        },
+        "plain": {
+          "index": 3,
+          "ink": "#6d6250"
+        },
+        "black": {
+          "index": 4,
+          "ink": "#ffffff"
+        },
+        "red-left": {
+          "index": 5,
+          "ink": "#a32a2e"
+        },
+        "blue-left": {
+          "index": 6,
+          "ink": "#24539c"
+        },
+        "black-left": {
+          "index": 7
+        }
+      }
+    }
+  },
+  "zones": {
+    "words": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 5,
+      "rows": 5,
+      "cell": 8,
+      "unmarked": true
+    },
+    "key": {
+      "kind": "grid",
+      "at": [
+        0,
+        0
+      ],
+      "cols": 5,
+      "rows": 5,
+      "cell": 8,
+      "unmarked": true,
+      "visibility": [
+        "red-clue",
+        "blue-clue"
+      ]
+    },
+    "guess": {
+      "kind": "grid",
+      "at": [
+        0,
+        24.5
+      ],
+      "cols": 1,
+      "rows": 1,
+      "cell": 8,
+      "unmarked": true
+    }
+  }
+}

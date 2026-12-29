@@ -5,7 +5,7 @@ use crate::packs::PackSource;
 use crate::physics::{self, Poses};
 use opentabletop_engine::ui::buttons_in;
 use opentabletop_engine::{
-    Action, Filter, Location, ObjectId, Room, RoomConfig, Rules, Seed, Verdict,
+    Action, Filter, Location, ObjectId, Room, RoomConfig, Rules, Seed, Verdict, manifest::SeatDef,
 };
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
@@ -844,7 +844,12 @@ impl RoomTask {
             .collect();
         // Computers play with people, not on their own.
         let someone = self.people().any(|(_, m)| m.seat.is_some());
-        if !someone || (seated.len() as u32) < pack.info.min_players {
+        let taken = |id: &str| seated.iter().any(|(seat, _)| seat == id);
+        let missing = |s: &SeatDef| s.needed && !taken(&s.id);
+        if !someone
+            || (seated.len() as u32) < pack.info.min_players
+            || pack.manifest.seats.iter().any(missing)
+        {
             return Err(Refusal::NotEnoughPlayers);
         }
         let broken = |e: &dyn std::fmt::Display| Refusal::Broken {
@@ -1106,6 +1111,7 @@ fn resolved(room: &Room, seat: &str, action: ClientAction) -> Result<Action, Ref
             dice: dice.iter().map(|d| resolve(d)).collect::<Result<_, _>>()?,
         },
         ClientAction::Button { button } => Action::Button { button },
+        ClientAction::Write { field, text } => Action::Write { field, text },
     })
 }
 

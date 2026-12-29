@@ -80,7 +80,10 @@ export interface Probe {
   objects: {
     id: string;
     proto: string | null;
+    state: string | null;
     value: number | null;
+    /** What's written on it. */
+    text: string | undefined;
     faceUp: boolean;
     location: Location;
     rolling: boolean;
@@ -429,7 +432,7 @@ export class TableScene {
     for (const object of shown) gone.delete(object.id);
     for (const object of shown) {
       const target = spots.get(object.id)!;
-      const key = `${object.proto} ${object.state} ${this.#shownValue(object)} ${this.#rolling.has(object.id)} ${this.#assets.version}`;
+      const key = `${object.proto} ${object.state} ${object.text} ${this.#shownValue(object)} ${this.#rolling.has(object.id)} ${this.#assets.version}`;
       let item = this.#items.get(object.id);
       if (item && item.key !== key) {
         this.#things.remove(item.root);
@@ -547,7 +550,7 @@ export class TableScene {
 
   #mesh(object: ClientObject, from?: THREE.Object3D): THREE.Group {
     const root = new THREE.Group();
-    root.add(build(this.#lookOf(object), object.proto, object.state, this.#shownValue(object), this.#assets));
+    root.add(build(this.#lookOf(object), { ...object, value: this.#shownValue(object) }, this.#assets));
     root.userData.alias = object.id;
     root.userData.footprint = footprint(root, this.#lookOf(object));
     if (from) {
@@ -698,7 +701,9 @@ export class TableScene {
       objects: [...this.#items.values()].map(({ object, root }) => ({
         id: object.id,
         proto: object.proto,
+        state: object.state,
         value: object.value,
+        text: object.text,
         faceUp: object.faceUp,
         location: object.location,
         rolling: this.#rolling.has(object.id),
@@ -798,11 +803,10 @@ export class TableScene {
     item.held = new THREE.Vector3(...this.#layout.mouth(over.zone, over.cell.col)!);
     this.#heldWall = spot.yaw;
     this.#hover = null;
-    const { proto, state, value } = item.object;
     this.#dropper.shade(
       this.#scene,
       { position: new THREE.Vector3(spot.x, spot.y, spot.z), quaternion: quaternion(spot, this.#isCard(item.object)) },
-      () => build(this.#lookOf(item.object), proto, state, value, this.#assets),
+      () => build(this.#lookOf(item.object), item.object, this.#assets),
     );
     return true;
   }

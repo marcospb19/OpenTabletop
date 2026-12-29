@@ -14,6 +14,15 @@ export interface Art {
   card(sheet: string, index: number): THREE.Texture | null;
   back(sheet: string): THREE.Texture | null;
   model(name: string): THREE.Object3D | null;
+  written(text: string, ink: string, aspect: number): THREE.Texture | null;
+}
+
+/** What there is to an object that shows. */
+export interface Shown {
+  proto: string | null;
+  state: string | null;
+  value: number | null;
+  text?: string | undefined;
 }
 
 /**
@@ -24,11 +33,15 @@ export interface Art {
 const material = (color: THREE.ColorRepresentation, roughness = 0.6) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
 
+/** How many times as wide as it's high the line written on a card may be. */
+const LINE = 4.6;
+
 /**
  * A card, lying face up with its top edge toward -Z. With a thickness it's a
  * tile (a domino): a block, its face on top and the sheet's back underneath.
+ * What's written on it goes across its middle.
  */
-function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, art: Art): THREE.Object3D {
+function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown, art: Art): THREE.Object3D {
   const [w, d] = a.size;
   const group = new THREE.Group();
   const aspect = d / w;
@@ -57,6 +70,18 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, a
     ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), material("#f3f1ea", 0.65))
     : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
   group.add(face, under, edge);
+  const line = text ? art.written(text, a.ink ?? "#26221d", LINE) : null;
+  if (line) {
+    const wide = w * 0.88;
+    const words = new THREE.Mesh(
+      new THREE.PlaneGeometry(wide, wide / LINE),
+      new THREE.MeshStandardMaterial({ map: line, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    );
+    words.rotation.x = -Math.PI / 2;
+    words.position.y = thick / 2 + 0.01;
+    words.renderOrder = 1;
+    group.add(words);
+  }
   return group;
 }
 
@@ -274,17 +299,17 @@ function model(name: string, scale: number): THREE.Object3D {
  * An object's look, with its origin at its middle (a board's: the middle of its
  * underside), as the layout places them.
  */
-export function build(a: Appearance, proto: string | null, state: string | null, value: number | null, art: Art): THREE.Object3D {
+export function build(a: Appearance, shown: Shown, art: Art): THREE.Object3D {
   let object: THREE.Object3D;
   switch (a.shape) {
     case "card":
-      object = card(a, proto, art);
+      object = card(a, shown, art);
       break;
     case "token":
-      object = token(a, state, art);
+      object = token(a, shown.state, art);
       break;
     case "die":
-      object = die(a, value);
+      object = die(a, shown.value);
       break;
     case "board":
       object = board(a, art);
@@ -305,7 +330,8 @@ export function build(a: Appearance, proto: string | null, state: string | null,
   }
   object.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      o.castShadow = true;
+      // What's written on something has its shadow already.
+      o.castShadow = !o.renderOrder;
       o.receiveShadow = true;
     }
   });

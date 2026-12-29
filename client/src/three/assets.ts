@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Manifest } from "../lib/protocol";
+import { LETTERS, written } from "./paint";
 
 /** The longest side of a texture made from an image. */
 const LARGEST = 4096;
@@ -20,6 +21,8 @@ export class Assets {
   readonly #images = new Map<string, Loading<THREE.Texture>>();
   readonly #cards = new Map<string, THREE.Texture>();
   readonly #models = new Map<string, Loading<THREE.Object3D>>();
+  /** Whether the letters to write on things are in; null until something's written. */
+  #letters: boolean | null = null;
   #disposed = false;
 
   /** `changed` is called whenever something has come in. */
@@ -34,7 +37,7 @@ export class Assets {
 
   /** Whether any that was asked for hasn't come in, or failed to, yet. */
   get loading(): boolean {
-    return [...this.#images.values(), ...this.#models.values()].some((l) => !l.done);
+    return this.#letters === false || [...this.#images.values(), ...this.#models.values()].some((l) => !l.done);
   }
 
   /** An image asset, as a texture, once it's in. */
@@ -85,6 +88,20 @@ export class Assets {
     return asset?.kind === "cardSheet" ? this.image(asset.back) : null;
   }
 
+  /** A line to go on a card, once the letters for it are in. */
+  written(text: string, ink: string, aspect: number): THREE.Texture | null {
+    if (this.#letters) return written(text, ink, aspect);
+    if (this.#letters === null) {
+      this.#letters = false;
+      // Written in others, if they never come.
+      void document.fonts.load(LETTERS).catch(() => []).then(() => {
+        this.#letters = true;
+        this.#came();
+      });
+    }
+    return null;
+  }
+
   /** A copy of a model, once it's in. Copies share their meshes and materials. */
   model(name: string): THREE.Object3D | null {
     const known = this.#models.get(name);
@@ -110,10 +127,13 @@ export class Assets {
   #arrived<T>(map: Map<string, Loading<T>>, name: string, value: T | null) {
     if (this.#disposed) return;
     map.set(name, { done: true, value });
-    if (value) {
-      this.version++;
-      this.#changed();
-    }
+    if (value) this.#came();
+  }
+
+  #came() {
+    if (this.#disposed) return;
+    this.version++;
+    this.#changed();
   }
 
   dispose() {

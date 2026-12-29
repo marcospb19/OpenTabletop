@@ -24,9 +24,11 @@ export interface TableObject<N extends Names = Names> {
   readonly location: Location<N["zone"]>;
   /** For dice: the face up once it has settled, or been turned up; null before that and while rolling. */
   readonly value: number | null;
+  /** What's written on it, if anything: given when it was spawned. */
+  readonly text?: string;
 }
 
-/** An object as one seat sees it: if its face is hidden from them, `proto`, `state` and `value` are null. */
+/** An object as one seat sees it: if its face is hidden from them, `proto`, `state` and `value` are null, and `text` is missing. */
 export interface SeenObject<N extends Names = Names> extends Omit<TableObject<N>, "proto"> {
   readonly proto: N["proto"] | null;
 }
@@ -83,6 +85,8 @@ export interface SpawnOptions<N extends Names = Names> {
   readonly owner?: N["seat"];
   readonly state?: N["state"];
   readonly faceUp?: boolean;
+  /** Written on its face, for a card: a word, say. The same kind of card can then have any. */
+  readonly text?: string;
 }
 
 /**

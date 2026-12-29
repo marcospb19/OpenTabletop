@@ -1,6 +1,7 @@
 // The page `write.ts` takes its pictures of: the room's own table, with a game
 // on it and nothing else.
 
+import "@fontsource-variable/figtree";
 import type { ClientObject, Manifest, Pose } from "../src/lib/protocol";
 import { TableScene } from "../src/three/scene";
 

@@ -977,6 +977,71 @@ export function diceFelt(): string {
   );
 }
 
+// ---------------------------------------------------------------- Double Meaning
+
+/** Each kind of word's colour, and one a little darker or lighter to draw on it with. */
+const WHOSE = {
+  red: ["#c23b32", "#e0726a"],
+  blue: ["#2c62b8", "#6f9be0"],
+  plain: ["#d6c7a4", "#b7a57d"],
+  black: ["#1b1a1e", "#5d5a66"],
+} as const;
+
+/** A sign for each kind, half as far across as it says, for those who don't tell the colours apart. */
+const signOf = (kind: keyof typeof WHOSE, x: number, y: number, r: number, color: string): string => {
+  switch (kind) {
+    case "red":
+      return `<path d="M${x},${y - r} L${x + r},${y} L${x},${y + r} L${x - r},${y} Z" fill="${color}"/>`;
+    case "blue":
+      return `<circle cx="${x}" cy="${y}" r="${+(r * 0.84).toFixed(1)}" fill="${color}"/>`;
+    case "plain":
+      return `<path d="M${x - r * 0.8},${y} h${r * 1.6}" stroke="${color}" stroke-width="${r * 0.45}" stroke-linecap="round"/>`;
+    case "black": {
+      const d = +(r * 0.72).toFixed(1);
+      return `<path d="M${x - d},${y - d} L${x + d},${y + d} M${x + d},${y - d} L${x - d},${y + d}" stroke="${color}" stroke-width="${r * 0.5}" stroke-linecap="round"/>`;
+    }
+  }
+};
+
+/**
+ * Double Meaning's words, 7.3 by 5 cm at 100 to the centimetre, without the word:
+ * one nobody has guessed yet, one of each kind, and those left over at the end. And
+ * the key's tiles under them, 7.8 cm square, of which only what's above and below the
+ * word shows.
+ */
+function doubleMeaningArt(): Record<string, string> {
+  const [w, h] = [730, 500];
+  const PAPER = "#f6f0e1";
+  const card = (fill: string, line: string, inside = "") =>
+    `<rect width="${w}" height="${h}" rx="10" fill="${fill}"/>` +
+    `<rect x="24" y="24" width="${w - 48}" height="${h - 48}" rx="18" fill="none" stroke="${line}" stroke-width="5"/>` +
+    inside;
+  const signs = (kind: keyof typeof WHOSE, color: string) => signOf(kind, w / 2, 92, 34, color) + signOf(kind, w / 2, h - 92, 34, color);
+  const known = (kind: keyof typeof WHOSE) => card(WHOSE[kind][0], WHOSE[kind][1], signs(kind, WHOSE[kind][1]));
+  const left = (kind: keyof typeof WHOSE) =>
+    card(PAPER, WHOSE[kind][0], `<rect x="24" y="24" width="${w - 48}" height="${h - 48}" rx="18" fill="none" stroke="${WHOSE[kind][0]}" stroke-width="22"/>` + signs(kind, WHOSE[kind][0]));
+  const faces = [card(PAPER, "#cfc3a6"), known("red"), known("blue"), known("plain"), known("black"), left("red"), left("blue"), left("black")];
+  const at = (x: number, y: number, body: string) => `<g transform="translate(${x} ${y})">${body}</g>`;
+
+  const side = 780;
+  const tile = (fill: string, line: string, inside = "") =>
+    `<rect width="${side}" height="${side}" rx="50" fill="${fill}"/>` +
+    `<rect x="16" y="16" width="${side - 32}" height="${side - 32}" rx="36" fill="none" stroke="${line}" stroke-width="6"/>` +
+    inside;
+  const kinds = ["red", "blue", "plain", "black"] as const;
+  const key = kinds.map((kind) => {
+    const [fill, line] = WHOSE[kind];
+    const row = (y: number) => [0.2, 0.5, 0.8].map((part) => signOf(kind, side * part, y, 30, line)).join("");
+    return tile(fill, line, row(76) + row(side - 76));
+  });
+  return {
+    "words.svg": svg(w * 4, h * 2, faces.map((face, i) => at((i % 4) * w, Math.floor(i / 4) * h, face)).join("\n")),
+    "word-back.svg": svg(w, h, card("#e6dcc4", "#cfc3a6")),
+    "key.svg": svg(side * 4, side, key.map((face, i) => at(i * side, 0, face)).join("\n")),
+    "key-back.svg": svg(side, side, tile("#4d3828", "#6d523c")),
+  };
+}
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -1005,6 +1070,7 @@ export function art(): Record<string, Record<string, string>> {
     "four-in-a-row": fourInARowArt(),
     "four-walls": fourWallsArt(),
     dominoes: dominoesArt(),
+    "double-meaning": doubleMeaningArt(),
     "loose-letters": looseLettersArt(),
     fireworks: fireworksArt(),
     ludo: ludoArt(),

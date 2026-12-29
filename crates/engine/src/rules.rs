@@ -39,6 +39,11 @@ pub enum Action {
     Button {
         button: String,
     },
+    /// Something written in a field.
+    Write {
+        field: String,
+        text: String,
+    },
 }
 
 /// One die's face once a throw has settled.
@@ -82,6 +87,12 @@ pub enum Intent {
         seat: String,
         button: String,
     },
+    /// One line, as long as the field takes at most, and never empty.
+    Write {
+        seat: String,
+        field: String,
+        text: String,
+    },
     /// Sent by the engine when a timer runs out. Can't be rejected.
     Timeout {
         timer: String,
@@ -96,7 +107,8 @@ impl Intent {
             | Intent::Flip { seat, .. }
             | Intent::Roll { seat, .. }
             | Intent::Settled { seat, .. }
-            | Intent::Button { seat, .. } => Some(seat),
+            | Intent::Button { seat, .. }
+            | Intent::Write { seat, .. } => Some(seat),
             Intent::Timeout { .. } => None,
         }
     }
@@ -114,6 +126,7 @@ impl Intent {
             Intent::Roll { .. } => "roll",
             Intent::Settled { .. } => "settled",
             Intent::Button { .. } => "button",
+            Intent::Write { .. } => "write",
             Intent::Timeout { .. } => "timeout",
         }
     }
@@ -347,7 +360,7 @@ impl Draft {
     /// Carries out the player's own action: moves the dropped object, flips,
     /// throws. Before this the table is as the player found it. The engine calls
     /// it after the hook if the hook didn't. Does nothing the second time, and
-    /// nothing for buttons and the engine's intents.
+    /// nothing for buttons, what's written and the engine's intents.
     pub fn perform(&mut self) -> Result<(), HookError> {
         let table = &mut self.game.table;
         match self.pending.take() {

@@ -995,6 +995,18 @@ fn small_pack(rules: &str) -> String {
     format!("var pack = {{ default: {{ manifest: {manifest}, rules: {rules} }} }};")
 }
 
+#[tokio::test]
+async fn a_seat_that_is_needed_has_to_be_taken() {
+    let pack = small_pack("undefined").replace("side: 90", "side: 90, needed: true");
+    let server = TestServer::with(settings(), &[("small", pack)]).await;
+    let mut room = server.room("org.tabletop.small", &["Ana", "Ben"]).await;
+    assert_eq!(room[0].sit(Some("a")).await, Ok(()));
+    assert_eq!(room[1].sit(Some("b")).await, Ok(()));
+    assert_eq!(room[0].start().await, Err(Refusal::NotEnoughPlayers));
+    assert_eq!(room[1].sit(Some("c")).await, Ok(()));
+    assert_eq!(room[0].start().await, Ok(()));
+}
+
 /// A room for a small pack with these rules, with Ana the host, in seat C, and
 /// computers in these seats. They wait this long before they move.
 async fn with_computers(rules: &str, wait_ms: u64, seats: &[&str]) -> (TestServer, Client) {

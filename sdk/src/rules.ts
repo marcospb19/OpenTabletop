@@ -98,6 +98,18 @@ export interface ButtonIntent<N extends Names = Names> {
   readonly button: string;
 }
 
+/**
+ * A player wrote something in a field from one of the `ui` hook's panels. The engine
+ * has seen to it that `text` is one line, no longer than the field takes, with no
+ * space at its ends and never empty.
+ */
+export interface WriteIntent<N extends Names = Names> {
+  readonly kind: "write";
+  readonly seat: N["seat"];
+  readonly field: string;
+  readonly text: string;
+}
+
 /** A timer set with `ctx.timer` ran out. Sent by the engine; it can't be rejected. */
 export interface TimeoutIntent {
   readonly kind: "timeout";
@@ -111,6 +123,7 @@ export type Intent<N extends Names = Names> =
   | RollIntent<N>
   | SettledIntent<N>
   | ButtonIntent<N>
+  | WriteIntent<N>
   | TimeoutIntent;
 
 /** The intents players send (the engine sends `settled` and `timeout`). */
@@ -255,7 +268,8 @@ export type BotMove<N extends Names = Names> =
   | { readonly kind: "move"; readonly object: ObjectId; readonly to: Location<N["zone"]> }
   | { readonly kind: "flip"; readonly object: ObjectId }
   | { readonly kind: "roll"; readonly dice: readonly ObjectId[] }
-  | { readonly kind: "button"; readonly button: string };
+  | { readonly kind: "button"; readonly button: string }
+  | { readonly kind: "write"; readonly field: string; readonly text: string };
 
 /** Places worth highlighting while a player holds an object. */
 export type Hint<N extends Names = Names> = Location<N["zone"]>;

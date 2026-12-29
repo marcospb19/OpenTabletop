@@ -29,7 +29,7 @@ export type ClientAction = { "kind": "move", object: string, to: Location,
  * For a free spot: how it's turned, in degrees clockwise seen from
  * above. Missing: facing the mover.
  */
-turn?: number, } | { "kind": "shift", objects: Array<string>, by: Cell, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
+turn?: number, } | { "kind": "shift", objects: Array<string>, by: Cell, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, } | { "kind": "write", field: string, text: string, };
 
 /**
  * What a client may send. Every request with an `id` is answered by a message
@@ -52,9 +52,13 @@ export type ClientObject = {
 id: string, 
 /**
  * Missing (`null`) when the face is hidden from this viewer; so are `state`
- * and `value`.
+ * and `value`, and there's no `text`.
  */
 proto: string | null, owner: string | null, state: string | null, faceUp: boolean, value: number | null, 
+/**
+ * What's written on it, if anything.
+ */
+text?: string, 
 /**
  * The SDK's type: a hand shows only its zone to everyone but its owner.
  */

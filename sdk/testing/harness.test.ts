@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, defineGame, defineManifest, type Json, type ObjectId } from "../src/index.ts";
+import { button, defineGame, defineManifest, field, type Json, type ObjectId } from "../src/index.ts";
 import { EngineError, STREAM, harness, seededRandom } from "./harness.ts";
 
 const manifest = defineManifest({
@@ -85,6 +85,7 @@ const game = defineGame(manifest, {
       ctx.log(`timer ${intent.timer} at ${ctx.now}`);
       return;
     }
+    if (intent.kind === "write") return ctx.log(`${intent.field}: ${intent.text}`);
     if (intent.kind === "button") {
       if (intent.button === "arm") ctx.timer("t", 1000);
       if (intent.button === "disarm") ctx.timer("t", null);
@@ -124,7 +125,9 @@ const game = defineGame(manifest, {
 
   ui(seat) {
     if (seat !== "a") return [];
-    return [{ id: "p", place: "bottom", body: [button("arm", "Arm"), button("disarm", "Disarm"), button("secret", "Secret"), button("off", "Off", { disabled: true })] }];
+    const buttons = [button("arm", "Arm"), button("disarm", "Disarm"), button("secret", "Secret"), button("off", "Off", { disabled: true })];
+    const fields = [field("name", "Name", { max: 8, send: "Save" }), field("shut", "Name", { max: 8, send: "Save", disabled: true })];
+    return [{ id: "p", place: "bottom", body: [...buttons, ...fields] }];
   },
 
   status(seat, { table }) {
@@ -540,6 +543,43 @@ test("a saved position gives the same random numbers again", () => {
   const first = forty();
   r.load(at);
   assert.deepEqual(forty(), first);
+});
+
+test("what's written is checked, and comes as one line", () => {
+  const h = harness(game);
+  assert.ok(h.write("a", "name", "  Mr\t\n X\u0000 ").ok);
+  assert.deepEqual(h.logFor("b"), ["name: Mr X"]);
+  assert.match(reason(h.write("a", "name", "Mr Xavier")), /8 characters at most/);
+  assert.ok(h.write("a", "name", "ééé éééé").ok);
+  assert.match(reason(h.write("a", "name", " \n ")), /Write something/);
+  assert.match(reason(h.write("a", "shut", "X")), /no "shut" field/);
+  assert.match(reason(h.write("a", "arm", "X")), /no "arm" field/);
+  assert.match(reason(h.write("b", "name", "X")), /no "name" field/);
+  assert.match(reason(h.press("a", "name")), /no "name" button/);
+});
+
+test("a zone can show its faces to some seats only", () => {
+  const { x } = manifest.prototypes;
+  const key = defineManifest({
+    ...manifest,
+    prototypes: { x },
+    zones: {
+      key: { kind: "grid", at: [0, 0], cols: 2, rows: 1, cell: 9, visibility: ["a"] },
+      open: { kind: "grid", at: [0, 20], cols: 2, rows: 1, cell: 9 },
+    },
+    objects: [
+      { proto: "x", at: { zone: "key", cell: { col: 0, row: 0 } }, text: "ox" },
+      { proto: "x", at: { zone: "open", cell: { col: 0, row: 0 } }, text: "elk" },
+    ],
+  });
+  const h = harness(defineGame(key));
+  const seen = (viewer: "a" | "b" | null) =>
+    h
+      .view(viewer)
+      .map((o) => [(o.location as { zone: string }).zone, o.proto, o.text])
+      .sort();
+  assert.deepEqual(seen("a"), [["key", "x", "ox"], ["open", "x", "elk"]]);
+  for (const viewer of ["b", null] as const) assert.deepEqual(seen(viewer), [["key", null, undefined], ["open", "x", "elk"]]);
 });
 
 test("an outward hand hides faces from its owner and shows faces and order to everyone else", () => {

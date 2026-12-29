@@ -21,7 +21,7 @@ use crate::rules::{
     Pending, Rules, ViewCtx,
 };
 use crate::table::{Table, TableView, Throw, Viewer};
-use crate::ui::{Panel, buttons_in};
+use crate::ui::{Panel, buttons_in, fields_in};
 
 /// Something wrong with the pack or with how the room is driven; never a
 /// player's mistake (those are [`Verdict::Rejected`]).
@@ -124,15 +124,26 @@ pub struct ClientObject {
     /// This viewer's alias for the object.
     pub id: String,
     /// Missing (`null`) when the face is hidden from this viewer; so are `state`
-    /// and `value`.
+    /// and `value`, and there's no `text`.
     pub proto: Option<String>,
     pub owner: Option<String>,
     pub state: Option<String>,
     pub face_up: bool,
     pub value: Option<u32>,
+    /// What's written on it, if anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub text: Option<String>,
     /// The SDK's type: a hand shows only its zone to everyone but its owner.
     #[cfg_attr(feature = "ts", ts(type = "Location"))]
     pub location: Location,
+}
+
+/// What a player wrote, as one line with no space to spare.
+fn one_line(text: &str) -> String {
+    let spare = |c: char| c.is_whitespace() || c.is_control();
+    let words: Vec<&str> = text.split(spare).filter(|w| !w.is_empty()).collect();
+    words.join(" ")
 }
 
 pub struct Room {
@@ -254,6 +265,7 @@ impl Room {
                 owner: s.owner.clone(),
                 state: s.state.clone(),
                 face_up: s.face_up,
+                text: s.text.clone(),
             };
             self.game
                 .table
@@ -526,6 +538,22 @@ impl Room {
                     return Ok(Some(format!("There is no \"{button}\" button for you.")));
                 }
             }
+            Action::Write { field, text } => {
+                let panels = self.ui(Some(seat))?;
+                let fields = fields_in(&panels);
+                let Some(shown) = fields.iter().find(|f| f.id == field && !f.disabled) else {
+                    return Ok(Some(format!("There is no \"{field}\" field for you.")));
+                };
+                if text.is_empty() {
+                    return no("Write something first.");
+                }
+                if text.chars().count() > shown.max {
+                    return Ok(Some(format!(
+                        "That's too long: {} characters at most.",
+                        shown.max
+                    )));
+                }
+            }
         }
         if let Action::Move { to, .. } = action
             && let Some(zone) = to.zone()
@@ -564,7 +592,10 @@ impl Room {
 
     /// Everything a player action goes through. Object ids are the engine's: the
     /// server maps a client's aliases with [`Room::resolve`] first.
-    pub fn act(&mut self, seat: &str, action: Action) -> Result<Verdict, Error> {
+    pub fn act(&mut self, seat: &str, mut action: Action) -> Result<Verdict, Error> {
+        if let Action::Write { text, .. } = &mut action {
+            *text = one_line(text);
+        }
         if let Some(reason) = self.engine_check(seat, &action)? {
             return Ok(Verdict::Rejected(reason));
         }
@@ -620,6 +651,14 @@ impl Room {
                 Intent::Button {
                     seat: seat.clone(),
                     button,
+                },
+                None,
+            ),
+            Action::Write { field, text } => (
+                Intent::Write {
+                    seat: seat.clone(),
+                    field,
+                    text,
                 },
                 None,
             ),
@@ -893,6 +932,7 @@ impl Room {
                     state: o.state,
                     face_up: o.face_up,
                     value: o.value,
+                    text: o.text,
                     location: o.location,
                 }
             })

@@ -216,6 +216,11 @@ pub enum ClientAction {
     Button {
         button: String,
     },
+    /// Something written in a field of a panel.
+    Write {
+        field: String,
+        text: String,
+    },
 }
 
 /// What the server sends.

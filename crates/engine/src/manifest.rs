@@ -38,6 +38,9 @@ pub struct SeatDef {
     pub name: String,
     pub color: String,
     pub side: f64,
+    /// The game can't start without someone in it.
+    #[serde(default)]
+    pub needed: bool,
     /// What its camera starts on. Only the client cares.
     #[serde(default)]
     pub focus: Option<Focus>,
@@ -153,12 +156,15 @@ impl Prototype {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Visibility {
     #[default]
     Public,
     Owner,
+    /// These seats: written as a list, without a name.
+    #[serde(untagged)]
+    Seats(Vec<String>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -213,6 +219,8 @@ pub struct GridZone {
     pub gap: Option<f64>,
     #[serde(default)]
     pub capacity: Option<u32>,
+    #[serde(default)]
+    pub visibility: Visibility,
     /// Things on one cell stand side by side in it. Only the client cares.
     #[serde(default)]
     pub share: bool,
@@ -323,6 +331,8 @@ pub struct Spawn {
     pub state: Option<String>,
     #[serde(default)]
     pub face_up: Option<bool>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -425,6 +435,19 @@ impl Manifest {
             }
         }
         for (id, z) in &self.zones {
+            let visibility = match z {
+                Zone::Grid(g) => &g.visibility,
+                Zone::Pile(p) => &p.visibility,
+                Zone::Area(a) => &a.visibility,
+                Zone::Hand(_) => &Visibility::Public,
+            };
+            if let Visibility::Seats(seats) = visibility
+                && let Some(seat) = seats.iter().find(|s| !self.seat_ids().any(|t| t == *s))
+            {
+                return fail(format!(
+                    "zone {id:?}: {seat:?} sees what's in it, but isn't a seat"
+                ));
+            }
             match z {
                 Zone::Grid(g) => {
                     if g.cols == 0 || g.rows == 0 {
@@ -551,6 +574,7 @@ mod tests {
             length: None,
             gap: None,
             capacity: None,
+            visibility: Visibility::Public,
             mask: mask.map(|m| m.iter().map(|r| r.to_string()).collect()),
             upright: false,
             elevation: None,

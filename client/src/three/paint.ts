@@ -113,6 +113,26 @@ export function cardFace(proto: string, aspect: number): THREE.Texture {
   });
 }
 
+/** What's written on cards is in the page's own letters. */
+export const LETTERS = '800 100px "Figtree Variable", system-ui, sans-serif';
+
+/** A line written across a card, `aspect` times as wide as it's high: as large as fits. */
+export function written(text: string, ink: string, aspect: number): THREE.Texture {
+  const w = 512;
+  const h = Math.round(w / aspect);
+  return painted(`written ${text} ${ink} ${h}`, w, h, (g) => {
+    g.font = LETTERS;
+    const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText(text);
+    // Capitals of one size, whatever they are, unless the line is too long for it.
+    const scale = Math.min((h * 0.82) / g.measureText("H").actualBoundingBoxAscent, (w - 8) / width);
+    g.translate(w / 2, h / 2);
+    g.scale(scale, scale);
+    g.fillStyle = ink;
+    g.textAlign = "center";
+    g.fillText(text, 0, (up - down) / 2);
+  });
+}
+
 export function cardBack(aspect: number): THREE.Texture {
   const w = 256;
   const h = Math.round(w * aspect);

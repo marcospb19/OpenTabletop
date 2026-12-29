@@ -5,7 +5,7 @@
 // and the harness against each other, on the real packs.
 
 import type { BotMove, Cell, Location, ObjectId, Panel, Random, Verdict } from "../sdk/src/index.ts";
-import { buttonsIn } from "../sdk/src/index.ts";
+import { buttonsIn, fieldsIn } from "../sdk/src/index.ts";
 import { harness, seededRandom } from "../sdk/testing/harness.ts";
 import { packs, type PackName } from "./packs.ts";
 
@@ -49,6 +49,9 @@ const letters: Scenario["player"] = (table, seat, random) => {
   return { kind: "move", object: loose[0]!.id, to: { zone, cell: random.pick(free) } };
 };
 
+/** What the random player writes in fields. */
+const LINES = ["river 2", "  Sky\t 1 ", "very 0", "two words 2", "nothing", " ", "ox 3", "much too long for a line like this, whatever it's for, 1"];
+
 /** Each seed is one whose random player gets round to most of what the game has. */
 export const scenarios: Scenario[] = [
   { name: "backgammon-match", pack: "backgammon", seed: 3, options: { matchLength: 3 }, steps: 250 },
@@ -74,6 +77,8 @@ export const scenarios: Scenario[] = [
   { name: "ludo-house-rules", pack: "ludo", seed: 8, options: { pieces: 3, enter: "1 or 6", blocks: "on", until: "only one is left" }, steps: 300 },
   { name: "arcana", pack: "arcana", seed: 5, seats: ["p1", "p2"], steps: 200 },
   { name: "arcana-stacking", pack: "arcana", seed: 11, seats: ["p1", "p2", "p3"], options: { stacking: "on", level: "hard" }, steps: 200 },
+  { name: "double-meaning", pack: "double-meaning", seed: 1, steps: 200 },
+  { name: "double-meaning-four", pack: "double-meaning", seed: 2, seats: ["red-clue", "blue-clue", "red-1", "blue-1"], steps: 150 },
   { name: "fireworks", pack: "fireworks", seed: 4, seats: ["p1", "p2"], steps: 200 },
   { name: "fireworks-four", pack: "fireworks", seed: 9, seats: ["p1", "p2", "p3", "p4"], steps: 200 },
 ];
@@ -222,7 +227,12 @@ export function record(s: Scenario): Replay {
       continue;
     }
 
-    // Something sensible: an enabled button, or a drop on a hinted place.
+    // Something sensible: a line in a field, an enabled button, or a drop on a hinted place.
+    const fields = fieldsIn(h.ui(seat as never)).filter((f) => !f.disabled);
+    if (fields.length && chance(0.7)) {
+      act(seat, { kind: "write", field: rnd.pick(fields).id, text: rnd.pick(LINES) });
+      continue;
+    }
     const buttons = buttonsIn(h.ui(seat as never)).filter((b) => !b.disabled);
     const moves: { object: ObjectId; to: Location; hints: Location[] }[] = [];
     for (const id of objects()) {
