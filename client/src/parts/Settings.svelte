@@ -1,0 +1,126 @@
+<script lang="ts">
+  // The cog along the top, and what a player can set for themselves: how their table looks.
+  import { TOPS, type Top, chooseTop, topChosen } from "../lib/tops.svelte";
+
+  let open = $state(false);
+  let whole: HTMLDivElement;
+  let cog: HTMLButtonElement;
+
+  function pressed(e: PointerEvent) {
+    if (open && !whole.contains(e.target as Node)) open = false;
+  }
+  function keys(e: KeyboardEvent) {
+    if (!open || e.key !== "Escape") return;
+    open = false;
+    cog.focus();
+  }
+</script>
+
+<svelte:window onpointerdowncapture={pressed} onkeydown={keys} />
+
+<div class="settings" bind:this={whole}>
+  <button class="btn glass" bind:this={cog} onclick={() => (open = !open)} aria-expanded={open} aria-label="Settings" title="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M10.3 2.5h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8z" />
+    </svg>
+  </button>
+  {#if open}
+    <fieldset class="paper">
+      <legend class="eyebrow">Table</legend>
+      <div class="tops">
+        {#each Object.entries(TOPS) as [top, name] (top)}
+          <label>
+            <input type="radio" name="top" value={top} checked={top === topChosen()} onchange={() => chooseTop(top as Top)} />
+            <span class="sample {top}"></span>
+            {name}
+          </label>
+        {/each}
+      </div>
+      <p class="muted">Only you see this.</p>
+    </fieldset>
+  {/if}
+</div>
+
+<style>
+  .settings {
+    position: relative;
+  }
+  .settings > .btn {
+    padding-inline: 0.75rem;
+  }
+  fieldset {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    width: 17rem;
+    margin: 0;
+    padding: 1.1rem;
+    border: 0;
+    animation: rise 0.15s both;
+  }
+  legend {
+    float: left;
+    padding: 0;
+    margin-bottom: 0.6rem;
+  }
+  .tops {
+    clear: both;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem;
+  }
+  label {
+    position: relative;
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    opacity: 0;
+  }
+  .sample {
+    height: 3.6rem;
+    border-radius: var(--corner);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  }
+  label:hover .sample {
+    filter: brightness(1.12);
+  }
+  input:checked + .sample {
+    outline: 3px solid var(--brass);
+    outline-offset: 1px;
+  }
+  input:focus-visible + .sample {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .felt {
+    background: radial-gradient(circle at 40% 30%, #37775a, #1d5c40);
+  }
+  .walnut {
+    background:
+      repeating-linear-gradient(0deg, rgba(20, 9, 3, 0.75) 0 1px, transparent 1px 19px),
+      repeating-linear-gradient(1.5deg, rgba(40, 20, 8, 0.35) 0 1px, transparent 2px 5px),
+      linear-gradient(100deg, #6d452b, #56341f 55%, #73492d);
+  }
+  .leather {
+    background:
+      radial-gradient(circle at 50% 45%, rgba(255, 190, 180, 0.16) 0 1.5px, transparent 2.5px) 0 0 / 6px 6px,
+      radial-gradient(circle at 50% 45%, rgba(255, 190, 180, 0.12) 0 1.5px, transparent 2.5px) 3px 3px / 6px 6px,
+      radial-gradient(circle at 40% 30%, #7d2a2b, #581a1d);
+  }
+  .linen {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.13) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(8, 16, 32, 0.35) 0 1px, transparent 1px 3px),
+      #48658c;
+  }
+  p {
+    margin-top: 0.7rem;
+    font-size: 0.82rem;
+  }
+</style>

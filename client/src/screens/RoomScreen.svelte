@@ -14,6 +14,7 @@
   import Logo from "../parts/Logo.svelte";
   import PanelView from "../parts/PanelView.svelte";
   import Players from "../parts/Players.svelte";
+  import Settings from "../parts/Settings.svelte";
   import TableView from "../parts/TableView.svelte";
   import type { Choice } from "../three/scene";
 
@@ -212,6 +213,7 @@
       {:else if room.stage === "finished" && !lobbyOpen}
         <button class="btn glass" onclick={() => (lobbyOpen = true)}>{narrow ? "Sides" : "Change sides"}</button>
       {/if}
+      {#if room.manifest}<Settings />{/if}
       <button class="btn glass" onclick={leave} aria-label="Leave room" title="Leave room">
         <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
         <span class="word">Leave room</span>

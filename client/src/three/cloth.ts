@@ -3,9 +3,9 @@
 // and which way its surface leans, so that light catches the same fibres one sees.
 
 import * as THREE from "three";
+import { PIXELS, type Square, covered, drawSquare } from "./square";
 
-/** The square of cloth that repeats: its side in pixels (a power of two) and in centimetres. */
-const PIXELS = 1024;
+/** The side of the square of cloth that repeats, in centimetres. */
 const ACROSS = 36;
 
 /** How many fibres are laid on it: most of the time it takes to draw. */
@@ -113,43 +113,13 @@ function surface(): Float32Array {
   return heights;
 }
 
-function texture(data: Uint8Array<ArrayBuffer>, colorSpace: THREE.ColorSpace): THREE.DataTexture {
-  const made = new THREE.DataTexture(data, PIXELS, PIXELS);
-  made.wrapS = made.wrapT = THREE.RepeatWrapping;
-  made.magFilter = THREE.LinearFilter;
-  // From afar the fibres blur into plain cloth, rather than flicker.
-  made.minFilter = THREE.LinearMipmapLinearFilter;
-  made.generateMipmaps = true;
-  made.anisotropy = 8;
-  made.colorSpace = colorSpace;
-  made.needsUpdate = true;
-  return made;
-}
-
 /** The cloth's colour and its bumps, drawn when first asked for. */
-let woven: { colors: Uint8Array<ArrayBuffer>; normals: Uint8Array<ArrayBuffer> } | null = null;
+let woven: Square | null = null;
 
-function weave() {
+function weave(): Square {
   if (woven) return woven;
   const heights = surface();
-  const wrap = PIXELS - 1;
-  const colors = new Uint8Array(heights.length * 4);
-  const normals = new Uint8Array(heights.length * 4);
-  for (let y = 0; y < PIXELS; y++) {
-    for (let x = 0; x < PIXELS; x++) {
-      const at = y * PIXELS + x;
-      const h = heights[at]!;
-      const dx = heights[y * PIXELS + ((x + 1) & wrap)]! - heights[y * PIXELS + ((x - 1) & wrap)]!;
-      const dy = heights[((y + 1) & wrap) * PIXELS + x]! - heights[((y - 1) & wrap) * PIXELS + x]!;
-      const long = Math.sqrt(dx * dx + dy * dy + 1);
-      for (let c = 0; c < 3; c++) colors[at * 4 + c] = DEEP[c]! + (HIGH[c]! - DEEP[c]!) * h;
-      normals[at * 4] = (0.5 - dx / long / 2) * 255;
-      normals[at * 4 + 1] = (0.5 - dy / long / 2) * 255;
-      normals[at * 4 + 2] = (0.5 + 1 / long / 2) * 255;
-      colors[at * 4 + 3] = normals[at * 4 + 3] = 255;
-    }
-  }
-  return (woven = { colors, normals });
+  return (woven = drawSquare(heights, (c, at) => DEEP[c]! + (HIGH[c]! - DEEP[c]!) * heights[at]!));
 }
 
 /**
@@ -157,14 +127,8 @@ function weave() {
  * fuzzy: the pale glow of fibre ends against the light, at a low angle.
  */
 export function felt(size: number, tint = "#ffffff"): THREE.MeshPhysicalMaterial {
-  const { colors, normals } = weave();
-  const map = texture(colors, THREE.SRGBColorSpace);
-  const normalMap = texture(normals, THREE.NoColorSpace);
-  for (const t of [map, normalMap]) t.repeat.set(size / ACROSS, size / ACROSS);
-  const material = new THREE.MeshPhysicalMaterial({
+  return covered(weave(), size / ACROSS, {
     color: tint,
-    map,
-    normalMap,
     normalScale: new THREE.Vector2(0.7, 0.7),
     roughness: 1,
     // Wool doesn't mirror anything, not even faintly: that would grey the green.
@@ -173,10 +137,4 @@ export function felt(size: number, tint = "#ffffff"): THREE.MeshPhysicalMaterial
     sheenColor: "#426b55",
     sheenRoughness: 0.45,
   });
-  // The textures are this material's own, so they go when it does.
-  material.addEventListener("dispose", () => {
-    map.dispose();
-    normalMap.dispose();
-  });
-  return material;
 }

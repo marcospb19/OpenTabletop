@@ -4,8 +4,9 @@
 
 import * as THREE from "three";
 import { type Layout, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
-import { felt } from "./cloth";
+import type { Top } from "../lib/tops.svelte";
 import { label } from "./paint";
+import { tableTop } from "./tops";
 
 export interface TableArt {
   /** Zone names, to turn to face whoever is looking. */
@@ -16,19 +17,28 @@ export interface TableArt {
   sit(): void;
   /** Grids' own squares and points, with the image of the board they lie on: hidden once that shows. */
   ownCells: { cells: THREE.Object3D; art: string }[];
-  /** Frees the cloth, whose textures are large. */
+  /** Covers the table with something else. */
+  cover(top: Top): void;
+  /** Frees the table's cover, whose textures are large. */
   dispose(): void;
 }
 
-/** The cloth, and every zone drawn on it. */
-export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
+/** The table with its cover, and every zone drawn on it. */
+export function drawTable(scene: THREE.Scene, layout: Layout, top: Top): TableArt {
   const manifest = layout.manifest;
   const size = layout.cloth * 2;
-  const cloth = felt(size);
-  // Lit from the side, its fuzz glows more than it does lit from behind the viewer.
-  cloth.sheenColor.set("#2c4a3a");
-  const art: TableArt = { labels: [], marks: [], ownCells: [], sit: () => {}, dispose: () => cloth.dispose() };
-  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);
+  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), tableTop(top, size));
+  const art: TableArt = {
+    labels: [],
+    marks: [],
+    ownCells: [],
+    sit: () => {},
+    cover: (top) => {
+      table.material.dispose();
+      table.material = tableTop(top, size);
+    },
+    dispose: () => table.material.dispose(),
+  };
   table.position.y = -1;
   table.receiveShadow = true;
   scene.add(table);
