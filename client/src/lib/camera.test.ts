@@ -161,6 +161,27 @@ test("a part of the table fits in what panels leave free, as large as it can be"
   }
 });
 
+test("where the camera follows the turn, everyone looks at that seat's box from their own side", () => {
+  const table = layout("risky-dice");
+  const { manifest } = table;
+  for (const { id: turn, side: theirs } of manifest.seats) {
+    const tray = table.zone(`tray-${turn}`);
+    assert.ok(tray?.kind === "area");
+    const [bx, bz] = tray.at;
+    for (const seat of [...manifest.seats.map((s) => s.id), null]) {
+      const focus = focusOf(manifest, seat, turn);
+      assert.deepEqual(focus, manifest.seats.find((s) => s.id === turn)!.focus);
+      const side = table.seatSide(seat);
+      const { position, target } = closeUp(table, focus!, side, 1.6, "usual");
+      const [dx, dz] = toward(side);
+      const [out, along] = [(position[0] - target[0]) * dx + (position[2] - target[2]) * dz, (position[0] - target[0]) * dz - (position[2] - target[2]) * dx];
+      assert.ok(out > 5 && Math.abs(along) < 1e-6, `${seat} looks at ${turn}'s from ${side}`);
+      assert.ok(Math.hypot(target[0] - bx, target[2] - bz) < 15, `${seat} looks at ${turn}'s box, at ${theirs}`);
+    }
+  }
+  assert.deepEqual(focusOf(manifest, "p2"), manifest.seats[1]!.focus, "before anyone's turn, one's own");
+});
+
 test("a spectator starts on what every seat starts on, if they all start on the same", () => {
   const [dice, letters, chess] = ["five-dice", "loose-letters", "chess"].map((p) => layout(p).manifest);
   assert.ok(sharedFocus(dice!) && !sharedFocus(letters!) && !sharedFocus(chess!));

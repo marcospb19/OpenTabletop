@@ -38,7 +38,7 @@ var pack = (() => {
     ...opts
   });
   var die = (value) => ({ kind: "die", value });
-  var player = (seat, note) => note === void 0 ? { kind: "player", seat } : { kind: "player", seat, note };
+  var player = (seat2, note) => note === void 0 ? { kind: "player", seat: seat2 } : { kind: "player", seat: seat2, note };
   var row = (...children) => ({ kind: "row", children });
 
   // sdk/src/index.ts
@@ -51,8 +51,8 @@ var pack = (() => {
   function zoneOf(loc) {
     return "zone" in loc ? loc.zone : null;
   }
-  function nextSeat(seats, seat) {
-    return seats[(seats.indexOf(seat) + 1) % seats.length];
+  function nextSeat(seats, seat2) {
+    return seats[(seats.indexOf(seat2) + 1) % seats.length];
   }
 
   // games/risky-dice/score.ts
@@ -122,11 +122,11 @@ var pack = (() => {
     const all = picks(values);
     const most2 = top(all, (p) => p.points);
     const total = turnPoints + most2.points;
-    if (total >= need) return { take: most2.take, bank: true };
-    if (level === "easy") return { take: most2.take, bank: total >= EASY_STOPS };
+    if (total >= need) return { take: most2.take, secure: true };
+    if (level === "easy") return { take: most2.take, secure: total >= EASY_STOPS };
     const pick = top(all, (p) => p.points + 60 * p.left);
-    if (!stops(turnPoints + pick.points, pick.left)) return { take: pick.take, bank: false };
-    return { take: most2.take, bank: stops(total, most2.left) };
+    if (!stops(turnPoints + pick.points, pick.left)) return { take: pick.take, secure: false };
+    return { take: most2.take, secure: stops(total, most2.left) };
   }
   var UNIT = 50;
   var NEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 20, 25, 30, 40, 50, 60, 80, 100, 130, 160];
@@ -207,13 +207,13 @@ var pack = (() => {
   function byOdds({ values, turnPoints, need, others }) {
     const all = picks(values);
     const most2 = top(all, (p) => p.points);
-    if (turnPoints + most2.points >= need) return { take: most2.take, bank: true };
+    if (turnPoints + most2.points >= need) return { take: most2.take, secure: true };
     const units = Math.ceil(need / UNIT);
     const start = turnPoints / UNIT;
     const ended = (more) => others.reduce((p, theirs) => p * (1 - chance(theirs / UNIT, units - more)), 1);
     const bust = ended(0);
-    const banked = [];
-    for (let t = start; t < units; t++) banked[t] = ended(t);
+    const secured = [];
+    for (let t = start; t < units; t++) secured[t] = ended(t);
     rolls ??= everyRoll();
     const rolling = new Array(units * 7).fill(0);
     for (let t = Math.min(units - 1, start + AHEAD); t > start; t--) {
@@ -229,112 +229,146 @@ var pack = (() => {
               best2 = 1;
               break;
             }
-            const stop2 = banked[then];
-            const on2 = rolling[then * 7 + choices2[k]];
+            const stop2 = secured[then];
+            const on3 = rolling[then * 7 + choices2[k]];
             if (stop2 > best2) best2 = stop2;
-            if (on2 > best2) best2 = on2;
+            if (on3 > best2) best2 = on3;
           }
           sum += odds * best2;
         }
         rolling[t * 7 + n] = sum;
       }
     }
-    const stop = (p) => banked[start + p.points / UNIT];
-    const on = (p) => rolling[(start + p.points / UNIT) * 7 + p.left];
-    const pick = top(all, (p) => Math.max(stop(p), on(p)));
-    return { take: pick.take, bank: stop(pick) >= on(pick) };
+    const stop = (p) => secured[start + p.points / UNIT];
+    const on2 = (p) => rolling[(start + p.points / UNIT) * 7 + p.left];
+    const pick = top(all, (p) => Math.max(stop(p), on2(p)));
+    return { take: pick.take, secure: stop(pick) >= on2(pick) };
   }
   function decide(level, position) {
     return level === "hard" ? byOdds(position) : byThumb(level, position);
   }
 
   // games/risky-dice/game.ts
-  var PLAY = { at: [0, -2.4], size: [24.4, 30] };
+  var PLAYERS = [
+    ["p1", "Player 1", "#2a6", 0],
+    ["p2", "Player 2", "#26a", 180],
+    ["p3", "Player 3", "#a62", 90],
+    ["p4", "Player 4", "#a26", 270]
+  ];
+  var BOX = [21, 23.7];
+  var OUT = 23;
+  var MARGIN = 2.7;
   var WALNUT = "#5e3a22";
   var OUTER = 1.2;
   var INNER = 0.8;
+  function on(side, x, z) {
+    const out = z + OUT;
+    switch (side) {
+      case 0:
+        return [x, out];
+      case 90:
+        return [-out, x];
+      case 180:
+        return [-x, -out];
+      case 270:
+        return [out, -x];
+    }
+  }
+  var seat = ([id, name2, color, side]) => {
+    const [w, d] = [BOX[0] + 2 * MARGIN, BOX[1] + 2 * MARGIN];
+    const size = side % 180 ? [d, w] : [w, d];
+    return { id, name: name2, color, side, focus: { at: on(side, 0, 0), size } };
+  };
+  var perSeat = (prefix, make) => Object.fromEntries(PLAYERS.map(([id, , , side]) => [`${prefix}-${id}`, make(id, side)]));
+  var inEachBox = (place, x, z, size) => perSeat(place, (_, side) => ({ kind: "area", at: on(side, x, z), rotation: side, size, unmarked: true }));
+  var box = ([id, , , side]) => {
+    const part = (proto, x, z) => {
+      const [ax, az] = on(side, x, z);
+      return { proto, at: { free: [ax, 0, az], turn: side } };
+    };
+    return [
+      part("felt", 0, -0.7),
+      part("rail-far", 0, -11.35),
+      part(`rail-near-${id}`, 0, 10.65),
+      part("rail-side", -10, -0.7),
+      part("rail-side", 10, -0.7),
+      part("rail-middle", 0, 2.65),
+      part("rail-between", 0, 6.3)
+    ];
+  };
   var manifest = defineManifest({
     id: "org.tabletop.risky-dice",
     name: "Risky Dice",
     about: "Plays like Farkle, a traditional push-your-luck dice game.",
     version: "0.1.0",
     sdk: 0,
-    seats: [
-      { id: "p1", name: "Player 1", color: "#2a6", side: 0, focus: PLAY },
-      { id: "p2", name: "Player 2", color: "#26a", side: 0, focus: PLAY },
-      { id: "p3", name: "Player 3", color: "#a62", side: 0, focus: PLAY },
-      { id: "p4", name: "Player 4", color: "#a26", side: 0, focus: PLAY }
-    ],
+    seats: PLAYERS.map(seat),
+    followTurn: true,
     minPlayers: 2,
     assets: {
       cover: { kind: "image", path: "cover.webp" },
       felt: { kind: "image", path: "felt.svg" },
       "rail-far": { kind: "image", path: "rail-far.svg" },
-      "rail-near": { kind: "image", path: "rail-near.svg" },
+      ...perSeat("rail-near", (s) => ({ kind: "image", path: `rail-near-${s}.svg` })),
       "rail-side": { kind: "image", path: "rail-side.svg" },
       "rail-middle": { kind: "image", path: "rail-middle.svg" },
       "rail-between": { kind: "image", path: "rail-between.svg" }
     },
     prototypes: {
       die: { appearance: { shape: "die", sides: 6, size: 2.4, color: "#fff8e8" }, quick: true },
-      felt: { appearance: { shape: "board", size: [22.4, 23.9], thickness: 0.1, image: "felt" }, fixed: true },
-      "rail-far": { appearance: { shape: "board", size: [24, 1], thickness: OUTER, image: "rail-far", color: WALNUT }, fixed: true },
-      // Wide enough for the names of the areas behind it, which are written on it.
-      "rail-near": { appearance: { shape: "board", size: [24, 2.4], thickness: OUTER, image: "rail-near", color: WALNUT }, fixed: true },
-      "rail-side": { appearance: { shape: "board", size: [1, 23.5], thickness: OUTER, image: "rail-side", color: WALNUT }, fixed: true },
-      "rail-middle": { appearance: { shape: "board", size: [22, 1], thickness: INNER, image: "rail-middle", color: WALNUT }, fixed: true },
-      "rail-between": { appearance: { shape: "board", size: [1, 6.5], thickness: INNER, image: "rail-between", color: WALNUT }, fixed: true }
+      felt: { appearance: { shape: "board", size: [19.4, 20.7], thickness: 0.1, image: "felt" }, fixed: true },
+      "rail-far": { appearance: { shape: "board", size: [21, 1], thickness: OUTER, image: "rail-far", color: WALNUT }, fixed: true },
+      // In its player's colour, and wide enough for what the wells behind it are for.
+      ...perSeat("rail-near", (s) => ({
+        appearance: { shape: "board", size: [21, 2.4], thickness: OUTER, image: `rail-near-${s}`, color: WALNUT },
+        fixed: true
+      })),
+      "rail-side": { appearance: { shape: "board", size: [1, 20.3], thickness: OUTER, image: "rail-side", color: WALNUT }, fixed: true },
+      "rail-middle": { appearance: { shape: "board", size: [19, 1], thickness: INNER, image: "rail-middle", color: WALNUT }, fixed: true },
+      "rail-between": { appearance: { shape: "board", size: [1, 6.3], thickness: INNER, image: "rail-between", color: WALNUT }, fixed: true }
     },
     zones: {
-      tray: { kind: "area", at: [0, -5.5], size: [22, 16], unmarked: true },
-      selected: { kind: "area", at: [-5.75, 6.75], size: [10.3, 6.3] },
-      "set-aside": { kind: "area", at: [5.75, 6.75], size: [10.3, 6.3] }
+      ...inEachBox("tray", 0, -4.35, [19, 13]),
+      ...inEachBox("selected", -5, 6.3, [9, 6.3]),
+      ...inEachBox("set-aside", 5, 6.3, [9, 6.3])
     },
-    // The rails stand round the areas: just outside the tray, where thrown dice bounce.
-    objects: [
-      { proto: "felt", at: { free: [0, 0, -1.75] } },
-      { proto: "rail-far", at: { free: [0, 0, -14] } },
-      { proto: "rail-near", at: { free: [0, 0, 11.2] } },
-      { proto: "rail-side", at: { free: [-11.5, 0, -1.75] } },
-      { proto: "rail-side", at: { free: [11.5, 0, -1.75] } },
-      { proto: "rail-middle", at: { free: [0, 0, 3] } },
-      { proto: "rail-between", at: { free: [0, 0, 6.75] } }
-    ],
+    // Every seat's, taken or not: the client counts only on what's here from the start as something to lie on.
+    objects: PLAYERS.flatMap(box),
     options: {
       target: { label: "Points to win", choices: [2e3, 4e3, 8e3], default: 2e3 },
       level: { label: "How well the computer plays", choices: ["easy", "medium", "hard"], default: "medium" }
     }
   });
-  var name = (seat) => manifest.seats.find((s) => s.id === seat).name;
-  var diceIn = (table, zone) => table.pile(zone).objects;
-  var valuesIn = (table, zone) => diceIn(table, zone).map((d) => d.value ?? 0);
+  var name = (seat2) => manifest.seats.find((s) => s.id === seat2).name;
+  var diceIn = (table, { turn }, place) => table.pile(`${place}-${turn}`).objects;
+  var valuesIn = (table, s, place) => diceIn(table, s, place).map((d) => d.value ?? 0);
   var faces = (...values) => row(...values.map(die));
-  var selection = (table) => score(valuesIn(table, "selected"));
-  var canSelect = (table, value) => value !== null && usable([...valuesIn(table, "tray"), ...valuesIn(table, "selected")], value);
+  var selection = (table, s) => score(valuesIn(table, s, "selected"));
+  var canSelect = (table, s, value) => value !== null && usable([...valuesIn(table, s, "tray"), ...valuesIn(table, s, "selected")], value);
   function choices(table, s) {
-    const sel = s.phase === "choose" ? selection(table) : null;
+    const sel = s.phase === "choose" ? selection(table, s) : null;
     return {
       sel,
       canRoll: s.phase === "roll" || sel !== null,
-      canBank: sel !== null,
+      canSecure: sel !== null,
       total: s.turnPoints + (sel ?? 0),
       /** How many dice a roll would throw. */
-      throws: s.phase === "choose" && diceIn(table, "tray").length > 0 ? diceIn(table, "tray").length : 6
+      throws: s.phase === "choose" && diceIn(table, s, "tray").length > 0 ? diceIn(table, s, "tray").length : 6
     };
   }
-  function gather({ table }) {
-    for (const zone of ["selected", "set-aside"]) for (const d of table.pile(zone).objects) table.move(d.id, { zone: "tray" });
+  function gather({ table, state }) {
+    for (const place of ["selected", "set-aside"]) for (const d of diceIn(table, state, place)) table.move(d.id, { zone: `tray-${state.turn}` });
   }
   function roll(ctx, byHand = false) {
     const { table, state } = ctx;
     const who = name(state.turn);
     if (state.phase === "choose") {
-      const values = valuesIn(table, "selected");
+      const values = valuesIn(table, state, "selected");
       const sel = score(values);
       state.turnPoints += sel;
       ctx.log(`${who} sets aside ${values.join(" ")} for ${sel}`);
-      for (const d of diceIn(table, "selected")) table.move(d.id, { zone: "set-aside" });
-      if (!diceIn(table, "tray").length) {
+      for (const d of diceIn(table, state, "selected")) table.move(d.id, { zone: `set-aside-${state.turn}` });
+      if (!diceIn(table, state, "tray").length) {
         ctx.log(`${who} rolls all six again`);
         gather(ctx);
       }
@@ -344,7 +378,7 @@ var pack = (() => {
     }
     state.phase = "rolling";
     if (byHand) ctx.perform();
-    else table.roll(diceIn(table, "tray").map((d) => d.id));
+    else table.roll(diceIn(table, state, "tray").map((d) => d.id));
   }
   function passOn(ctx) {
     const { state } = ctx;
@@ -353,25 +387,25 @@ var pack = (() => {
     state.turn = nextSeat(ctx.seats, state.turn);
     ctx.setActive([state.turn]);
   }
-  function bank(ctx) {
+  function secure(ctx) {
     const { table, state, options } = ctx;
-    const seat = state.turn;
-    const points = state.turnPoints + selection(table);
-    const total = state.banked[seat] += points;
-    ctx.log(`${name(seat)} banks ${points}, now at ${total}`);
+    const seat2 = state.turn;
+    const points = state.turnPoints + selection(table, state);
+    const total = state.secured[seat2] += points;
+    ctx.log(`${name(seat2)} secures ${points}, now at ${total}`);
     if (total >= options.target) {
-      ctx.end({ winners: [seat], reason: `${total} points`, points: { ...state.banked } });
+      ctx.end({ winners: [seat2], reason: `${total} points`, points: { ...state.secured } });
       return;
     }
-    state.last = { seat, bust: false, points };
+    state.last = { seat: seat2, bust: false, points };
     gather(ctx);
     passOn(ctx);
   }
   var game_default = defineGame(manifest, {
     setup({ table, seats, setActive }) {
-      for (let i = 0; i < 6; i++) table.spawn("die", { zone: "tray" });
+      for (const s of seats) for (let i = 0; i < 6; i++) table.spawn("die", { zone: `tray-${s}` });
       setActive([seats[0]]);
-      return { turn: seats[0], phase: "roll", banked: Object.fromEntries(seats.map((s) => [s, 0])), turnPoints: 0, last: null };
+      return { turn: seats[0], phase: "roll", secured: Object.fromEntries(seats.map((s) => [s, 0])), turnPoints: 0, last: null };
     },
     handle(intent, ctx) {
       const { table, state } = ctx;
@@ -395,18 +429,22 @@ var pack = (() => {
           if (state.phase !== "choose") return ctx.reject(state.phase === "rolling" ? "Wait for the dice." : "Roll first.");
           const from = zoneOf(intent.from);
           const to = zoneOf(intent.to);
-          if (from === "tray" && to === "selected") {
+          const [tray, selected, aside] = [`tray-${state.turn}`, `selected-${state.turn}`, `set-aside-${state.turn}`];
+          if (from !== tray && from !== selected && from !== aside) return ctx.reject("Those dice are someone else's.");
+          if (from === tray && to === selected) {
             const value = table.object(intent.object)?.value ?? null;
-            return canSelect(table, value) ? void 0 : ctx.reject(`A ${value} scores nothing in this roll.`);
+            return canSelect(table, state, value) ? void 0 : ctx.reject(`A ${value} scores nothing in this roll.`);
           }
-          if (from === "selected" && to === "tray") return;
-          if (from === "set-aside") return ctx.reject("Dice set aside earlier stay there until the turn ends.");
-          return ctx.reject("Move dice between the tray and the selected area.");
+          if (from === selected && to === tray) return;
+          if (from === aside) return ctx.reject("Dice set aside earlier stay there until the turn ends.");
+          return ctx.reject("Move dice between the tray and the selected area of your own box.");
         }
         case "flip":
           return ctx.reject("Dice can't be turned by hand.");
         case "roll": {
-          const tray = diceIn(table, "tray").map((d) => d.id);
+          const tray = diceIn(table, state, "tray").map((d) => d.id);
+          const mine = [...tray, ...diceIn(table, state, "selected").map((d) => d.id), ...diceIn(table, state, "set-aside").map((d) => d.id)];
+          if (!intent.dice.every((d) => mine.includes(d))) return ctx.reject("Those dice are someone else's.");
           if (state.phase === "choose")
             return ctx.reject(
               intent.dice.some((d) => tray.includes(d)) ? "That die scores nothing in this roll." : "Dice set aside earlier stay there until the turn ends."
@@ -417,45 +455,45 @@ var pack = (() => {
           return roll(ctx, true);
         }
         case "button":
-          return intent.button === "roll" ? roll(ctx) : bank(ctx);
+          return intent.button === "roll" ? roll(ctx) : secure(ctx);
       }
     },
-    hints(seat, object, { table, state, result }) {
-      if (result || seat !== state.turn || state.phase !== "choose") return [];
+    hints(seat2, object, { table, state, result }) {
+      if (result || seat2 !== state.turn || state.phase !== "choose") return [];
       const thing = table.object(object);
       const zone = thing && zoneOf(thing.location);
-      if (zone === "tray" && canSelect(table, thing.value)) return [{ zone: "selected" }];
-      if (zone === "selected") return [{ zone: "tray" }];
+      if (zone === `tray-${seat2}` && canSelect(table, state, thing.value)) return [{ zone: `selected-${seat2}` }];
+      if (zone === `selected-${seat2}`) return [{ zone: `tray-${seat2}` }];
       return [];
     },
-    bot(seat, { table, state, seats, options }) {
+    bot(seat2, { table, state, seats, options }) {
       if (state.phase === "roll") return { kind: "button", button: "roll" };
       if (state.phase !== "choose") return null;
-      const dice = [...diceIn(table, "selected"), ...diceIn(table, "tray")];
-      const needs = (s) => options.target - state.banked[s];
-      const { take, bank: bank2 } = decide(options.level, {
+      const dice = [...diceIn(table, state, "selected"), ...diceIn(table, state, "tray")];
+      const needs = (s) => options.target - state.secured[s];
+      const { take, secure: secure2 } = decide(options.level, {
         values: dice.map((d) => d.value ?? 0),
         turnPoints: state.turnPoints,
-        need: needs(seat),
-        others: seats.filter((s) => s !== seat).map(needs)
+        need: needs(seat2),
+        others: seats.filter((s) => s !== seat2).map(needs)
       });
       const chosen = /* @__PURE__ */ new Set();
       for (const v of take) chosen.add(dice.find((d) => d.value === v && !chosen.has(d.id)).id);
-      const out = diceIn(table, "selected").find((d) => !chosen.has(d.id));
-      if (out) return { kind: "move", object: out.id, to: { zone: "tray" } };
-      const add = diceIn(table, "tray").find((d) => chosen.has(d.id));
-      if (add) return { kind: "move", object: add.id, to: { zone: "selected" } };
-      return { kind: "button", button: bank2 ? "bank" : "roll" };
+      const out = diceIn(table, state, "selected").find((d) => !chosen.has(d.id));
+      if (out) return { kind: "move", object: out.id, to: { zone: `tray-${seat2}` } };
+      const add = diceIn(table, state, "tray").find((d) => chosen.has(d.id));
+      if (add) return { kind: "move", object: add.id, to: { zone: `selected-${seat2}` } };
+      return { kind: "button", button: secure2 ? "secure" : "roll" };
     },
-    status(seat, { table, state, options, result }) {
+    status(seat2, { table, state, options, result }) {
       if (result) return `${name(result.winners[0])} wins with ${result.reason}`;
-      const mine = seat === state.turn;
+      const mine = seat2 === state.turn;
       const who = name(state.turn);
       switch (state.phase) {
         case "roll": {
           const { last } = state;
-          const did = last && (last.bust ? `went bust${last.points ? ` and lost ${last.points}` : ""}` : `banked ${last.points}`);
-          const before = last ? `${last.seat === seat ? "You" : name(last.seat)} ${did}. ` : "";
+          const did = last && (last.bust ? `went bust${last.points ? ` and lost ${last.points}` : ""}` : `secured ${last.points}`);
+          const before = last ? `${last.seat === seat2 ? "You" : name(last.seat)} ${did}. ` : "";
           return `${before}${mine ? "Your turn: roll the dice" : `${who} to roll`}`;
         }
         case "rolling":
@@ -463,16 +501,16 @@ var pack = (() => {
         case "choose": {
           if (!mine) return `${who} is choosing dice`;
           const { sel, total, throws } = choices(table, state);
-          if (sel === null) return diceIn(table, "selected").length ? "These don't all score: add dice, or put some back" : "Pick dice that score";
-          if (state.banked[state.turn] + total >= options.target) return `Bank ${total} to win`;
-          if (throws === 6) return `All six score! Roll them again, or bank ${total}`;
-          const could = state.turnPoints + most([...valuesIn(table, "selected"), ...valuesIn(table, "tray")]);
-          return `Roll on, or bank ${total}${could > total ? ` (${could} if you take more)` : ""}`;
+          if (sel === null) return diceIn(table, state, "selected").length ? "These don't all score: add dice, or put some back" : "Pick dice that score";
+          if (state.secured[state.turn] + total >= options.target) return `Secure ${total} to win`;
+          if (throws === 6) return `All six score! Roll them again, or secure ${total}`;
+          const could = state.turnPoints + most([...valuesIn(table, state, "selected"), ...valuesIn(table, state, "tray")]);
+          return `Roll on, or secure ${total}${could > total ? ` (${could} if you take more)` : ""}`;
         }
       }
     },
-    ui(seat, { table, state, seats, options, result }) {
-      const { sel, canRoll, canBank, total, throws } = choices(table, state);
+    ui(seat2, { table, state, seats, options, result }) {
+      const { sel, canRoll, canSecure, total, throws } = choices(table, state);
       const atStake = (s) => {
         if (result) return "";
         if (state.last?.seat === s) return state.last.bust ? text("Bust", "bad") : text(`+${state.last.points}`, "good");
@@ -486,7 +524,7 @@ var pack = (() => {
           body: [
             {
               kind: "table",
-              head: [text(`First to ${options.target}`, "muted", `To ${options.target}`), ...seats.map((s) => player(s, state.banked[s]))],
+              head: [text(`First to ${options.target}`, "muted", `To ${options.target}`), ...seats.map((s) => player(s, state.secured[s]))],
               rows: [["This turn", ...seats.map(atStake)]]
             }
           ]
@@ -527,8 +565,8 @@ var pack = (() => {
           ]
         }
       ];
-      if (!result && seat === state.turn) {
-        const wins = canBank && state.banked[seat] + total >= options.target;
+      if (!result && seat2 === state.turn) {
+        const wins = canSecure && state.secured[seat2] + total >= options.target;
         const rollLabel = sel === null ? "Roll" : throws === 6 ? "Roll all six" : `Roll ${throws} ${throws === 1 ? "die" : "dice"}`;
         panels.push({
           id: "turn",
@@ -536,7 +574,7 @@ var pack = (() => {
           body: [
             row(
               button("roll", rollLabel, { disabled: !canRoll, primary: !wins }),
-              button("bank", wins ? `Bank ${total} and win` : canBank ? `Bank ${total}` : "Bank", { disabled: !canBank, primary: wins })
+              button("secure", wins ? `Secure ${total} and win` : canSecure ? `Secure ${total}` : "Secure", { disabled: !canSecure, primary: wins })
             )
           ]
         });

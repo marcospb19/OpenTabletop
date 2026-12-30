@@ -1,14 +1,17 @@
 // Risky Dice with the mouse and with a finger: clicking, tapping and dragging
-// scoring dice to the selected area, rolling on, and banking. What the dice show is up to the
+// scoring dice to the selected area, rolling on, and securing points. What the dice show is up to the
 // physics, so these play on past any bust.
 
 import { type Player, expect, inZone, other, test, whoseTurn } from "./table";
+
+/** A place in the box of one of two players, who sat down in turn. */
+const inBox = (of: Player, place: "tray" | "selected" | "set-aside") => `${place}-${of.name === "Ana" ? "p1" : "p2"}`;
 
 const CHOOSE = "Pick dice that score";
 
 /** Dice that score together: a 1 or a 5, or else three of a kind. A first roll that's no bust has one or the other. */
 async function scoring(p: Player): Promise<string[]> {
-  const dice = inZone(await p.things(), "tray");
+  const dice = inZone(await p.things(), inBox(p, "tray"));
   const single = dice.find((d) => d.value === 1 || d.value === 5);
   if (single) return [single.id];
   for (const d of dice) {
@@ -35,45 +38,45 @@ async function untilAChoice(players: readonly Player[], press: (p: Player) => Pr
 const idsIn = async (p: Player, zone: string) => inZone(await p.things(), zone).map((t) => t.id);
 const countIn = async (p: Player, zone: string) => (await idsIn(p, zone)).length;
 
-test("Risky Dice: drag dice, roll on, and bank", async ({ table }) => {
+test("Risky Dice: drag dice, roll on, and secure points", async ({ table }) => {
   test.slow();
   const players = await table.sitDown("Risky Dice");
   const click = (p: Player) => p.button("Roll").click();
 
   const roller = await untilAChoice(players, click);
   await expect(roller.button("Roll")).toBeDisabled();
-  await expect(roller.button("Bank")).toBeDisabled();
+  await expect(roller.button("Secure")).toBeDisabled();
   const taken = await scoring(roller);
   // A click takes a die there, and another brings it back; dragging does too.
   await roller.choose(taken[0]!);
-  await expect.poll(() => idsIn(roller, "selected")).toEqual([taken[0]]);
+  await expect.poll(() => idsIn(roller, inBox(roller, "selected"))).toEqual([taken[0]]);
   await roller.choose(taken[0]!);
-  await expect.poll(() => countIn(roller, "selected")).toBe(0);
-  for (const id of taken) await roller.dragTo(id, { zone: "selected" });
-  for (const p of players) await expect.poll(() => countIn(p, "selected")).toBe(taken.length);
-  await expect(roller.status).toHaveText(/^Roll on, or bank \d+( \(\d+ if you take more\))?$/);
+  await expect.poll(() => countIn(roller, inBox(roller, "selected"))).toBe(0);
+  for (const id of taken) await roller.dragTo(id, { zone: inBox(roller, "selected") });
+  for (const p of players) await expect.poll(() => countIn(p, inBox(roller, "selected"))).toBe(taken.length);
+  await expect(roller.status).toHaveText(/^Roll on, or secure \d+( \(\d+ if you take more\))?$/);
   await roller.button(`Roll ${6 - taken.length} dice`).click();
   // Set aside for both to see, bust or not.
-  for (const p of players) await expect.poll(() => countIn(p, "set-aside")).toBe(taken.length);
+  for (const p of players) await expect.poll(() => countIn(p, inBox(roller, "set-aside"))).toBe(taken.length);
   await expect(roller.status).not.toHaveText("Rolling…", { timeout: 20_000 });
 
-  // Whoever has a choice next banks.
+  // Whoever has a choice next secures points.
   const still = (await roller.myTurn()) ? roller : null;
-  const banker = still ?? (await untilAChoice(players, click));
+  const securer = still ?? (await untilAChoice(players, click));
   // A later roll of fewer dice can also score with a 1, a 5 or three of a kind only.
-  for (const id of await scoring(banker)) {
-    await banker.choose(id);
-    await expect.poll(() => idsIn(banker, "selected")).toContain(id);
+  for (const id of await scoring(securer)) {
+    await securer.choose(id);
+    await expect.poll(() => idsIn(securer, inBox(securer, "selected"))).toContain(id);
   }
-  await banker.button(/^Bank \d+$/).click();
-  await expect.poll(() => other(players, banker).myTurn()).toBe(true);
+  await securer.button(/^Secure \d+$/).click();
+  await expect.poll(() => other(players, securer).myTurn()).toBe(true);
   for (const p of players) {
-    await expect(p.log.filter({ hasText: /banks \d+, now at \d+/ })).toHaveCount(1);
-    await expect.poll(() => countIn(p, "tray")).toBe(6);
+    await expect(p.log.filter({ hasText: /secures \d+, now at \d+/ })).toHaveCount(1);
+    await expect.poll(() => countIn(p, inBox(securer, "tray"))).toBe(6);
   }
 });
 
-test("Risky Dice on a phone: a finger drags a die, a tap takes it back and there again, and a tap banks", async ({ table }) => {
+test("Risky Dice on a phone: a finger drags a die, a tap takes it back and there again, and a tap secures points", async ({ table }) => {
   test.slow();
   const players = await table.sitDown("Risky Dice", 2, { phone: true });
   const p = await untilAChoice(players, (p) => p.button("Roll").tap());
@@ -81,21 +84,49 @@ test("Risky Dice on a phone: a finger drags a die, a tap takes it back and there
   for (const id of await scoring(p)) {
     await p.settle();
     const [x, y] = await p.pointAt(id);
-    const [toX, toY] = await p.spotAt({ zone: "selected" });
+    const [toX, toY] = await p.spotAt({ zone: inBox(p, "selected") });
     expect(toX).toBeGreaterThan(0);
     expect(toX).toBeLessThan(390);
     await finger.down([x, y]);
     for (let i = 1; i <= 10; i++) await finger.move([x + ((toX - x) * i) / 10, y + ((toY - y) * i) / 10]);
     await p.page.waitForTimeout(150);
     await finger.up();
-    await expect.poll(() => idsIn(p, "selected")).toContain(id);
+    await expect.poll(() => idsIn(p, inBox(p, "selected"))).toContain(id);
   }
-  const [die] = await idsIn(p, "selected");
-  for (const zone of ["tray", "selected"]) {
+  const [die] = await idsIn(p, inBox(p, "selected"));
+  for (const place of ["tray", "selected"] as const) {
     await p.settle();
     await p.page.touchscreen.tap(...(await p.pointAt(die!)));
-    await expect.poll(() => idsIn(p, zone)).toContain(die);
+    await expect.poll(() => idsIn(p, inBox(p, place))).toContain(die);
   }
-  await p.button(/^Bank \d+$/).tap();
+  await p.button(/^Secure \d+$/).tap();
   await expect.poll(() => other(players, p).myTurn()).toBe(true);
+});
+
+test("Risky Dice: the camera goes to the box of whoever's turn it is, for each player from their own side", async ({ table }) => {
+  const players = await table.sitDown("Risky Dice");
+  const [ana, ben] = players as [Player, Player];
+  /** Whether a player sees all of a box's tray. */
+  const sees = async (p: Player, of: Player) => {
+    const dice = inZone(await p.things(), inBox(of, "tray"));
+    return dice.length > 0 && dice.every(({ at: [x, y] }) => x > 0 && x < 1280 && y > 64 && y < 800);
+  };
+  // Until Ben's turn, however Ana's go.
+  await untilAChoice([ana], (p) => p.button("Roll").click()).catch(() => {});
+  if (await ana.myTurn()) {
+    for (const p of players) await expect.poll(() => sees(p, ana)).toBe(true);
+    for (const id of await scoring(ana)) await ana.choose(id);
+    await ana.button(/^Secure \d+$/).click();
+  }
+  await expect.poll(() => ben.myTurn()).toBe(true);
+  for (const p of players) {
+    await expect.poll(() => sees(p, ben)).toBe(true);
+    await p.settle();
+  }
+  // They sit across from each other: what's on Ben's left is on Ana's right.
+  const across = async (p: Player) => {
+    const [first, second] = inZone(await p.things(), inBox(ben, "tray"));
+    return Math.sign(second!.at[0] - first!.at[0]);
+  };
+  expect(await across(ana)).toBe(-(await across(ben)));
 });

@@ -18,6 +18,9 @@ pub struct Manifest {
     pub version: String,
     pub sdk: u32,
     pub seats: Vec<SeatDef>,
+    /// The camera goes to the focus of whoever's turn it is. Only the client cares.
+    #[serde(default)]
+    pub follow_turn: bool,
     #[serde(default)]
     pub min_players: Option<u32>,
     /// Whether nobody winning means everyone has lost; only the client cares.
@@ -411,6 +414,12 @@ impl Manifest {
             if self.seats[..i].iter().any(|t| t.id == s.id) {
                 return fail(format!("seat {:?} is declared twice", s.id));
             }
+            if self.follow_turn && s.focus.is_none() {
+                return fail(format!(
+                    "seat {:?}: the camera follows the turn, but has nothing to go to on this seat's",
+                    s.id
+                ));
+            }
             if let Some(Focus::Part { size, .. }) = &s.focus
                 && size.iter().any(|&s| s.is_nan() || s <= 0.0)
             {
@@ -709,6 +718,22 @@ mod tests {
         };
         assert!(part([20.5, 18.0]).is_ok());
         assert!(part([20.5, 0.0]).is_err());
+    }
+
+    #[test]
+    fn a_camera_that_follows_the_turn_has_somewhere_to_go_on_everyones() {
+        let with = |seat: serde_json::Value| {
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0, "followTurn": true,
+                "seats": [seat], "assets": {}, "prototypes": {}, "zones": {},
+            }))
+        };
+        let focus = serde_json::json!({"at": [0, 1], "size": [2, 3]});
+        let seat = serde_json::json!({"id": "a", "name": "A", "color": "#000", "side": 0});
+        let mut focused = seat.clone();
+        focused["focus"] = focus;
+        assert!(with(focused).unwrap().follow_turn);
+        assert!(with(seat).is_err());
     }
 
     #[test]

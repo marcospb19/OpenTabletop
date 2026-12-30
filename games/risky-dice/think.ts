@@ -1,6 +1,6 @@
-// How the computer chooses which dice to take, and when to bank.
+// How the computer chooses which dice to take, and when to secure its points.
 //
-// Easy takes everything that scores and banks early. Medium goes by rules of thumb.
+// Easy takes everything that scores and secures its points early. Medium goes by rules of thumb.
 // Hard works out the odds: a turn's points only ever go up, so the best play for the
 // rest of a turn can be worked out exactly, from the most points down. What's left to
 // judge is how good the scores are when the turn ends, and that's in a table made by
@@ -18,7 +18,7 @@ export interface Position {
   values: readonly number[];
   /** Points from earlier rolls this turn. */
   turnPoints: number;
-  /** Points the computer has yet to bank to win, before this turn's. */
+  /** Points the computer has yet to secure to win, before this turn's. */
   need: number;
   /** The same for each of the others. */
   others: readonly number[];
@@ -27,8 +27,8 @@ export interface Position {
 export interface Decision {
   /** What the dice to set aside show. */
   take: number[];
-  /** Whether to bank then, and not roll on. */
-  bank: boolean;
+  /** Whether to secure the points then, and not roll on. */
+  secure: boolean;
 }
 
 interface Pick {
@@ -56,7 +56,7 @@ const top = (from: readonly Pick[], worth: (p: Pick) => number) => from.reduce((
 
 // ---------------------------------------------------------------- rules of thumb
 
-/** Easy banks as soon as it has this much, however many dice are left. */
+/** Easy secures its points as soon as it has this much, however many dice are left. */
 const EASY_STOPS = 200;
 
 /** Whether medium stops: enough points for the dice left to risk them. */
@@ -70,13 +70,13 @@ function byThumb(level: "easy" | "medium", { values, turnPoints, need }: Positio
   const all = picks(values);
   const most = top(all, (p) => p.points);
   const total = turnPoints + most.points;
-  if (total >= need) return { take: most.take, bank: true };
-  if (level === "easy") return { take: most.take, bank: total >= EASY_STOPS };
+  if (total >= need) return { take: most.take, secure: true };
+  if (level === "easy") return { take: most.take, secure: total >= EASY_STOPS };
   // Points, with something for each die left to roll.
   const pick = top(all, (p) => p.points + 60 * p.left);
-  if (!stops(turnPoints + pick.points, pick.left)) return { take: pick.take, bank: false };
+  if (!stops(turnPoints + pick.points, pick.left)) return { take: pick.take, secure: false };
   // No more rolls to keep dice for, unless taking them all gives six new ones.
-  return { take: most.take, bank: stops(total, most.left) };
+  return { take: most.take, secure: stops(total, most.left) };
 }
 
 // ---------------------------------------------------------------- the odds
@@ -182,15 +182,15 @@ const AHEAD = 80;
 function byOdds({ values, turnPoints, need, others }: Position): Decision {
   const all = picks(values);
   const most = top(all, (p) => p.points);
-  if (turnPoints + most.points >= need) return { take: most.take, bank: true };
+  if (turnPoints + most.points >= need) return { take: most.take, secure: true };
 
   const units = Math.ceil(need / UNIT);
   const start = turnPoints / UNIT;
-  /** The chance to win once the turn ends with `more` units banked. With several others, as if each were played apart. */
+  /** The chance to win once the turn ends with `more` units secured. With several others, as if each were played apart. */
   const ended = (more: number) => others.reduce((p, theirs) => p * (1 - chance(theirs / UNIT, units - more)), 1);
   const bust = ended(0);
-  const banked: number[] = [];
-  for (let t = start; t < units; t++) banked[t] = ended(t);
+  const secured: number[] = [];
+  for (let t = start; t < units; t++) secured[t] = ended(t);
 
   // The chance to win by rolling `n` dice with `t` units this turn, at `t * 7 + n`.
   // This is where the time goes, and packs run in an interpreter: hence the plain loops.
@@ -209,7 +209,7 @@ function byOdds({ values, turnPoints, need, others }: Position): Decision {
             best = 1;
             break;
           }
-          const stop = banked[then]!;
+          const stop = secured[then]!;
           const on = rolling[then * 7 + choices[k]!]!;
           if (stop > best) best = stop;
           if (on > best) best = on;
@@ -220,10 +220,10 @@ function byOdds({ values, turnPoints, need, others }: Position): Decision {
     }
   }
 
-  const stop = (p: Pick) => banked[start + p.points / UNIT]!;
+  const stop = (p: Pick) => secured[start + p.points / UNIT]!;
   const on = (p: Pick) => rolling[(start + p.points / UNIT) * 7 + p.left]!;
   const pick = top(all, (p) => Math.max(stop(p), on(p)));
-  return { take: pick.take, bank: stop(pick) >= on(pick) };
+  return { take: pick.take, secure: stop(pick) >= on(pick) };
 }
 
 /** What the computer does with a roll. */

@@ -563,6 +563,37 @@ async fn dice_lie_where_they_land_until_they_move() {
 }
 
 #[tokio::test]
+async fn dice_land_in_the_throwers_own_box_on_whichever_side_it_is() {
+    let server = TestServer::start().await;
+    // Where each one's tray is, and its size as it lies: p3's is at the side, and turned.
+    for (seat, at, size) in [
+        ("p1", [0.0, 18.65], [19.0, 13.0]),
+        ("p3", [-18.65, 0.0], [13.0, 19.0]),
+    ] {
+        let mut room = server
+            .playing("org.tabletop.risky-dice", &[("Ana", seat), ("Ben", "p4")])
+            .await;
+        let ana = &mut room[0];
+        ana.until(|c| c.status().contains("Your turn")).await;
+        assert_eq!(ana.press("roll").await, Ok(()));
+        ana.until(|c| {
+            let game = c.game.as_ref().unwrap();
+            game.poses.as_ref().is_some_and(|p| p.len() == 6)
+        })
+        .await;
+        let poses = ana.game.as_ref().unwrap().poses.clone().unwrap();
+        for pose in poses.values() {
+            assert!(
+                (pose[0] - at[0]).abs() < size[0] / 2.0 && (pose[2] - at[1]).abs() < size[1] / 2.0,
+                "{seat}: {pose:?}"
+            );
+            // On its felt, 0.1 thick, or on another die.
+            assert!(pose[1] > 1.25, "{seat}: {pose:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn dice_a_game_lines_up_once_they_land_lie_there_instead() {
     let server = TestServer::start().await;
     let mut room = server

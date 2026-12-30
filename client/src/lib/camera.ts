@@ -106,8 +106,12 @@ const clearOf = (covered: Covered, steep: number) => ({
   steep,
 });
 
-/** What the camera starts on for a seat, if not on the whole table; a spectator sees what every seat has. */
-export function focusOf(manifest: Manifest, seat: string | null): SeatDef["focus"] {
+/**
+ * What the camera starts on for a seat, if not on the whole table; a spectator sees what
+ * every seat has. If it follows the turn, that's what the seat whose `turn` it is has.
+ */
+export function focusOf(manifest: Manifest, seat: string | null, turn: string | null = null): SeatDef["focus"] {
+  if (manifest.followTurn && turn !== null) return manifest.seats.find((s) => s.id === turn)?.focus;
   return manifest.seats.find((s) => s.id === seat)?.focus ?? (sharedFocus(manifest) ? manifest.seats[0]?.focus : undefined);
 }
 

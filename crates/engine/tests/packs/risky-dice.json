@@ -13,11 +13,11 @@
       "focus": {
         "at": [
           0,
-          -2.4
+          23
         ],
         "size": [
-          24.4,
-          30
+          26.4,
+          29.1
         ]
       }
     },
@@ -25,15 +25,15 @@
       "id": "p2",
       "name": "Player 2",
       "color": "#26a",
-      "side": 0,
+      "side": 180,
       "focus": {
         "at": [
           0,
-          -2.4
+          -23
         ],
         "size": [
-          24.4,
-          30
+          26.4,
+          29.1
         ]
       }
     },
@@ -41,15 +41,15 @@
       "id": "p3",
       "name": "Player 3",
       "color": "#a62",
-      "side": 0,
+      "side": 90,
       "focus": {
         "at": [
-          0,
-          -2.4
+          -23,
+          0
         ],
         "size": [
-          24.4,
-          30
+          29.1,
+          26.4
         ]
       }
     },
@@ -57,19 +57,20 @@
       "id": "p4",
       "name": "Player 4",
       "color": "#a26",
-      "side": 0,
+      "side": 270,
       "focus": {
         "at": [
-          0,
-          -2.4
+          23,
+          0
         ],
         "size": [
-          24.4,
-          30
+          29.1,
+          26.4
         ]
       }
     }
   ],
+  "followTurn": true,
   "minPlayers": 2,
   "assets": {
     "cover": {
@@ -84,9 +85,21 @@
       "kind": "image",
       "path": "rail-far.svg"
     },
-    "rail-near": {
+    "rail-near-p1": {
       "kind": "image",
-      "path": "rail-near.svg"
+      "path": "rail-near-p1.svg"
+    },
+    "rail-near-p2": {
+      "kind": "image",
+      "path": "rail-near-p2.svg"
+    },
+    "rail-near-p3": {
+      "kind": "image",
+      "path": "rail-near-p3.svg"
+    },
+    "rail-near-p4": {
+      "kind": "image",
+      "path": "rail-near-p4.svg"
     },
     "rail-side": {
       "kind": "image",
@@ -115,8 +128,8 @@
       "appearance": {
         "shape": "board",
         "size": [
-          22.4,
-          23.9
+          19.4,
+          20.7
         ],
         "thickness": 0.1,
         "image": "felt"
@@ -127,7 +140,7 @@
       "appearance": {
         "shape": "board",
         "size": [
-          24,
+          21,
           1
         ],
         "thickness": 1.2,
@@ -136,15 +149,54 @@
       },
       "fixed": true
     },
-    "rail-near": {
+    "rail-near-p1": {
       "appearance": {
         "shape": "board",
         "size": [
-          24,
+          21,
           2.4
         ],
         "thickness": 1.2,
-        "image": "rail-near",
+        "image": "rail-near-p1",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p2": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21,
+          2.4
+        ],
+        "thickness": 1.2,
+        "image": "rail-near-p2",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p3": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21,
+          2.4
+        ],
+        "thickness": 1.2,
+        "image": "rail-near-p3",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p4": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21,
+          2.4
+        ],
+        "thickness": 1.2,
+        "image": "rail-near-p4",
         "color": "#5e3a22"
       },
       "fixed": true
@@ -154,7 +206,7 @@
         "shape": "board",
         "size": [
           1,
-          23.5
+          20.3
         ],
         "thickness": 1.2,
         "image": "rail-side",
@@ -166,7 +218,7 @@
       "appearance": {
         "shape": "board",
         "size": [
-          22,
+          19,
           1
         ],
         "thickness": 0.8,
@@ -180,7 +232,7 @@
         "shape": "board",
         "size": [
           1,
-          6.5
+          6.3
         ],
         "thickness": 0.8,
         "image": "rail-between",
@@ -190,39 +242,161 @@
     }
   },
   "zones": {
-    "tray": {
+    "tray-p1": {
       "kind": "area",
       "at": [
         0,
-        -5.5
+        18.65
       ],
+      "rotation": 0,
       "size": [
-        22,
-        16
+        19,
+        13
       ],
       "unmarked": true
     },
-    "selected": {
+    "tray-p2": {
       "kind": "area",
       "at": [
-        -5.75,
-        6.75
+        0,
+        -18.65
       ],
+      "rotation": 180,
       "size": [
-        10.3,
-        6.3
-      ]
+        19,
+        13
+      ],
+      "unmarked": true
     },
-    "set-aside": {
+    "tray-p3": {
       "kind": "area",
       "at": [
-        5.75,
-        6.75
+        -18.65,
+        0
       ],
+      "rotation": 90,
       "size": [
-        10.3,
+        19,
+        13
+      ],
+      "unmarked": true
+    },
+    "tray-p4": {
+      "kind": "area",
+      "at": [
+        18.65,
+        0
+      ],
+      "rotation": 270,
+      "size": [
+        19,
+        13
+      ],
+      "unmarked": true
+    },
+    "selected-p1": {
+      "kind": "area",
+      "at": [
+        -5,
+        29.3
+      ],
+      "rotation": 0,
+      "size": [
+        9,
         6.3
-      ]
+      ],
+      "unmarked": true
+    },
+    "selected-p2": {
+      "kind": "area",
+      "at": [
+        5,
+        -29.3
+      ],
+      "rotation": 180,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "selected-p3": {
+      "kind": "area",
+      "at": [
+        -29.3,
+        -5
+      ],
+      "rotation": 90,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "selected-p4": {
+      "kind": "area",
+      "at": [
+        29.3,
+        5
+      ],
+      "rotation": 270,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "set-aside-p1": {
+      "kind": "area",
+      "at": [
+        5,
+        29.3
+      ],
+      "rotation": 0,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "set-aside-p2": {
+      "kind": "area",
+      "at": [
+        -5,
+        -29.3
+      ],
+      "rotation": 180,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "set-aside-p3": {
+      "kind": "area",
+      "at": [
+        -29.3,
+        5
+      ],
+      "rotation": 90,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
+    },
+    "set-aside-p4": {
+      "kind": "area",
+      "at": [
+        29.3,
+        -5
+      ],
+      "rotation": 270,
+      "size": [
+        9,
+        6.3
+      ],
+      "unmarked": true
     }
   },
   "objects": [
@@ -232,8 +406,9 @@
         "free": [
           0,
           0,
-          -1.75
-        ]
+          22.3
+        ],
+        "turn": 0
       }
     },
     {
@@ -242,38 +417,42 @@
         "free": [
           0,
           0,
-          -14
-        ]
+          11.65
+        ],
+        "turn": 0
       }
     },
     {
-      "proto": "rail-near",
+      "proto": "rail-near-p1",
       "at": {
         "free": [
           0,
           0,
-          11.2
-        ]
-      }
-    },
-    {
-      "proto": "rail-side",
-      "at": {
-        "free": [
-          -11.5,
-          0,
-          -1.75
-        ]
+          33.65
+        ],
+        "turn": 0
       }
     },
     {
       "proto": "rail-side",
       "at": {
         "free": [
-          11.5,
+          -10,
           0,
-          -1.75
-        ]
+          22.3
+        ],
+        "turn": 0
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          10,
+          0,
+          22.3
+        ],
+        "turn": 0
       }
     },
     {
@@ -282,8 +461,9 @@
         "free": [
           0,
           0,
-          3
-        ]
+          25.65
+        ],
+        "turn": 0
       }
     },
     {
@@ -292,8 +472,240 @@
         "free": [
           0,
           0,
-          6.75
-        ]
+          29.3
+        ],
+        "turn": 0
+      }
+    },
+    {
+      "proto": "felt",
+      "at": {
+        "free": [
+          0,
+          0,
+          -22.3
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          0,
+          0,
+          -11.65
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-near-p2",
+      "at": {
+        "free": [
+          0,
+          0,
+          -33.65
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          10,
+          0,
+          -22.3
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -10,
+          0,
+          -22.3
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-middle",
+      "at": {
+        "free": [
+          0,
+          0,
+          -25.65
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "rail-between",
+      "at": {
+        "free": [
+          0,
+          0,
+          -29.3
+        ],
+        "turn": 180
+      }
+    },
+    {
+      "proto": "felt",
+      "at": {
+        "free": [
+          -22.3,
+          0,
+          0
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          -11.65,
+          0,
+          0
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-near-p3",
+      "at": {
+        "free": [
+          -33.65,
+          0,
+          0
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -22.3,
+          0,
+          -10
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -22.3,
+          0,
+          10
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-middle",
+      "at": {
+        "free": [
+          -25.65,
+          0,
+          0
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "rail-between",
+      "at": {
+        "free": [
+          -29.3,
+          0,
+          0
+        ],
+        "turn": 90
+      }
+    },
+    {
+      "proto": "felt",
+      "at": {
+        "free": [
+          22.3,
+          0,
+          0
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          11.65,
+          0,
+          0
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-near-p4",
+      "at": {
+        "free": [
+          33.65,
+          0,
+          0
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          22.3,
+          0,
+          10
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          22.3,
+          0,
+          -10
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-middle",
+      "at": {
+        "free": [
+          25.65,
+          0,
+          0
+        ],
+        "turn": 270
+      }
+    },
+    {
+      "proto": "rail-between",
+      "at": {
+        "free": [
+          29.3,
+          0,
+          0
+        ],
+        "turn": 270
       }
     }
   ],

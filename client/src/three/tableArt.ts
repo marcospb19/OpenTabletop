@@ -3,7 +3,7 @@
 // except the zone names, which the scene turns to whoever is looking.
 
 import * as THREE from "three";
-import { type Layout, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
+import { type Layout, covers, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
 import { felt } from "./cloth";
 import { label } from "./paint";
 
@@ -209,7 +209,7 @@ function boardImageAt(layout: Layout, x: number, z: number): string | null {
     const look = layout.manifest.prototypes[spawn.proto]?.appearance;
     if (look?.shape !== "board" || !("free" in spawn.at)) continue;
     const [bx, , bz] = spawn.at.free;
-    if (Math.abs(x - bx) <= look.size[0] / 2 && Math.abs(z - bz) <= look.size[1] / 2) return look.image;
+    if (covers([bx, bz], look.size, spawn.at.turn ?? 0, [x, z])) return look.image;
   }
   return null;
 }

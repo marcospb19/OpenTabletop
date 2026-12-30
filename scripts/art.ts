@@ -981,11 +981,11 @@ export function diceFelt(): string {
 
 // ---------------------------------------------------------------- Risky Dice
 
-/** Its tray's felt, 22.4 by 23.9 cm: midnight blue, darker in the two wells at the near side, with a gold line round each part. */
+/** A box's felt, 19.4 by 20.7 cm: midnight blue, darker in the two wells at the near side, with a gold line round each part. */
 function riskyDiceFelt(): string {
-  const [w, d] = [2240, 2390];
+  const [w, d] = [1940, 2070];
   // Under the frame's rails, 0.2 cm in from the edges: the part dice are thrown in, and the wells.
-  const parts = [[20, 20, 2200, 1600], [20, 1720, 1050, 650], [1170, 1720, 1050, 650]] as const;
+  const parts = [[20, 20, 1900, 1300], [20, 1420, 900, 630], [1020, 1420, 900, 630]] as const;
   const wells = parts.slice(1).map(([x, y, pw, ph]) => `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="#0b1428" fill-opacity=".38"/>\n`);
   const lines = parts.map(
     ([x, y, pw, ph]) => `<rect x="${x + 45}" y="${y + 45}" width="${pw - 90}" height="${ph - 90}" rx="30" fill="none" stroke="#d3a94f" stroke-opacity=".6" stroke-width="7"/>\n`,
@@ -1006,7 +1006,7 @@ function riskyDiceFelt(): string {
 }
 
 /** The top of a walnut rail, in tenths of a millimetre: its grain along it, its long edges worn lighter. */
-function walnutRail(w: number, d: number): string {
+function walnutRail(w: number, d: number, on = ""): string {
   const along = w > d;
   const edges = along ? [[0, 0, w, 9], [0, d - 9, w, 9]] : [[0, 0, 9, d], [w - 9, 0, 9, d]];
   return svg(
@@ -1018,18 +1018,33 @@ function walnutRail(w: number, d: number): string {
       `</filter>\n` +
       `<rect width="${w}" height="${d}" fill="#7a4d2e"/>\n` +
       `<rect width="${w}" height="${d}" filter="url(#grain)"/>\n` +
-      edges.map(([x, y, ew, eh]) => `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="#b98556" fill-opacity=".6"/>`).join("\n"),
+      edges.map(([x, y, ew, eh]) => `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="#b98556" fill-opacity=".6"/>`).join("\n") +
+      on,
   );
 }
 
-/** The felt, and the rails of the frame round it, sized as in games/risky-dice/game.ts. */
+/** A box's near rail: what the wells behind it are for, either side of a plate in its player's colour. */
+function riskyDiceNearRail(color: string): string {
+  const [w, d] = [2100, 240];
+  const word = (x: number, s: string) => `<text x="${x}" y="${d / 2 + 34}" font-size="104" font-weight="bold" fill="#f0d9ae" text-anchor="middle" ${SERIF}>${s}</text>`;
+  return walnutRail(
+    w,
+    d,
+    `\n<rect x="${w / 2 - 110}" y="65" width="220" height="110" rx="30" fill="${color}" stroke="#d3a94f" stroke-width="10"/>\n` + word(550, "Selected") + word(1550, "Set aside"),
+  );
+}
+
+/** The felt, and the rails of the frame round it, sized and coloured as in games/risky-dice/game.ts. */
 const riskyDiceArt = (): Record<string, string> => ({
   "felt.svg": riskyDiceFelt(),
-  "rail-far.svg": walnutRail(2400, 100),
-  "rail-near.svg": walnutRail(2400, 240),
-  "rail-side.svg": walnutRail(100, 2350),
-  "rail-middle.svg": walnutRail(2200, 100),
-  "rail-between.svg": walnutRail(100, 650),
+  "rail-far.svg": walnutRail(2100, 100),
+  "rail-near-p1.svg": riskyDiceNearRail("#22aa66"),
+  "rail-near-p2.svg": riskyDiceNearRail("#2266aa"),
+  "rail-near-p3.svg": riskyDiceNearRail("#aa6622"),
+  "rail-near-p4.svg": riskyDiceNearRail("#aa2266"),
+  "rail-side.svg": walnutRail(100, 2030),
+  "rail-middle.svg": walnutRail(1900, 100),
+  "rail-between.svg": walnutRail(100, 630),
 });
 
 // ---------------------------------------------------------------- Double Meaning

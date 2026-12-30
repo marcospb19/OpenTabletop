@@ -24,6 +24,12 @@ export interface Manifest {
   /** SDK major version the pack was built against. */
   readonly sdk: 0;
   readonly seats: readonly SeatDef[];
+  /**
+   * The camera goes to the `focus` of whoever's turn it is, and everyone sees that
+   * from their own side of the table; spectators too. They can switch to the whole
+   * table and back. Every seat then needs a `focus`.
+   */
+  readonly followTurn?: boolean;
   /** Fewest seated players to start. Defaults to every seat. */
   readonly minPlayers?: number;
   /** Everyone's on one side: they win together, and when nobody has won, they've lost. Without it, that's a draw. */
