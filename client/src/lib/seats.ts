@@ -31,8 +31,12 @@ const NAME = "opentabletop.nickname";
 export const lastNickname = () => localStorage.getItem(NAME) ?? "";
 export const keepNickname = (name: string) => localStorage.setItem(NAME, name);
 
-/** A code as someone typed it, as the server writes it: `MIRU-KAFO`. */
+/**
+ * A code as someone typed it, as the server writes it: `MIRU-KAFO`. Or the one in a
+ * room's link, whatever its address: one server can have many (localhost, an IP).
+ */
 export function tidyCode(typed: string): string | null {
-  const letters = typed.toUpperCase().replace(/[\s-]/g, "");
+  const code = typed.slice(typed.lastIndexOf("#") + 1);
+  const letters = code.toUpperCase().replace(/[\s-]/g, "");
   return /^[A-Z]{8}$/.test(letters) ? `${letters.slice(0, 4)}-${letters.slice(4)}` : null;
 }
