@@ -31,7 +31,7 @@ async fn the_server_lists_its_packs() {
         .iter()
         .map(|p| p["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids.len(), 15);
+    assert_eq!(ids.len(), 16);
     assert!(ids.contains(&"org.tabletop.fireworks"), "{ids:?}");
     assert!(ids.contains(&"org.tabletop.arcana"), "{ids:?}");
     assert!(ids.contains(&"org.tabletop.goofspiel"), "{ids:?}");

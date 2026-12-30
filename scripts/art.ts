@@ -979,6 +979,59 @@ export function diceFelt(): string {
   );
 }
 
+// ---------------------------------------------------------------- Risky Dice
+
+/** Its tray's felt, 22.4 by 23.9 cm: midnight blue, darker in the two wells at the near side, with a gold line round each part. */
+function riskyDiceFelt(): string {
+  const [w, d] = [2240, 2390];
+  // Under the frame's rails, 0.2 cm in from the edges: the part dice are thrown in, and the wells.
+  const parts = [[20, 20, 2200, 1600], [20, 1720, 1050, 650], [1170, 1720, 1050, 650]] as const;
+  const wells = parts.slice(1).map(([x, y, pw, ph]) => `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="#0b1428" fill-opacity=".38"/>\n`);
+  const lines = parts.map(
+    ([x, y, pw, ph]) => `<rect x="${x + 45}" y="${y + 45}" width="${pw - 90}" height="${ph - 90}" rx="30" fill="none" stroke="#d3a94f" stroke-opacity=".6" stroke-width="7"/>\n`,
+  );
+  return svg(
+    w,
+    d,
+    `<filter id="wool" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency=".22 .3" numOctaves="4" seed="8"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .02  0 0 0 0 .03  0 0 0 0 .08  1.1 0 0 0 -.38"/>\n` +
+      `</filter>\n` +
+      `<radialGradient id="worn" cx=".5" cy=".36" r=".7"><stop offset="0" stop-color="#36568f"/><stop offset="1" stop-color="#243c6b"/></radialGradient>\n` +
+      `<rect width="${w}" height="${d}" fill="url(#worn)"/>\n` +
+      wells.join("") +
+      lines.join("") +
+      `<rect width="${w}" height="${d}" filter="url(#wool)"/>`,
+  );
+}
+
+/** The top of a walnut rail, in tenths of a millimetre: its grain along it, its long edges worn lighter. */
+function walnutRail(w: number, d: number): string {
+  const along = w > d;
+  const edges = along ? [[0, 0, w, 9], [0, d - 9, w, 9]] : [[0, 0, 9, d], [w - 9, 0, 9, d]];
+  return svg(
+    w,
+    d,
+    `<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency="${along ? ".003 .07" : ".07 .003"}" numOctaves="4" seed="3"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .03  1.2 0 0 0 -.42"/>\n` +
+      `</filter>\n` +
+      `<rect width="${w}" height="${d}" fill="#7a4d2e"/>\n` +
+      `<rect width="${w}" height="${d}" filter="url(#grain)"/>\n` +
+      edges.map(([x, y, ew, eh]) => `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="#b98556" fill-opacity=".6"/>`).join("\n"),
+  );
+}
+
+/** The felt, and the rails of the frame round it, sized as in games/risky-dice/game.ts. */
+const riskyDiceArt = (): Record<string, string> => ({
+  "felt.svg": riskyDiceFelt(),
+  "rail-far.svg": walnutRail(2400, 100),
+  "rail-near.svg": walnutRail(2400, 240),
+  "rail-side.svg": walnutRail(100, 2350),
+  "rail-middle.svg": walnutRail(2200, 100),
+  "rail-between.svg": walnutRail(100, 650),
+});
+
 // ---------------------------------------------------------------- Double Meaning
 
 /** Each kind of word's colour, and one a little darker or lighter to draw on it with. */
@@ -1170,5 +1223,6 @@ export function art(): Record<string, Record<string, string>> {
     fireworks: fireworksArt(),
     ludo: ludoArt(),
     "five-dice": { "felt.svg": diceFelt() },
+    "risky-dice": riskyDiceArt(),
   };
 }

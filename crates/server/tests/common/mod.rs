@@ -32,7 +32,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 13] = [
+pub const PACKS: [(&str, &str); 14] = [
     (
         "arcana",
         include_str!("../../../script/tests/packs/arcana.js"),
@@ -79,6 +79,10 @@ pub const PACKS: [(&str, &str); 13] = [
         include_str!("../../../script/tests/packs/loose-letters.js"),
     ),
     ("ludo", include_str!("../../../script/tests/packs/ludo.js")),
+    (
+        "risky-dice",
+        include_str!("../../../script/tests/packs/risky-dice.js"),
+    ),
 ];
 
 /// The games written in Rust alone.

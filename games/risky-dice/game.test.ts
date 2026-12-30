@@ -1,0 +1,431 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buttonsIn } from "../../sdk/src/index.ts";
+import { harness, seededRandom } from "../../sdk/testing/harness.ts";
+import game, { type State } from "./game.ts";
+import { most, score, scores, usable } from "./score.ts";
+import { type Level, chance, decide } from "./think.ts";
+
+type H = ReturnType<typeof harness<typeof game.manifest, State>>;
+type Seat = "p1" | "p2" | "p3" | "p4";
+
+const values = (h: H, zone: "tray" | "selected" | "set-aside") => h.table.pile(zone).objects.map((d) => d.value).sort();
+
+/** Throws whatever Roll throws, landing on `faces`. */
+function roll(h: H, seat: Seat, ...faces: number[]) {
+  h.rig(...faces);
+  assert.ok(h.press(seat, "roll").ok);
+}
+
+/** Drags a tray die showing each of `faces` to the selected area. */
+function select(h: H, seat: Seat, ...faces: number[]) {
+  for (const f of faces) {
+    const die = h.table.pile("tray").objects.find((d) => d.value === f)!;
+    assert.ok(h.move(seat, die.id, { zone: "selected" }).ok, `select ${f}`);
+  }
+}
+
+const buttons = (h: H, seat: Seat) =>
+  Object.fromEntries(
+    h.ui(seat).flatMap((p) => p.body).flatMap((n) => (n.kind === "row" ? n.children : [n]))
+      .flatMap((n) => (n.kind === "button" ? [[n.id, n.disabled ? null : n.label]] : [])),
+  );
+
+test("every scoring combination", () => {
+  assert.equal(score([1]), 100);
+  assert.equal(score([5]), 50);
+  assert.equal(score([1, 2, 3, 4, 5]), 500);
+  assert.equal(score([2, 3, 4, 5, 6]), 750);
+  assert.equal(score([1, 2, 3, 4, 5, 6]), 1500);
+  assert.equal(score([1, 1, 1]), 1000);
+  for (const f of [2, 3, 4, 5, 6]) assert.equal(score([f, f, f]), 100 * f, `three ${f}s`);
+  assert.equal(score([4, 4, 4, 4]), 800);
+  assert.equal(score([4, 4, 4, 4, 4]), 1600);
+  assert.equal(score([4, 4, 4, 4, 4, 4]), 3200);
+  assert.equal(score([1, 1, 1, 1]), 2000);
+  assert.equal(score([1, 1, 1, 1, 1, 1]), 8000);
+  assert.equal(score([1, 1]), 200, "a pair of 1s is two single 1s");
+  assert.equal(score([5, 5]), 100);
+  assert.equal(score([2, 2]), null, "other pairs are worth nothing");
+  assert.equal(score([2, 2, 3, 3, 4, 4]), null, "nor are three pairs");
+});
+
+test("a selection scores its best split", () => {
+  assert.equal(score([1, 2, 3, 4, 5, 5]), 550);
+  assert.equal(score([1, 1, 1, 5]), 1050);
+  assert.equal(score([5, 1, 1, 1, 1]), 2050);
+  assert.equal(score([2, 3, 4, 5, 6, 1]), 1500, "the long straight, not 750 + 100");
+  assert.equal(score([2, 3, 4, 5, 6, 5]), 800, "2 to 6 and a 5");
+  assert.equal(score([5, 5, 5, 2, 3, 4]), null, "three 5s leave 2 3 4, which score nothing");
+  assert.equal(score([1, 1, 1, 1, 5, 5]), 2100);
+});
+
+test("a selection with a die that scores nothing can't be taken", () => {
+  assert.equal(score([]), null);
+  assert.equal(score([1, 2]), null);
+  assert.equal(score([2, 3, 4, 5]), null);
+  assert.equal(score([1, 1, 1, 6]), null);
+
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 1, 2, 2, 2, 4, 6);
+  select(h, "p1", 1, 2);
+  assert.deepEqual(buttons(h, "p1"), { roll: null, bank: null });
+  assert.equal(h.status("p1"), "These don't all score: add dice, or put some back");
+  assert.equal(h.press("p1", "bank").ok, false);
+  assert.equal(h.press("p1", "roll").ok, false);
+  const two = h.table.pile("selected").objects.find((d) => d.value === 2)!;
+  assert.ok(h.move("p1", two.id, { zone: "tray" }).ok);
+  assert.deepEqual(buttons(h, "p1"), { roll: "Roll 5 dice", bank: "Bank 100" });
+});
+
+test("only dice that can score in the roll can be selected", () => {
+  assert.equal(usable([1, 2, 3, 3, 4, 6], 1), true);
+  assert.equal(usable([1, 2, 3, 3, 4, 6], 3), false);
+  assert.equal(usable([3, 3, 3, 4], 3), true);
+  assert.equal(usable([1, 2, 3, 4, 5, 5], 2), true, "in a straight");
+  assert.equal(usable([1, 2, 3, 4, 5, 5], 6), false);
+  // Just the dice that are in some selection that scores.
+  const rnd = seededRandom(2);
+  for (let i = 0; i < 300; i++) {
+    const values = Array.from({ length: rnd.int(1, 6) }, () => rnd.int(1, 6));
+    const inSome = new Set<number>();
+    for (let mask = 1; mask < 1 << values.length; mask++) {
+      const some = values.filter((_, k) => mask & (1 << k));
+      if (score(some) !== null) some.forEach((v) => inSome.add(v));
+    }
+    for (const v of values) assert.equal(usable(values, v), inSome.has(v), `${v} of ${values.join(" ")}`);
+  }
+
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 1, 2, 3, 3, 4, 6);
+  const three = h.table.pile("tray").objects.find((d) => d.value === 3)!;
+  assert.deepEqual(h.hints("p1", three.id), []);
+  assert.match((h.move("p1", three.id, { zone: "selected" }) as { reason: string }).reason, /A 3 scores nothing/);
+});
+
+test("a bank that wins says so, and is the button that stands out", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  h.edit((s) => (s.banked["p1"] = 1900));
+  roll(h, "p1", 1, 2, 2, 3, 4, 6);
+  select(h, "p1", 1);
+  assert.equal(h.status("p1"), "Bank 100 to win");
+  assert.equal(buttons(h, "p1").bank, "Bank 100 and win");
+});
+
+test("the most a roll can score", () => {
+  assert.equal(most([2, 3, 4, 6]), 0);
+  assert.equal(most([1, 5, 2, 3, 3, 6]), 150);
+  assert.equal(most([5, 5, 5, 2, 3, 4]), 500);
+
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 5, 1, 2, 3, 3, 6);
+  select(h, "p1", 5);
+  assert.equal(h.status("p1"), "Roll on, or bank 50 (150 if you take more)");
+  select(h, "p1", 1);
+  assert.equal(h.status("p1"), "Roll on, or bank 150", "nothing left behind");
+});
+
+test("a roll is a bust only with nothing to score", () => {
+  assert.equal(scores([2, 3, 4, 6, 6, 2]), false);
+  assert.equal(scores([2, 2, 3, 3, 4, 4]), false);
+  assert.equal(scores([2, 3, 4, 6]), false);
+  assert.equal(scores([2, 3, 4, 5, 6, 6]), true);
+  assert.equal(scores([3, 3, 3, 2]), true);
+  assert.equal(scores([6, 5]), true);
+});
+
+test("a turn: roll, set aside, roll on, bank", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  assert.equal(h.status("p1"), "Your turn: roll the dice");
+  assert.deepEqual(buttons(h, "p1"), { roll: "Roll", bank: null });
+  const die = h.table.pile("tray").objects[0]!;
+  assert.equal(h.move("p1", die.id, { zone: "selected" }).ok, false, "nothing to select before the first roll");
+
+  roll(h, "p1", 1, 5, 5, 2, 3, 6);
+  assert.equal(h.status("p1"), "Pick dice that score");
+  assert.deepEqual(h.hints("p1", die.id), [{ zone: "selected" }]);
+  select(h, "p1", 1, 5);
+  assert.deepEqual(buttons(h, "p1"), { roll: "Roll 4 dice", bank: "Bank 150" });
+  assert.equal(h.status("p1"), "Roll on, or bank 150 (200 if you take more)");
+  assert.equal(h.status("p2"), "Player 1 is choosing dice");
+
+  roll(h, "p1", 5, 3, 4, 6);
+  assert.equal(h.state.turnPoints, 150);
+  assert.deepEqual(values(h, "set-aside"), [1, 5]);
+  assert.deepEqual(values(h, "tray"), [3, 4, 5, 6], "only the tray's dice were thrown");
+  select(h, "p1", 5);
+  assert.deepEqual(buttons(h, "p1"), { roll: "Roll 3 dice", bank: "Bank 200" });
+  assert.ok(h.press("p1", "bank").ok);
+
+  assert.equal(h.state.banked["p1"], 200);
+  assert.equal(h.state.turn, "p2");
+  assert.deepEqual(h.active, ["p2"]);
+  assert.equal(h.status("p1"), "You banked 200. Player 2 to roll");
+  assert.equal(h.status("p2"), "Player 1 banked 200. Your turn: roll the dice");
+  assert.equal(h.table.pile("tray").objects.length, 6, "the dice go back to the tray");
+  assert.deepEqual(h.log, ["Player 1 rolled 1 5 5 2 3 6", "Player 1 sets aside 1 5 for 150", "Player 1 rolled 5 3 4 6", "Player 1 banks 200, now at 200"]);
+});
+
+test("dice set aside earlier don't combine with new ones, and stay put", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 1, 2, 2, 3, 4, 6);
+  select(h, "p1", 1);
+  roll(h, "p1", 1, 1, 3, 4, 6);
+  select(h, "p1", 1, 1);
+  assert.equal(buttons(h, "p1").bank, "Bank 300", "two 1s and an earlier one: 300, not 1000");
+
+  const aside = h.table.pile("set-aside").objects[0]!;
+  assert.deepEqual(h.hints("p1", aside.id), []);
+  assert.match((h.move("p1", aside.id, { zone: "selected" }) as { reason: string }).reason, /stay there/);
+  assert.equal(h.move("p1", aside.id, { zone: "tray" }).ok, false);
+  const kept = h.table.pile("selected").objects[0]!;
+  assert.equal(h.move("p1", kept.id, { zone: "set-aside" }).ok, false, "only the rules set dice aside");
+});
+
+test("a bust loses the turn's points only, and leaves the dice to be seen", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  h.edit((s) => (s.banked["p1"] = 500));
+  roll(h, "p1", 1, 1, 1, 2, 3, 4);
+  select(h, "p1", 1, 1, 1);
+  roll(h, "p1", 2, 3, 4);
+  assert.equal(h.state.banked["p1"], 500, "the banked points stay");
+  assert.equal(h.state.turnPoints, 0);
+  assert.equal(h.state.turn, "p2");
+  assert.deepEqual(h.log.slice(-2), ["Player 1 rolled 2 3 4", "Player 1 goes bust and loses 1000"]);
+  assert.equal(h.status("p2"), "Player 1 went bust and lost 1000. Your turn: roll the dice");
+  assert.equal(h.status("p1"), "You went bust and lost 1000. Player 2 to roll");
+  assert.deepEqual(values(h, "tray"), [2, 3, 4], "the busted dice lie where they fell");
+  assert.deepEqual(values(h, "set-aside"), [1, 1, 1]);
+
+  const tray = h.table.pile("tray").objects.map((d) => d.id);
+  assert.match((h.act({ kind: "roll", seat: "p2", dice: tray }) as { reason: string }).reason, /Press Roll/);
+  roll(h, "p2", 2, 2, 3, 3, 4, 6);
+  assert.equal(h.table.pile("tray").objects.length, 6, "a new turn throws all six");
+  assert.equal(h.state.turn, "p1", "a bust on the first roll");
+  assert.equal(h.log.at(-1), "Player 2 goes bust");
+  assert.equal(h.status("p1"), "Player 2 went bust. Your turn: roll the dice");
+});
+
+test("with all six set aside, all six roll again, and the turn's points carry on", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 1, 1, 2, 2, 3, 6);
+  select(h, "p1", 1, 1);
+  roll(h, "p1", 3, 4, 5, 6);
+  select(h, "p1", 5);
+  roll(h, "p1", 4, 4, 4);
+  select(h, "p1", 4, 4, 4);
+  assert.deepEqual(buttons(h, "p1"), { roll: "Roll all six", bank: "Bank 650" });
+  assert.equal(h.status("p1"), "All six score! Roll them again, or bank 650");
+  roll(h, "p1", 2, 2, 3, 3, 4, 1);
+  assert.equal(h.state.turnPoints, 650);
+  assert.equal(h.table.pile("tray").objects.length, 6);
+  assert.equal(h.table.pile("set-aside").objects.length, 0);
+  assert.ok(h.log.includes("Player 1 rolls all six again"));
+  select(h, "p1", 1);
+  assert.ok(h.press("p1", "bank").ok);
+  assert.equal(h.state.banked["p1"], 750);
+});
+
+test("banking the target, or past it, wins at once", () => {
+  const exactly = harness(game, { seats: ["p1", "p2"] });
+  exactly.edit((s) => (s.banked = { p1: 1900, p2: 0 }));
+  roll(exactly, "p1", 1, 2, 2, 3, 4, 6);
+  select(exactly, "p1", 1);
+  assert.ok(exactly.press("p1", "bank").ok);
+  assert.deepEqual(exactly.result, { winners: ["p1"], reason: "2000 points", points: { p1: 2000, p2: 0 } });
+  assert.equal(exactly.status("p2"), "Player 1 wins with 2000 points");
+  assert.equal(exactly.press("p2", "roll").ok, false, "the game is over");
+
+  const past = harness(game, { seats: ["p1", "p2", "p3"] });
+  past.edit((s) => (s.banked = { p1: 1800, p2: 1950, p3: 0 }));
+  roll(past, "p1", 1, 2, 2, 3, 4, 6);
+  select(past, "p1", 1);
+  assert.ok(past.press("p1", "bank").ok);
+  assert.equal(past.result, null, "1900 isn't enough");
+  roll(past, "p2", 1, 2, 3, 4, 5, 6);
+  select(past, "p2", 1, 2, 3, 4, 5, 6);
+  assert.ok(past.press("p2", "bank").ok);
+  assert.deepEqual(past.result, { winners: ["p2"], reason: "3450 points", points: { p1: 1900, p2: 3450, p3: 0 } });
+});
+
+test("the target is an option", () => {
+  const h = harness(game, { seats: ["p1", "p2"], options: { target: 4000 } });
+  assert.match(JSON.stringify(h.ui("p1").find((p) => p.id === "scores")), /First to 4000/);
+  h.edit((s) => (s.banked["p1"] = 1900));
+  roll(h, "p1", 1, 2, 2, 3, 4, 6);
+  select(h, "p1", 1);
+  assert.ok(h.press("p1", "bank").ok);
+  assert.equal(h.result, null);
+});
+
+test("only the player whose turn it is can act", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  assert.equal(h.press("p2", "roll").ok, false);
+  assert.deepEqual(buttons(h, "p2"), {}, "p2 has no buttons");
+  roll(h, "p1", 1, 5, 2, 3, 3, 6);
+  const one = h.table.pile("tray").objects.find((d) => d.value === 1)!;
+  assert.match((h.move("p2", one.id, { zone: "selected" }) as { reason: string }).reason, /isn't your turn/);
+  assert.deepEqual(h.hints("p2", one.id), []);
+  select(h, "p1", 1);
+  assert.equal(h.press("p2", "bank").ok, false);
+  const tray = h.table.pile("tray").objects.map((d) => d.id);
+  assert.equal(h.act({ kind: "roll", seat: "p2", dice: tray }).ok, false);
+  assert.equal(h.act({ kind: "flip", seat: "p1", object: one.id }).ok, false);
+  assert.equal(h.state.turn, "p1");
+});
+
+test("throwing the dice by hand starts a turn, but only with all six, and never rolls on", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  const tray = h.table.pile("tray").objects.map((d) => d.id);
+  assert.equal(h.act({ kind: "roll", seat: "p1", dice: tray.slice(0, 2) }).ok, false);
+  h.rig(1, 2, 2, 3, 4, 6);
+  assert.ok(h.act({ kind: "roll", seat: "p1", dice: tray }).ok);
+  assert.equal(h.state.phase, "choose");
+  // A click on a die that can't be selected throws the tray: not once there's something to lose.
+  const throwRest = () => h.act({ kind: "roll", seat: "p1", dice: h.table.pile("tray").objects.map((d) => d.id) }) as { reason: string };
+  assert.match(throwRest().reason, /scores nothing/);
+  select(h, "p1", 1);
+  assert.match(throwRest().reason, /scores nothing/);
+  assert.equal(h.state.phase, "choose");
+});
+
+test("while the dice are in the air, nothing can touch them", () => {
+  const h = harness(game, { seats: ["p1", "p2"], dice: "manual" });
+  roll(h, "p1");
+  assert.equal(h.status("p1"), "Rolling…");
+  assert.deepEqual(buttons(h, "p1"), { roll: null, bank: null });
+  h.rig(1, 2, 2, 3, 4, 6);
+  h.settle();
+  assert.deepEqual(buttons(h, "p1"), { roll: null, bank: null }, "nothing selected yet");
+});
+
+/** Computers in every seat play a game to its end. */
+function computers(seed: number, seats: Seat[], target: 2000 | 4000 | 8000 = 2000, level: Level = "medium") {
+  const h = harness(game, { seed, seats, options: { target, level } });
+  for (let step = 0; step < 5000 && !h.result; step++) {
+    const seat = h.active[0]!;
+    const move = h.bot(seat);
+    assert.ok(move, `step ${step}: the computer has a move`);
+    const verdict = h.act({ ...move, seat, ...(move.kind === "move" ? { from: { free: [0, 0, 0] } } : {}) } as never);
+    assert.ok(verdict.ok, `step ${step}: ${JSON.stringify(move)} ${JSON.stringify(verdict)}`);
+  }
+  assert.ok(h.result, "the game ended");
+  return h;
+}
+
+test("the computer plays to the end, in every seat and at every level", () => {
+  for (const level of ["easy", "medium", "hard"] as const) {
+    for (let seed = 1; seed <= 3; seed++) {
+      computers(seed, ["p1", "p2"], 2000, level);
+      computers(seed, ["p1", "p2", "p3", "p4"], 4000, level);
+    }
+  }
+});
+
+const thinks = (level: Level, values: number[], turnPoints = 0, need = 2000, others = [2000]) => decide(level, { values, turnPoints, need, others });
+
+test("the computer leaves no points behind when it banks", () => {
+  const rnd = seededRandom(1);
+  for (const level of ["easy", "medium", "hard"] as const) {
+    for (let i = 0; i < 300; i++) {
+      const values = Array.from({ length: rnd.int(1, 6) }, () => rnd.int(1, 6));
+      if (!scores(values)) continue;
+      const { take, bank } = thinks(level, values, 50 * rnd.int(0, 20));
+      const taken = score(take);
+      assert.ok(taken !== null);
+      if (!bank) continue;
+      const rest = [...values];
+      for (const v of take) rest.splice(rest.indexOf(v), 1);
+      for (const v of rest) assert.ok((score([...take, v]) ?? 0) <= taken, `${level} leaves ${v} of ${values.join(" ")}`);
+    }
+  }
+  assert.deepEqual(thinks("medium", [2, 2, 2, 2, 4, 5]), { take: [2, 2, 2, 2, 5], bank: true });
+});
+
+test("the computer decides the same however the dice lie", () => {
+  for (const level of ["easy", "medium", "hard"] as const) assert.deepEqual(thinks(level, [5, 3, 1, 2, 5, 3]), thinks(level, [3, 5, 5, 2, 3, 1]));
+});
+
+test("hard minds the score", () => {
+  // 500 with three dice left: enough when it's even, but not when the other is about to win.
+  assert.equal(thinks("hard", [5, 5, 5, 2, 3, 4], 0, 4000, [4000]).bank, true);
+  assert.equal(thinks("hard", [5, 5, 5, 2, 3, 4], 0, 4000, [50]).bank, false);
+  // Any of them.
+  assert.equal(thinks("hard", [5, 5, 5, 2, 3, 4], 0, 4000, [4000, 50, 4000]).bank, false);
+});
+
+test("the odds hard goes by: more to go is worse, and less for the other is too", () => {
+  for (let need = 1; need < 160; need++) {
+    for (const other of [1, 9, 40, 160]) {
+      assert.ok(chance(need, other) > chance(need + 1, other) - 1e-9, `${need} against ${other}`);
+      assert.ok(chance(other, need) < chance(other, need + 1) + 1e-9, `${other} against ${need}`);
+    }
+  }
+  assert.ok(chance(40, 40) > 0.5, "the first to roll has the better of it");
+});
+
+/** How many of `games` to 2000 the first level wins against the second; they take turns to begin. */
+function wins(levels: readonly [Level, Level], games: number) {
+  const rnd = seededRandom(1);
+  let won = 0;
+  for (let g = 0; g < games; g++) {
+    const needs = [2000, 2000];
+    let who = g % 2;
+    for (;;) {
+      let turnPoints = 0;
+      for (let dice = 6; ; ) {
+        const values = Array.from({ length: dice }, () => rnd.int(1, 6));
+        if (!scores(values)) break;
+        const { take, bank } = thinks(levels[who]!, values, turnPoints, needs[who]!, [needs[1 - who]!]);
+        turnPoints += score(take)!;
+        dice = dice - take.length || 6;
+        if (!bank) continue;
+        needs[who]! -= turnPoints;
+        break;
+      }
+      if (needs[who]! <= 0) break;
+      who = 1 - who;
+    }
+    if (who === 0) won++;
+  }
+  return won;
+}
+
+test("each level mostly beats the one below it", () => {
+  // It's a game of luck, so it takes many to tell.
+  for (const levels of [["medium", "easy"], ["hard", "medium"]] as const) {
+    const won = wins(levels, 1500);
+    assert.ok(won > 790, `${levels[0]} won ${won} of 1500 against ${levels[1]}`);
+  }
+});
+
+test("the computer takes the dice worth taking", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  roll(h, "p1", 1, 5, 2, 3, 3, 6);
+  const move = h.bot("p1");
+  assert.ok(move?.kind === "move");
+  assert.equal(h.table.object(move.object)?.value, 1, "the 1 alone, to roll five dice");
+  assert.equal(h.bot("p2"), null, "not its turn");
+});
+
+test("the computer takes all it needs to win, and banks", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  h.edit((s) => (s.banked["p1"] = 1850));
+  roll(h, "p1", 1, 5, 2, 3, 3, 6);
+  for (let i = 0; i < 2; i++) {
+    const move = h.bot("p1");
+    assert.ok(move?.kind === "move");
+    assert.ok(h.move("p1", move.object, { zone: "selected" }).ok);
+  }
+  assert.deepEqual(values(h, "selected"), [1, 5]);
+  assert.deepEqual(h.bot("p1"), { kind: "button", button: "bank" });
+  assert.ok(h.press("p1", "bank").ok);
+  assert.deepEqual(h.result?.winners, ["p1"]);
+});
+
+test("the engine refuses buttons that aren't shown", () => {
+  const h = harness(game, { seats: ["p1", "p2"] });
+  assert.equal(h.press("p1", "bank").ok, false);
+  assert.match((h.press("p1", "nonsense") as { reason: string }).reason, /no "nonsense" button/);
+  assert.equal(buttonsIn(h.ui(null)).length, 0, "a spectator has none");
+});
