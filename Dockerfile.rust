@@ -1,0 +1,42 @@
+# The server as in `Dockerfile`, with the games that have a Rust version in Rust:
+# an experiment, deployed as an app of its own by `fly.rust.toml`.
+
+FROM node:24-slim AS website
+WORKDIR /opentabletop/client
+COPY client/package.json client/package-lock.json ./
+RUN npm ci
+# The client takes its message types and the SDK's from `sdk`.
+COPY sdk /opentabletop/sdk
+COPY client ./
+RUN npm run build
+
+FROM rust:1-slim-trixie AS server
+WORKDIR /opentabletop
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+RUN cargo build --release --locked -p opentabletop-server
+
+FROM rust:1-slim-trixie AS games
+RUN rustup target add wasm32-unknown-unknown
+WORKDIR /opentabletop
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+COPY games games
+RUN cargo build --release --locked --target wasm32-unknown-unknown --manifest-path games/Cargo.toml
+# A game's bundle gives way to its module: two packs can't have one id.
+RUN cp -R crates/script/tests/packs packs \
+  && for module in games/target/wasm32-unknown-unknown/release/*.wasm; do \
+    name=$(basename "$module" .wasm | tr _ -) \
+    && rm "packs/$name.js" \
+    && cp "$module" "packs/$name.wasm" \
+    || exit 1; \
+  done
+
+# No shell in there, and nothing runs as root.
+FROM gcr.io/distroless/cc-debian13:nonroot
+WORKDIR /opentabletop
+COPY --from=server /opentabletop/target/release/opentabletop-server ./
+COPY --from=website /opentabletop/client/dist website
+COPY --from=games /opentabletop/packs packs
+EXPOSE 8080
+ENTRYPOINT ["./opentabletop-server", "--listen", "0.0.0.0:8080", "--packs", "packs", "--website", "website"]

@@ -12,7 +12,6 @@ use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, ObjectsChange,
     Refusal, Rolling, RoomInfo, ServerMessage, Stage, Token, Update, close,
 };
-use opentabletop_script::Pack;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -855,7 +854,10 @@ impl RoomTask {
         let broken = |e: &dyn std::fmt::Display| Refusal::Broken {
             reason: e.to_string(),
         };
-        let pack = Pack::load(&pack.source, self.app.settings.script).map_err(|e| broken(&e))?;
+        let pack = pack
+            .program
+            .start(self.app.settings.script)
+            .map_err(|e| broken(&e))?;
         let rules = pack.rules.map(|r| Box::new(r) as Box<dyn Rules>);
         let (seats, players) = seated.into_iter().unzip();
         let config = RoomConfig {

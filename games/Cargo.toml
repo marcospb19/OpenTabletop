@@ -1,0 +1,26 @@
+# Games written in Rust, for WebAssembly: an experiment, see `crates/sdk`.
+# A workspace apart from the server's, which is built without them.
+#
+#   cargo build --release --target wasm32-unknown-unknown --manifest-path games/Cargo.toml
+
+[workspace]
+resolver = "3"
+members = ["*/rust"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+opentabletop-sdk = { path = "../crates/sdk" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+codegen-units = 1
+lto = true
+# Function names stay, for the traces of faults.
+strip = "debuginfo"

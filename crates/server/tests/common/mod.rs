@@ -125,6 +125,11 @@ impl TestServer {
             .map(|(&(name, source), root)| (name, source.to_owned(), Some(root.as_path())))
             .chain(extra.iter().map(|(n, s)| (*n, s.clone(), None)));
         let packs = Packs::load_from(sources, settings.script).unwrap();
+        Self::serving(settings, packs).await
+    }
+
+    /// With these packs and no others.
+    pub async fn serving(settings: Settings, packs: Packs) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let shutdown = CancellationToken::new();

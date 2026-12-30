@@ -1,36 +1,37 @@
-//! Runs a pack's rules, written in TypeScript and bundled into one script, in
-//! QuickJS, behind the engine's `Rules` trait.
+//! Runs a pack's rules behind the engine's `Rules` trait. Rules are written in
+//! TypeScript and bundled into one script, which runs in QuickJS; or, as an
+//! experiment, in Rust and compiled to WebAssembly, which runs in Wasmtime.
 //!
-//! Each pack gets a runtime of its own, with a memory limit and a time limit per
-//! hook. The pack talks to the engine through one host function, wrapped by
-//! `prelude.js` into the SDK's contexts. For the length of a hook the room's
-//! `Draft` (or, for the hooks that describe one seat's view, a copy of that view)
-//! is lent to the host function; it goes back when the hook returns.
+//! Each room's copy of a pack has a memory of its own, with a limit, and a time
+//! limit per hook. The pack talks to the engine through one host function (see
+//! `host`), wrapped into the SDK's contexts on the pack's side. For the length of
+//! a hook the room's `Draft` (or, for the hooks that describe one seat's view, a
+//! copy of that view) is lent to the host function; it goes back when the hook
+//! returns.
 
-use std::cell::{Cell, RefCell};
+mod host;
+mod quickjs;
+mod wasm;
+
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use opentabletop_engine::{
-    Action, Cell as GridCell, Draft, Filter, GameResult, HandleCtx, HookError, Info, Intent,
-    Location, Manifest, ManifestError, ObjectId, OwnedView, Panel, Rng, Rules, SetupCtx,
-    SpawnOptions, TableView, ViewCtx, manifest::Zone,
+    Action, HandleCtx, HookError, Intent, Location, Manifest, ManifestError, ObjectId, Panel, Rng,
+    Rules, SetupCtx, ViewCtx,
 };
-use rquickjs::context::EvalOptions;
-use rquickjs::{Context, Ctx, Exception, Function, Runtime};
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-const PRELUDE: &str = include_str!("prelude.js");
+use host::{Guest, Hooks, Init, Lent, Outcome, Shared, info_json, view_json};
 
 /// What a pack may use. The defaults suit board games with room to spare.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// The pack's whole heap.
     pub memory: usize,
-    /// Running the pack's top level once, at load.
+    /// Starting the pack: running a script's top level, and asking what it is.
     pub load: Duration,
     /// `setup` and `handle`.
     pub hook: Duration,
@@ -62,6 +63,38 @@ pub enum LoadError {
     Manifest(#[from] ManifestError),
 }
 
+/// A pack's program, from which each room starts a copy of its own.
+#[derive(Clone, Debug)]
+pub enum Program {
+    /// A bundled script (see `scripts/packs.ts`), read anew by every room.
+    Script(Arc<str>),
+    /// A WebAssembly module, compiled once for all of them.
+    Wasm(wasm::Compiled),
+}
+
+impl Program {
+    /// Compiles a WebAssembly module, made with the Rust SDK in `crates/sdk`.
+    /// This takes far longer than starting it does, and has no time limit: it's
+    /// for when the server starts.
+    pub fn compile(wasm: &[u8]) -> Result<Program, LoadError> {
+        wasm::Compiled::new(wasm)
+            .map(Program::Wasm)
+            .map_err(LoadError::Script)
+    }
+
+    /// Starts a copy of the pack.
+    pub fn start(&self, limits: Limits) -> Result<Pack, LoadError> {
+        match self {
+            Program::Script(source) => Pack::load(source, limits),
+            Program::Wasm(compiled) => {
+                let shared = Rc::new(Shared::new());
+                let started = wasm::Module::start(compiled.clone(), limits, shared.clone());
+                Pack::new(started, limits, shared)
+            }
+        }
+    }
+}
+
 /// A loaded pack: its manifest, and its rules if it has any (without, it plays
 /// as a sandbox).
 pub struct Pack {
@@ -74,15 +107,29 @@ pub struct Pack {
 }
 
 impl Pack {
-    /// Runs the bundled script, which must set `globalThis.pack` to the entry
+    /// Runs a bundled script, which must set `globalThis.pack` to the entry
     /// module (see `scripts/packs.ts`).
     pub fn load(source: &str, limits: Limits) -> Result<Pack, LoadError> {
-        let host = Host::new(limits).map_err(|e| LoadError::Script(e.to_string()))?;
-        let init = host.load(source)?;
+        let shared = Rc::new(Shared::new());
+        let started = quickjs::Script::start(source, limits, shared.clone());
+        Pack::new(started, limits, shared)
+    }
+
+    /// From a program that has started, or why it didn't, and its `Init`.
+    fn new<G: Guest + 'static>(
+        started: Result<(G, String), String>,
+        limits: Limits,
+        shared: Rc<Shared>,
+    ) -> Result<Pack, LoadError> {
+        let (guest, init) = started.map_err(LoadError::Script)?;
+        let init: Init =
+            serde_json::from_str(&init).map_err(|e| LoadError::Script(e.to_string()))?;
         let manifest = Arc::new(Manifest::from_value(init.manifest.clone())?);
         let bots = init.hooks.bot;
         let rules = init.hooks.rules.then(|| ScriptRules {
-            host,
+            guest: Box::new(guest),
+            shared,
+            limits,
             has: init.hooks,
         });
         Ok(Pack {
@@ -94,126 +141,15 @@ impl Pack {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
-struct Hooks {
-    rules: bool,
-    handle: bool,
-    hints: bool,
-    status: bool,
-    ui: bool,
-    bot: bool,
-}
-
-#[derive(Deserialize)]
-struct Init {
-    manifest: Value,
-    hooks: Hooks,
-}
-
-/// What a hook has lent the host function.
-enum Lent {
-    Nothing,
-    Draft(Box<Draft>),
-    View(OwnedView),
-    /// One seat's view, and the computer players' numbers.
-    Bot(OwnedView, Box<Rng>),
-}
-
-/// Shared between the host's Rust side and the closures QuickJS calls.
-struct Shared {
-    lent: RefCell<Lent>,
-    debug: RefCell<Vec<Vec<Value>>>,
-    deadline: Cell<Option<Instant>>,
-}
-
-struct Host {
-    // Dropped in this order: the context before its runtime.
-    context: Context,
-    _runtime: Runtime,
+/// A pack's rules, run by its own copy of its program.
+pub struct ScriptRules {
+    guest: Box<dyn Guest>,
     shared: Rc<Shared>,
     limits: Limits,
+    has: Hooks,
 }
 
-impl Host {
-    fn new(limits: Limits) -> rquickjs::Result<Host> {
-        let runtime = Runtime::new()?;
-        runtime.set_memory_limit(limits.memory);
-        runtime.set_max_stack_size(1 << 20);
-        let shared = Rc::new(Shared {
-            lent: RefCell::new(Lent::Nothing),
-            debug: RefCell::new(Vec::new()),
-            deadline: Cell::new(None),
-        });
-        let watch = shared.clone();
-        runtime.set_interrupt_handler(Some(Box::new(move || {
-            watch.deadline.get().is_some_and(|d| Instant::now() >= d)
-        })));
-        let context = Context::full(&runtime)?;
-        let calls = shared.clone();
-        context.with(|ctx| -> rquickjs::Result<()> {
-            let host = Function::new(
-                ctx.clone(),
-                move |ctx: Ctx<'_>, op: String, args: String| -> rquickjs::Result<String> {
-                    let args = serde_json::from_str(&args)
-                        .map_err(|e| Exception::throw_type(&ctx, &e.to_string()))?;
-                    match calls.op(&op, args) {
-                        Ok(v) => Ok(v.to_string()),
-                        Err(message) => Err(Exception::throw_message(&ctx, &message)),
-                    }
-                },
-            )?;
-            ctx.globals().set("__host", host)?;
-            ctx.eval_with_options::<(), _>(PRELUDE, script("prelude.js"))
-        })?;
-        Ok(Host {
-            context,
-            _runtime: runtime,
-            shared,
-            limits,
-        })
-    }
-
-    fn load(&self, source: &str) -> Result<Init, LoadError> {
-        let out = self.timed(self.limits.load, |ctx| {
-            ctx.eval_with_options::<(), _>(source, script("pack.js"))?;
-            let init: Function = ctx.globals().get("__init")?;
-            init.call::<_, String>(())
-        });
-        let json = out.map_err(LoadError::Script)?;
-        serde_json::from_str(&json).map_err(|e| LoadError::Script(e.to_string()))
-    }
-
-    /// Runs `f` in the pack's context, stopping it once `budget` is spent.
-    /// Errors come back as text.
-    fn timed<R>(
-        &self,
-        budget: Duration,
-        f: impl FnOnce(&Ctx<'_>) -> rquickjs::Result<R>,
-    ) -> Result<R, String> {
-        self.shared.deadline.set(Some(Instant::now() + budget));
-        let out = self.context.with(|ctx| {
-            f(&ctx).map_err(|e| match e {
-                rquickjs::Error::Exception => {
-                    let thrown = ctx.catch();
-                    match thrown.as_exception() {
-                        Some(ex) => ex.to_string(),
-                        None => format!("{thrown:?}"),
-                    }
-                }
-                e => e.to_string(),
-            })
-        });
-        let late = self
-            .shared
-            .deadline
-            .take()
-            .is_some_and(|d| Instant::now() >= d);
-        match out {
-            Err(_) if late => Err(format!("took longer than {} ms", budget.as_millis())),
-            out => out,
-        }
-    }
-
+impl ScriptRules {
     /// Calls a hook. `lent` is lent to the host function for the length of the call.
     fn call<T: DeserializeOwned>(
         &self,
@@ -223,10 +159,7 @@ impl Host {
         budget: Duration,
     ) -> (Lent, Result<T, HookError>) {
         *self.shared.lent.borrow_mut() = lent;
-        let out = self.timed(budget, |ctx| {
-            let run: Function = ctx.globals().get("__run")?;
-            run.call::<_, String>((hook, payload.to_string()))
-        });
+        let out = self.guest.run(hook, &payload.to_string(), budget);
         let lent = self.shared.lent.replace(Lent::Nothing);
         let out = out.map_err(HookError::Fault).and_then(|json| {
             match serde_json::from_str::<Outcome>(&json) {
@@ -241,226 +174,6 @@ impl Host {
         (lent, out)
     }
 
-    /// Hands what the pack passed to `ctx.debug` to the room.
-    fn flush_debug(&self, info: &Info<'_>) {
-        for values in self.shared.debug.take() {
-            info.debug(values);
-        }
-    }
-}
-
-/// How a script is run: as a plain script in strict mode (packs are ES modules,
-/// which are strict), named in stack traces.
-fn script(name: &str) -> EvalOptions {
-    let mut options = EvalOptions::default();
-    options.global = true;
-    options.strict = true;
-    options.filename = Some(name.into());
-    options
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Outcome {
-    Ok(Value),
-    Reject(String),
-    Fault(String),
-}
-
-fn args<T: DeserializeOwned>(op: &str, args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("{op}: {e}"))
-}
-
-fn to_json(v: impl serde::Serialize) -> Result<Value, String> {
-    serde_json::to_value(v).map_err(|e| e.to_string())
-}
-
-fn fault(e: HookError) -> String {
-    match e {
-        HookError::Fault(m) | HookError::Reject(m) => m,
-    }
-}
-
-impl Shared {
-    /// One call from the pack.
-    fn op(&self, op: &str, a: Value) -> Result<Value, String> {
-        match op {
-            "object" => {
-                let (id,): (ObjectId,) = args(op, a)?;
-                self.read(|t| to_json(t.object(id)))
-            }
-            "objects" => {
-                let (filter,): (Filter,) = args(op, a)?;
-                self.read(|t| to_json(t.objects(&filter)))
-            }
-            "grid" => {
-                let (zone,): (String,) = args(op, a)?;
-                self.read(|t| match t.zone(&zone) {
-                    Ok(Zone::Grid(g)) => Ok(json!({"cols": g.cols, "rows": g.rows})),
-                    Ok(_) => Err(format!("zone {zone:?} is not a grid")),
-                    Err(e) => Err(e.to_string()),
-                })
-            }
-            "usable" => {
-                let (zone, cell): (String, GridCell) = args(op, a)?;
-                self.read(|t| Ok(Value::Bool(t.usable(&zone, cell))))
-            }
-            "gridAt" => {
-                let (zone, cell): (String, GridCell) = args(op, a)?;
-                self.read(|t| to_json(t.grid_at(&zone, cell).map_err(|e| e.to_string())?))
-            }
-            "gridTop" => {
-                let (zone, cell): (String, GridCell) = args(op, a)?;
-                self.read(|t| to_json(t.grid_top(&zone, cell).map_err(|e| e.to_string())?))
-            }
-            "cells" => {
-                let (zone,): (String,) = args(op, a)?;
-                self.read(|t| to_json(t.cells(&zone).map_err(|e| e.to_string())?))
-            }
-            "pile" => {
-                let (zone,): (String,) = args(op, a)?;
-                self.read(|t| to_json(t.pile(&zone).map_err(|e| e.to_string())?))
-            }
-            "spawn" => {
-                let (proto, at, opts): (String, Location, SpawnOptions) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().spawn(&proto, &at, &opts)?)))
-            }
-            "move" => {
-                let (id, to): (ObjectId, Location) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().move_to(id, &to)?)))
-            }
-            "remove" => {
-                let (id,): (ObjectId,) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().remove(id)?)))
-            }
-            "setState" => {
-                let (id, state): (ObjectId, String) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().set_state(id, &state)?)))
-            }
-            "setOwner" => {
-                let (id, owner): (ObjectId, Option<String>) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().set_owner(id, owner.as_deref())?)))
-            }
-            "setValue" => {
-                let (id, value): (ObjectId, u32) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().set_value(id, value)?)))
-            }
-            "flip" => {
-                let (id, face_up): (ObjectId, Option<bool>) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().flip(id, face_up)?)))
-            }
-            "shuffle" => {
-                let (zone,): (String,) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.shuffle(&zone)?)))
-            }
-            "roll" => {
-                let (dice,): (Vec<ObjectId>,) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.table_mut().roll(&dice)?)))
-            }
-            "int" => {
-                let (min, max): (i64, i64) = args(op, a)?;
-                if min > max {
-                    return Err(format!("random.int: {min} is more than {max}"));
-                }
-                if let Lent::Bot(_, random) = &mut *self.lent.borrow_mut() {
-                    return to_json(random.int(min, max));
-                }
-                self.write(|d| Ok(to_json(d.random().int(min, max))))
-            }
-            "setActive" => {
-                let (seats,): (Vec<String>,) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.set_active(&seats)?)))
-            }
-            "active" => self.write(|d| Ok(to_json(d.active()))),
-            "result" => self.write(|d| Ok(to_json(d.result()))),
-            "perform" => self.write(|d| Ok(to_json(d.perform()?))),
-            "provisional" => self.write(|d| Ok(to_json(d.provisional()?))),
-            "log" => {
-                let (text, to): (String, Option<Vec<String>>) = args(op, a)?;
-                self.write(|d| {
-                    match to {
-                        Some(to) => d.log_to(text, &to)?,
-                        None => d.log(text)?,
-                    }
-                    Ok(Ok(Value::Null))
-                })
-            }
-            "end" => {
-                let (result,): (GameResult,) = args(op, a)?;
-                self.write(|d| Ok(to_json(d.end(result)?)))
-            }
-            "timer" => {
-                let (id, ms): (String, Option<f64>) = args(op, a)?;
-                let ms = match ms {
-                    Some(ms) if !(ms.is_finite() && ms >= 0.0) => {
-                        return Err(format!("timer {id:?}: {ms} isn't a number of milliseconds"));
-                    }
-                    // Whole milliseconds; a fraction rounds up so a timer never fires early.
-                    ms => ms.map(|ms| ms.ceil() as u64),
-                };
-                self.write(|d| Ok(to_json(d.timer(id, ms)?)))
-            }
-            "debug" => {
-                let (values,): (Vec<Value>,) = args(op, a)?;
-                self.debug.borrow_mut().push(values);
-                Ok(Value::Null)
-            }
-            _ => Err(format!("no such host call: {op}")),
-        }
-    }
-
-    fn read(
-        &self,
-        f: impl FnOnce(TableView<'_>) -> Result<Value, String>,
-    ) -> Result<Value, String> {
-        match &*self.lent.borrow() {
-            Lent::Draft(d) => f(d.table()),
-            Lent::View(v) | Lent::Bot(v, _) => f(v.view()),
-            Lent::Nothing => Err("the table can only be read during a hook".into()),
-        }
-    }
-
-    fn write(
-        &self,
-        f: impl FnOnce(&mut Draft) -> Result<Result<Value, String>, HookError>,
-    ) -> Result<Value, String> {
-        match &mut *self.lent.borrow_mut() {
-            Lent::Draft(d) => f(d).map_err(fault)?,
-            _ => Err("only setup and handle can change the game".into()),
-        }
-    }
-}
-
-/// What every hook reads, as the SDK's contexts have it.
-fn info_json(info: &Info<'_>) -> Value {
-    json!({
-        "seats": info.seats,
-        "players": info.players,
-        "options": info.options,
-        "match": {"game": info.game, "carry": info.carry, "history": info.history},
-        "now": info.now,
-    })
-}
-
-/// What the hooks that see one seat's view are called with.
-fn view_json(seat: Option<&str>, object: Option<ObjectId>, ctx: &ViewCtx<'_>) -> Value {
-    json!({
-        "info": info_json(&ctx.info),
-        "seat": seat,
-        "object": object,
-        "state": ctx.state,
-        "active": ctx.active,
-        "result": ctx.result,
-    })
-}
-
-/// A pack's rules, run in its own QuickJS runtime.
-pub struct ScriptRules {
-    host: Host,
-    has: Hooks,
-}
-
-impl ScriptRules {
     fn hook_ctx<T: DeserializeOwned>(
         &self,
         hook: &str,
@@ -469,18 +182,18 @@ impl ScriptRules {
     ) -> Result<T, HookError> {
         payload.insert("info".into(), info_json(&ctx.info));
         let out = ctx.lend(|draft| {
-            let (lent, out) = self.host.call(
+            let (lent, out) = self.call(
                 hook,
                 Value::Object(payload),
                 Lent::Draft(Box::new(draft)),
-                self.host.limits.hook,
+                self.limits.hook,
             );
             let Lent::Draft(draft) = lent else {
                 unreachable!("the host gives back what it was lent")
             };
             (*draft, out)
         });
-        self.host.flush_debug(&ctx.info);
+        self.shared.flush_debug(&ctx.info);
         out
     }
 
@@ -493,8 +206,8 @@ impl ScriptRules {
     ) -> Result<T, HookError> {
         let payload = view_json(seat, object, ctx);
         let lent = Lent::View(ctx.table.to_owned_view());
-        let (_, out) = self.host.call(hook, payload, lent, self.host.limits.view);
-        self.host.flush_debug(&ctx.info);
+        let (_, out) = self.call(hook, payload, lent, self.limits.view);
+        self.shared.flush_debug(&ctx.info);
         out
     }
 }
@@ -553,11 +266,11 @@ impl Rules for ScriptRules {
         }
         let payload = view_json(Some(seat), None, ctx);
         let lent = Lent::Bot(ctx.table.to_owned_view(), Box::new(random.clone()));
-        let (lent, out) = self.host.call("bot", payload, lent, self.host.limits.bot);
+        let (lent, out) = self.call("bot", payload, lent, self.limits.bot);
         if let Lent::Bot(_, used) = lent {
             *random = *used;
         }
-        self.host.flush_debug(&ctx.info);
+        self.shared.flush_debug(&ctx.info);
         out
     }
 }

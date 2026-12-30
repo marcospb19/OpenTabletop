@@ -1,6 +1,6 @@
 use opentabletop_engine::Manifest;
 use opentabletop_protocol::PackInfo;
-use opentabletop_script::{Limits, LoadError, Pack};
+use opentabletop_script::{Limits, LoadError, Program};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
@@ -11,7 +11,7 @@ use tracing::warn;
 /// A pack that loaded once, so it will again. Each room runs its own copy.
 #[derive(Debug)]
 pub struct PackSource {
-    pub source: Arc<str>,
+    pub program: Program,
     pub manifest: Arc<Manifest>,
     pub manifest_json: Arc<Value>,
     pub info: PackInfo,
@@ -110,9 +110,19 @@ impl Packs {
         sources: impl IntoIterator<Item = (&'a str, String, Option<&'a Path>)>,
         limits: Limits,
     ) -> Result<Packs, PacksError> {
+        let programs = sources
+            .into_iter()
+            .map(|(name, source, root)| (name, Program::Script(source.into()), root));
+        Packs::load_programs(programs, limits)
+    }
+
+    fn load_programs<'a>(
+        programs: impl IntoIterator<Item = (&'a str, Program, Option<&'a Path>)>,
+        limits: Limits,
+    ) -> Result<Packs, PacksError> {
         let mut packs = Packs::default();
-        for (name, source, root) in sources {
-            let pack = Pack::load(&source, limits).map_err(|error| PacksError::Load {
+        for (name, program, root) in programs {
+            let pack = program.start(limits).map_err(|error| PacksError::Load {
                 pack: name.to_owned(),
                 error,
             })?;
@@ -146,7 +156,7 @@ impl Packs {
                 ..info
             };
             let entry = PackSource {
-                source: source.into(),
+                program,
                 manifest: pack.manifest,
                 manifest_json: pack.manifest_json,
                 info,
@@ -221,24 +231,34 @@ impl Packs {
         Ok(urls)
     }
 
-    /// Every `.js` file in a folder; a pack's assets are in the folder named
-    /// like its bundle (`chess.js`, `chess/`).
+    /// Every `.js` and `.wasm` file in a folder; a pack's assets are in the
+    /// folder named like its file (`chess.js`, `chess/`).
     pub fn from_folder(folder: &Path, limits: Limits) -> Result<Packs, PacksError> {
         let mut files = Vec::new();
         for entry in std::fs::read_dir(folder).map_err(PacksError::Read)? {
             let path = entry.map_err(PacksError::Read)?.path();
-            if path.extension().is_some_and(|e| e == "js") {
-                let source = std::fs::read_to_string(&path).map_err(PacksError::Read)?;
-                files.push((path.display().to_string(), source, path.with_extension("")));
-            }
+            let name = path.display().to_string();
+            let program = match path.extension().and_then(|e| e.to_str()) {
+                Some("js") => {
+                    let source = std::fs::read_to_string(&path).map_err(PacksError::Read)?;
+                    Program::Script(source.into())
+                }
+                Some("wasm") => {
+                    let module = std::fs::read(&path).map_err(PacksError::Read)?;
+                    Program::compile(&module).map_err(|error| PacksError::Load {
+                        pack: name.clone(),
+                        error,
+                    })?
+                }
+                _ => continue,
+            };
+            files.push((name, program, path.with_extension("")));
         }
-        files.sort();
-        Packs::load_from(
-            files
-                .iter()
-                .map(|(n, s, root)| (n.as_str(), s.clone(), Some(root.as_path()))),
-            limits,
-        )
+        files.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+        let programs = files
+            .iter()
+            .map(|(name, program, root)| (name.as_str(), program.clone(), Some(root.as_path())));
+        Packs::load_programs(programs, limits)
     }
 
     /// A pack, by id.

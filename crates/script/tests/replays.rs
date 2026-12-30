@@ -4,6 +4,8 @@
 //! verdicts, hints, computer players' choices, state, turn, result, match, take-backs, status lines and
 //! panels; at the end, each viewer's objects (aliases included) and log.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::path::Path;
@@ -12,7 +14,7 @@ use std::time::{Duration, Instant};
 use opentabletop_engine::{
     Action, GameResult, Location, ObjectId, Panel, Room, RoomConfig, Rules, Seed, Verdict,
 };
-use opentabletop_script::{Limits, Pack};
+use opentabletop_script::{Limits, Program};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -85,7 +87,7 @@ struct Player {
     expected: Map<String, Value>,
     seats: Vec<String>,
     /// Time spent in each kind of call, to see where QuickJS is slow.
-    timings: BTreeMap<&'static str, (u32, Duration)>,
+    timings: Timings,
 }
 
 impl Player {
@@ -225,19 +227,30 @@ impl Player {
     }
 }
 
-fn play(path: &Path) -> BTreeMap<&'static str, (u32, Duration)> {
+fn read(path: &Path) -> (String, Replay) {
     let name = path.file_stem().unwrap().to_string_lossy().into_owned();
     let replay: Replay = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs");
-    let js = std::fs::read_to_string(dir.join(format!("{}.js", replay.pack))).unwrap();
+    (name, replay)
+}
 
+fn bundle(pack: &str) -> Program {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs");
+    let js = std::fs::read_to_string(dir.join(format!("{pack}.js"))).unwrap();
+    Program::Script(js.into())
+}
+
+type Timings = BTreeMap<&'static str, (u32, Duration)>;
+
+fn play(name: String, replay: Replay, program: &Program) -> Timings {
     // What's checked is what's played, not how fast: a busy machine isn't a failure.
     let limits = Limits {
         bot: Duration::from_secs(10),
         ..Limits::default()
     };
     let t = Instant::now();
-    let pack = Pack::load(&js, limits).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let pack = program
+        .start(limits)
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
     let load = t.elapsed();
     let rules = pack.rules.map(|r| Box::new(r) as Box<dyn Rules>);
     let config = RoomConfig {
@@ -293,11 +306,40 @@ fn every_replay_plays_the_same_on_the_engine() {
     paths.sort();
     assert!(!paths.is_empty(), "no replays: npm run fixtures");
     for path in paths {
-        for (what, (n, total)) in play(&path) {
-            println!(
-                "  {what:>8}: {n:>4} calls, {:>8.3} ms each",
-                total.as_secs_f64() * 1000.0 / f64::from(n)
-            );
-        }
+        let (name, replay) = read(&path);
+        let program = bundle(&replay.pack);
+        report(play(name, replay, &program));
+    }
+}
+
+/// The game in Rust is the same game, so its recordings are the same ones.
+fn plays_the_same_in_rust(game: &str, recordings: &[&str]) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/replays");
+    let program = Program::compile(&common::game(game)).unwrap();
+    for recording in recordings {
+        let (name, replay) = read(&dir.join(format!("{recording}.json")));
+        assert_eq!(replay.pack, game);
+        let choices = replay.steps.iter().filter(|s| s.bot.is_some()).count();
+        assert!(choices > 10, "the computer chose {choices} times");
+        report(play(format!("{name} in Rust"), replay, &program));
+    }
+}
+
+#[test]
+fn four_in_a_row_in_rust_plays_its_replay_the_same() {
+    plays_the_same_in_rust("four-in-a-row", &["four-in-a-row"]);
+}
+
+#[test]
+fn arcana_in_rust_plays_its_replays_the_same() {
+    plays_the_same_in_rust("arcana", &["arcana", "arcana-stacking"]);
+}
+
+fn report(timings: Timings) {
+    for (what, (n, total)) in timings {
+        println!(
+            "  {what:>8}: {n:>4} calls, {:>8.3} ms each",
+            total.as_secs_f64() * 1000.0 / f64::from(n)
+        );
     }
 }
