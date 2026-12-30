@@ -67,7 +67,8 @@ pub struct Drop<'a> {
     /// What's already there: it lands on these, and on the cloth.
     pub around: &'a [Placed],
     /// Kept level as it comes down (a prototype with `physics: false`): it
-    /// can't tip over, and lies flat on the highest thing under it.
+    /// can't tip over, and lies flat on the highest thing under it. What only
+    /// touches its side isn't under it.
     pub level: bool,
 }
 
@@ -75,6 +76,9 @@ pub struct Drop<'a> {
 const LONGEST_MS: u32 = 3000;
 /// How far above whatever is under it a drop starts.
 const ABOVE: f32 = 0.3;
+/// How much narrower than it is something level comes down, on each side: put down
+/// right beside another, it would catch on that one's edge and stay on top of it.
+const CLEAR: f32 = 0.05;
 
 /// Where a dropped object comes to rest.
 pub fn settle(drop: &Drop) -> Pose {
@@ -118,10 +122,16 @@ pub fn settle(drop: &Drop) -> Pose {
     if drop.level {
         body = body.lock_rotations();
     }
+    let falling = match drop.shape {
+        Shape::Block([w, h, d]) if drop.level => {
+            Shape::Block([w - 2.0 * CLEAR, h, d - 2.0 * CLEAR])
+        }
+        shape => shape,
+    };
     // Light, grippy and hardly bouncy: things are put down, not thrown.
     let (handle, _) = world.insert(
         body,
-        drop.shape
+        falling
             .collider()
             .density(800.0)
             .friction(0.7)

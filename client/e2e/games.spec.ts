@@ -418,6 +418,21 @@ test("Fireworks: hands face outward, clue spends a token, next player plays a ca
     .not.toBe(`hand-${secondSeat}`);
 });
 
+test("Fireworks: if there are three misfires then everyone has lost", async ({ table }) => {
+  test.slow();
+  const players = await table.sitDown("Fireworks");
+  const lost = (p: Player) => p.page.getByRole("heading", { name: "You lost" });
+  // Cards played blindly: most don't fit.
+  while ((await lost(players[0]!).count()) === 0) {
+    const player = await whoseTurn(players);
+    const [card] = inZone(await player.things(), `hand-${(await player.probe()).viewer}`);
+    const play = (await player.markersFor(card!.id)).find((m) => "zone" in m.location && m.location.zone === "play");
+    await player.clickMarker(play!);
+    await expect.poll(async () => (await lost(player).count()) > 0 || !(await player.myTurn())).toBe(true);
+  }
+  for (const player of players) await expect(lost(player)).toBeVisible();
+});
+
 test("Fireworks: on a phone, a clue can be given without opening the drawer", async ({ table }) => {
   const players = await table.sitDown("Fireworks", 3, { phone: true });
   const first = await whoseTurn(players);

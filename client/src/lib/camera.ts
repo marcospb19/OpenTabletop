@@ -51,7 +51,7 @@ export function framing(layout: Layout, side: number, aspect: number, screen: Sc
   const [dx, dz] = toward(side);
   // With hands, back far enough to see one's own and everyone else's.
   const hands = Object.values(layout.manifest.zones).some((z) => z.kind === "hand");
-  const r = hands ? layout.handDistance : layout.reach * 0.85;
+  const r = hands ? layout.handDistance(side) : layout.reach * 0.85;
   // A phone upright sees little across, so it looks from farther and more from
   // above; on its side, it backs off a little. A window backs off just enough to
   // see as much across as a roomy one.

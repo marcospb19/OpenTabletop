@@ -36,7 +36,7 @@ export class Lamps {
   readonly #reach: number;
 
   constructor(scene: THREE.Scene, layout: Layout) {
-    this.#reach = layout.handDistance + 15;
+    this.#reach = layout.reach + layout.card[1] / 2 + 18;
     const lamp = this.#lamp;
     const r = this.#reach;
     // As bright near it as far from it, or a small table would be lit unlike a large one.
@@ -75,7 +75,9 @@ export class Lamps {
   }
 
   dispose() {
-    this.#lamp.dispose();
-    this.#shoulder.dispose();
+    for (const light of [this.#lamp, this.#shoulder]) {
+      light.removeFromParent();
+      light.dispose();
+    }
   }
 }

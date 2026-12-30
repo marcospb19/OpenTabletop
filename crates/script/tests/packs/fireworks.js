@@ -88,6 +88,7 @@ var pack = (() => {
       { id: "p5", name: "Player 5", color: "#8b4fa8", side: 288 }
     ],
     minPlayers: 2,
+    together: true,
     assets: {
       faces: { kind: "cardSheet", path: "cards.svg", cols: 5, rows: 5, back: "back" },
       back: { kind: "image", path: "back.svg" },

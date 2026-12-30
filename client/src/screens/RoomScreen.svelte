@@ -282,10 +282,10 @@
     {#if result && room.stage === "finished" && !showLobby}
       <div class="result paper">
         <div class="medal">
-          {result.winners.length ? "★" : "="}
+          {result.winners.length ? "★" : room.manifest?.together ? "✕" : "="}
         </div>
         <div>
-          <h2>{result.winners.length ? (iWon ? "You won!" : `${winners} won`) : "A draw"}</h2>
+          <h2>{result.winners.length ? (iWon ? "You won!" : `${winners} won`) : room.manifest?.together ? (view?.seat ? "You lost" : "They lost") : "A draw"}</h2>
           <p class="muted">{result.reason}</p>
         </div>
         {#if room.isHost}

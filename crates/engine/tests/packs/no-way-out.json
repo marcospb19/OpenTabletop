@@ -1,0 +1,554 @@
+{
+  "id": "org.tabletop.no-way-out",
+  "name": "No Way Out",
+  "about": "Plays like Bandido, a game by Martin Nedergaard Andersen.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#c0392b",
+      "side": 0
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#2c6fbb",
+      "side": 180
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#2a9d5c",
+      "side": 90
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#c98a1a",
+      "side": 270
+    }
+  ],
+  "minPlayers": 1,
+  "together": true,
+  "table": {
+    "size": [
+      200,
+      200
+    ],
+    "close": true
+  },
+  "options": {
+    "exits": {
+      "label": "Ways out of the den",
+      "choices": [
+        5,
+        6
+      ],
+      "default": 5
+    }
+  },
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "cards": {
+      "kind": "cardSheet",
+      "path": "cards.svg",
+      "cols": 4,
+      "rows": 9,
+      "count": 33,
+      "back": "back"
+    },
+    "back": {
+      "kind": "image",
+      "path": "back.svg"
+    }
+  },
+  "prototypes": {
+    "start-5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 0
+      },
+      "physics": false,
+      "freehand": 90,
+      "fixed": true
+    },
+    "start-6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 1
+      },
+      "physics": false,
+      "freehand": 90,
+      "fixed": true
+    },
+    "tunnel-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 2
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 3
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 4
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 5
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 6
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 7
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 8
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-8": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 9
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-9": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 10
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-10": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 11
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-11": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 12
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-12": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 13
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-13": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 14
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-14": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 15
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-15": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 16
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-16": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 17
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-17": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 18
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-18": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 19
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-19": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 20
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-20": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 21
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-21": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 22
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-22": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 23
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-23": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 24
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "tunnel-24": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 25
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 26
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 27
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 28
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 29
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 30
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 31
+      },
+      "physics": false,
+      "freehand": 90
+    },
+    "guard-7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          8,
+          4
+        ],
+        "thickness": 0.3,
+        "sheet": "cards",
+        "index": 32
+      },
+      "physics": false,
+      "freehand": 90
+    }
+  },
+  "zones": {
+    "hand-p1": {
+      "kind": "hand",
+      "owner": "p1"
+    },
+    "hand-p2": {
+      "kind": "hand",
+      "owner": "p2"
+    },
+    "hand-p3": {
+      "kind": "hand",
+      "owner": "p3"
+    },
+    "hand-p4": {
+      "kind": "hand",
+      "owner": "p4"
+    }
+  }
+}

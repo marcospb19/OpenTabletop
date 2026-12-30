@@ -82,6 +82,8 @@ export const scenarios: Scenario[] = [
   { name: "double-meaning", pack: "double-meaning", seed: 1, steps: 200 },
   { name: "double-meaning-four", pack: "double-meaning", seed: 2, seats: ["red-clue", "blue-clue", "red-1", "blue-1"], steps: 150 },
   { name: "fireworks", pack: "fireworks", seed: 4, seats: ["p1", "p2"], steps: 200 },
+  { name: "no-way-out", pack: "no-way-out", seed: 3, seats: ["p1"], steps: 200 },
+  { name: "no-way-out-four", pack: "no-way-out", seed: 5, options: { exits: 6 }, steps: 250 },
   { name: "fireworks-four", pack: "fireworks", seed: 9, seats: ["p1", "p2", "p3", "p4"], steps: 200 },
 ];
 

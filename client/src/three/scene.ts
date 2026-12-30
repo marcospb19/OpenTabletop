@@ -150,7 +150,7 @@ export class TableScene {
   readonly #things = new THREE.Group();
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
-  readonly #lamps: Lamps;
+  #lamps: Lamps;
   readonly #contacts = new Contacts();
   readonly #unsurround: () => void;
   readonly #ray = new THREE.Raycaster();
@@ -307,10 +307,18 @@ export class TableScene {
     this.#wake();
   }
 
-  /** Where the camera belongs for a seat: close to the zone it has for that, or behind it. */
+  /** Moves what's round the table to where its players sit now: their names and the lamps. */
+  #sitAgain() {
+    this.#art.sit();
+    this.#lamps.dispose();
+    this.#lamps = new Lamps(this.#scene, this.#layout);
+    this.#lamps.shineFor(this.#layout.seatSide(this.#viewer ?? null));
+  }
+
+  /** Where the camera belongs for a seat: close to what it has for that, or behind it. */
   #framing(seat: string | null) {
     const side = this.#layout.seatSide(seat);
-    const focus = this.#close ? focusOf(this.#manifest, seat) : undefined;
+    const focus = (this.#close ? focusOf(this.#manifest, seat) : undefined) ?? this.#layout.inSight(side);
     const aspect = this.#camera.aspect || 1;
     return focus ? closeUp(this.#layout, focus, side, aspect, this.#screen, this.#covered()) : framing(this.#layout, side, aspect, this.#screen);
   }
@@ -412,10 +420,12 @@ export class TableScene {
     const news = this.#last?.[0] !== objects || this.#last[1] !== viewer || this.#last[4] !== canAct || this.#last[6] !== rules;
     this.#last = [objects, viewer, rolling, poses, canAct, now, rules];
     this.#wake();
+    const moved = this.#layout.sit(objects);
+    if (moved) this.#sitAgain();
     if (viewer !== this.#viewer) {
       this.#viewer = viewer;
       this.#look(viewer);
-    }
+    } else if (moved && viewer !== undefined && !this.#lookedAround()) this.#glideTo(this.#framing(viewer));
     this.#rolling = new Set(rolling.flatMap((r) => r.dice));
     this.#poses = poses;
     this.#canAct = canAct;
@@ -428,7 +438,7 @@ export class TableScene {
       shown,
     );
     const gone = new Map(this.#items);
-    const moved: { item: Item; was: Location }[] = [];
+    const went: { item: Item; was: Location }[] = [];
     for (const object of shown) gone.delete(object.id);
     for (const object of shown) {
       const target = spots.get(object.id)!;
@@ -456,7 +466,7 @@ export class TableScene {
       if (sameLocation(was, object.location)) continue;
       this.#falls.stop(object.id);
       this.#walks.stop(object.id);
-      moved.push({ item, was });
+      went.push({ item, was });
       const mouth = this.#fallsIn(was, object.location);
       if (mouth) {
         item.held = null;
@@ -464,7 +474,7 @@ export class TableScene {
         this.#falls.start(object.id, item.root, mouth, end);
       }
     }
-    this.#walk(moved);
+    this.#walk(went);
     for (const [alias, item] of gone) {
       this.#falls.stop(alias);
       this.#walks.stop(alias);
@@ -1203,7 +1213,14 @@ export class TableScene {
   #where(hints: readonly Location[], item: Item, at: readonly [number, number]): Location {
     const mine = [...this.#items.values()].filter((i) => this.#ownHand(i.object.location)).length;
     const under = this.#layout.locate(...at, this.#viewer ?? null, mine);
+    if ("free" in under && this.#freehand(item.object.id)) return { ...under, turn: this.#heldTurn };
     return dropOn(hints, at, item.object.location, under, this.#layout, (l) => this.#count(l), this.#lookOf(item.object));
+  }
+
+  /** How far something that goes down just where it's let go turns at a time, if it's such a thing. */
+  #freehand(alias: string | null): number | undefined {
+    const proto = alias && this.#items.get(alias)?.object.proto;
+    return proto ? this.#manifest.prototypes[proto]?.freehand : undefined;
   }
 
   #ownHand(location: Location) {
@@ -1341,7 +1358,7 @@ export class TableScene {
       if (this.#dropper.pointer !== null) this.#endAim();
     }
     // Q and E turn what's being carried.
-    const turn = this.#gestures.dragging ? turned(this.#heldTurn, e.key) : null;
+    const turn = this.#gestures.dragging ? turned(this.#heldTurn, e.key, this.#freehand(this.#gestures.pressed)) : null;
     if (turn !== null) {
       this.#heldTurn = turn;
       return;

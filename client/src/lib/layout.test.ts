@@ -396,3 +396,52 @@ test("things sharing a cell stand side by side in it, clear of each other, and a
   // A drop just outside the grid isn't on it.
   assert.ok("free" in shared.locate(cx, cz + 4, null, 0));
 });
+
+test("a table people sit close at: they move back as what lies loose on it spreads, and no further than its edge", () => {
+  const dug = (table: object) =>
+    new Layout({
+      seats: [{ id: "me", name: "Me", color: "#fff", side: 0 }],
+      assets: {},
+      table,
+      prototypes: { card: { appearance: { shape: "card", size: [8, 4], sheet: "s", index: 0 } } },
+      zones: { hand: { kind: "hand", owner: "me" } },
+    } as unknown as Manifest);
+  const card = (location: Location) => ({ id: "a", proto: "card", owner: null, state: null, value: null, faceUp: true, location }) as unknown as ClientObject;
+  const layout = dug({ size: [200, 200], close: true });
+  const { reach: start, cloth } = layout;
+  assert.equal(start, 17);
+  assert.equal(layout.handDistance(0), 22);
+  layout.sit([card({ free: [0, 0, 0], turn: 0 }), card({ zone: "hand", index: 0 })]);
+  assert.equal(layout.handDistance(0), 22, "there's room for that");
+  // Its far edge, and as much again as it's deep.
+  assert.equal(layout.sit([card({ free: [30, 0, 0], turn: 0 })]), true);
+  near(layout.reach, 30 + 4 + 4);
+  assert.equal(layout.sit([card({ free: [30, 0, 0], turn: 180 })]), false, "turned round, it's no wider");
+  // Only who sits there is any farther.
+  near(layout.handDistance(270), 38 + 5);
+  near(layout.handDistance(0), 22);
+  near(layout.handDistance(90), 22);
+  layout.sit([card({ free: [0, 0, 30], turn: 90 })]);
+  near(layout.reach, 30 + 4 + 4);
+  near(layout.place([card({ zone: "hand", index: 0 })], "me").get("a")!.z, 38 + 5);
+  // What there is to see from a side: all that lies loose, and the hands on this side and the other.
+  for (const side of [0, 90, 180, 270]) {
+    const { at, size } = layout.inSight(side)!;
+    const holds = (x: number, z: number) => Math.abs(x - at[0]) < size[0] / 2 && Math.abs(z - at[1]) < size[1] / 2;
+    assert.ok(holds(0, 34) && holds(...toward(side).map((n) => n * layout.handDistance(side)) as [number, number]), `from ${side}`);
+    assert.ok(!holds(...toward(side + 90).map((n) => n * 60) as [number, number]));
+  }
+  // The cloth stays as it is.
+  near(layout.cloth, cloth);
+  layout.sit([card({ free: [900, 0, 0], turn: 0 })]);
+  near(layout.reach, 102);
+  // And a new game starts close again.
+  assert.equal(layout.sit([]), true);
+  near(layout.reach, start);
+
+  const usual = dug({ size: [200, 200] });
+  near(usual.reach, 102);
+  assert.equal(usual.sit([card({ free: [0, 0, 0] })]), false);
+  near(usual.cloth, usual.edge);
+  assert.equal(usual.inSight(0), undefined);
+});

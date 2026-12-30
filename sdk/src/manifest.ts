@@ -26,7 +26,18 @@ export interface Manifest {
   readonly seats: readonly SeatDef[];
   /** Fewest seated players to start. Defaults to every seat. */
   readonly minPlayers?: number;
-  readonly table?: { readonly size: Vec2; readonly surface?: string };
+  /** Everyone's on one side: they win together, and when nobody has won, they've lost. Without it, that's a draw. */
+  readonly together?: boolean;
+  readonly table?: {
+    readonly size: Vec2;
+    readonly surface?: string;
+    /**
+     * For a game that starts small and spreads: everyone sits as near the middle as what's
+     * lying loose leaves room for, and further back as that spreads, their hands and
+     * cameras with them. Without it, they sit at the edge of `size` from the start.
+     */
+    readonly close?: boolean;
+  };
   /** Paths are relative to the pack root and are served content-hashed. */
   readonly assets: Readonly<Record<string, Asset>>;
   /** Kinds of object. Instances are spawned from these. */
@@ -151,6 +162,12 @@ export interface Prototype {
    * its player having to click the marked place too. A die with nowhere to go is thrown.
    */
   readonly quick?: boolean;
+  /**
+   * It goes down just where it's let go, turned as it's held (its move's `to` says both),
+   * for the rules to say how it comes to lie: marked places show where it could go, but
+   * don't draw it to them. Q and E turn it by this many degrees while it's carried.
+   */
+  readonly freehand?: number;
   /** Objects are dealt with physics by default; false keeps it kinematic. */
   readonly physics?: boolean;
 }

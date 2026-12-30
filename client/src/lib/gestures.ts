@@ -139,9 +139,9 @@ export class Gestures {
 }
 
 /** Q and E turn what's carried a step either way; other keys, null. */
-export function turned(turn: number, key: string): number | null {
+export function turned(turn: number, key: string, by = TURN_STEP): number | null {
   const k = key.toLowerCase();
   if (k !== "q" && k !== "e") return null;
-  const step = k === "e" ? TURN_STEP : -TURN_STEP;
+  const step = k === "e" ? by : -by;
   return (((turn + step) % 360) + 360) % 360;
 }

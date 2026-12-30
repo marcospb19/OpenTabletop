@@ -117,4 +117,5 @@ test("Q and E turn a step either way, round the circle", () => {
   assert.equal(turned(0, "Q"), 345);
   assert.equal(turned(350, "E"), 5);
   assert.equal(turned(90, "x"), null);
+  assert.equal(turned(270, "e", 90), 0);
 });

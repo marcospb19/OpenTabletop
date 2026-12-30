@@ -20,6 +20,7 @@ import hex from "../games/hex/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
 import looseLetters from "../games/loose-letters/game.ts";
 import ludo from "../games/ludo/game.ts";
+import noWayOut from "../games/no-way-out/game.ts";
 
 export const packs = {
   arcana,
@@ -39,6 +40,7 @@ export const packs = {
   hexbugs,
   "loose-letters": looseLetters,
   ludo,
+  "no-way-out": noWayOut,
 };
 
 export type PackName = keyof typeof packs;

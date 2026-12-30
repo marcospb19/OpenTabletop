@@ -166,11 +166,28 @@ export function thickness(a: Appearance): number {
 /** How high an object's origin is above what it lies on: a board's is its underside, others' their middle. */
 const originHeight = (a: Appearance) => (a.shape === "board" ? 0 : thickness(a) / 2);
 
+/** How far something of this size goes along x and z, turned so. */
+function extent([w, d]: Vec2, degrees: number): Vec2 {
+  const [cos, sin] = turn([1, 0], degrees).map(Math.abs) as [number, number];
+  return [w * cos + d * sin, w * sin + d * cos];
+}
+
+/** The least and the most of something, along x and z. */
+interface Spread {
+  low: [number, number];
+  high: [number, number];
+}
+
 /** The pack's table, laid out: zones by name and the size of everything. */
 export class Layout {
   readonly manifest: Manifest;
-  /** Half the width of what's on the table, hands excluded. */
-  readonly reach: number;
+  /** Half the width of what's on the table, hands excluded: on a table people sit close at, as it is now. */
+  reach: number;
+  /** From where to where what lies loose goes, and some room around it, on such a table. */
+  #spread: Spread = { low: [0, 0], high: [0, 0] };
+  /** The most of it there's room for, and the least. */
+  readonly #most: number;
+  readonly #least: number;
   /** A card's size, for hands and pile outlines. */
   readonly card: Vec2;
   /** Boards' tops, for what sits on them. */
@@ -187,7 +204,7 @@ export class Layout {
     this.#tiles = hidden.shape === "card" && !!hidden.thickness;
     const tiles = Object.values(manifest.prototypes).map((p) => (p.appearance.shape === "token" ? p.appearance.height : 0));
     this.#tile = Math.max(1, ...tiles);
-    let reach = 20;
+    let reach = manifest.table?.close ? 15 : 20;
     const grow = (x: number, z: number, w: number, d: number) => {
       reach = Math.max(reach, Math.abs(x) + w / 2, Math.abs(z) + d / 2);
     };
@@ -206,8 +223,59 @@ export class Layout {
         grow(x, z, a.size[0], d);
       }
     }
-    if (manifest.table) reach = Math.max(reach, manifest.table.size[0] / 2, manifest.table.size[1] / 2);
-    this.reach = reach + 2;
+    const most = manifest.table ? Math.max(reach, manifest.table.size[0] / 2, manifest.table.size[1] / 2) : reach;
+    this.#most = most + 2;
+    this.#least = (manifest.table?.close ? reach : most) + 2;
+    this.reach = this.#least;
+  }
+
+  /**
+   * On a table people sit close at, moves each of them to where what's lying loose leaves
+   * them room, and as much before them as its narrow side. Whether it goes elsewhere now.
+   */
+  sit(objects: readonly ClientObject[]): boolean {
+    if (!this.manifest.table?.close) return false;
+    const spread: Spread = { low: [0, 0], high: [0, 0] };
+    for (const o of objects) {
+      if (!("free" in o.location)) continue;
+      const { free: [x, , z], turn: degrees = 0 } = o.location;
+      const size = footprint(appearanceOf(this.manifest, o) ?? hiddenAppearance(this.manifest));
+      const half = extent(size, degrees).map((along) => along / 2 + Math.min(...size));
+      for (const i of [0, 1] as const) {
+        const middle = i ? z : x;
+        spread.low[i] = Math.max(-this.#most, Math.min(spread.low[i], middle - half[i]!));
+        spread.high[i] = Math.min(this.#most, Math.max(spread.high[i], middle + half[i]!));
+      }
+    }
+    const { low, high } = this.#spread;
+    // Turning leaves tiny differences, which are no reason to move.
+    if ([0, 1].every((i) => Math.abs(low[i]! - spread.low[i]!) < 0.01 && Math.abs(high[i]! - spread.high[i]!) < 0.01)) return false;
+    this.#spread = spread;
+    this.reach = Math.max(this.#least, ...spread.high, ...spread.low.map((n) => -n));
+    return true;
+  }
+
+  /** How far what's on the table goes toward a side. */
+  #reachTo(side: number): number {
+    if (!this.manifest.table?.close) return this.reach;
+    const { low, high } = this.#spread;
+    const [x, z] = toward(side);
+    return Math.max(this.#least, Math.max(low[0] * x, high[0] * x) + Math.max(low[1] * z, high[1] * z));
+  }
+
+  /**
+   * On a table people sit close at, the part of it to look at from a side: everything lying
+   * loose, that side's hand and name, and the hand across from it.
+   */
+  inSight(side: number): { at: Vec2; size: Vec2 } | undefined {
+    if (!this.manifest.table?.close) return undefined;
+    const { low, high } = this.#spread;
+    const corners = ([low, high, [low[0], high[1]], [high[0], low[1]]] as const).map((c) => turn(c, -side)[0]);
+    // A hand is no wider than this.
+    const hand = this.#least * 0.8;
+    const [left, right] = [Math.min(-hand, ...corners), Math.max(hand, ...corners)];
+    const [far, near] = [-this.handDistance(side + 180) - this.card[1] / 2, this.nameDistance(side) + 1.5];
+    return { at: turn([(left + right) / 2, (far + near) / 2], side), size: extent([right - left, near - far], side) };
   }
 
   zone(id: string): Zone | undefined {
@@ -236,14 +304,24 @@ export class Layout {
     }
   }
 
-  /** How far from the centre hands are. */
-  get handDistance(): number {
-    return this.reach + this.card[1] / 2 + 3;
+  /** How far from the middle the hand on a side is. */
+  handDistance(side: number): number {
+    return this.#reachTo(side) + this.card[1] / 2 + 3;
   }
 
-  /** How far the cloth goes from the middle of the table to each side. */
+  /** And the name of who sits there. */
+  nameDistance(side: number): number {
+    return this.handDistance(side) + this.card[1] * 0.75 + 1;
+  }
+
+  /** How far what's on the table goes from its middle to each side at most, hands and all. */
   get edge(): number {
-    return this.handDistance + this.card[1] + 6;
+    return this.reach + this.card[1] * 1.5 + 9;
+  }
+
+  /** How far the cloth goes: on a table people sit close at, further than they do. */
+  get cloth(): number {
+    return this.edge + this.#most - this.reach;
   }
 
   /** The height of the table at a point: a board's top, or 0. */
@@ -470,7 +548,7 @@ export class Layout {
     const gap = Math.min(w * spread, room / Math.max(count, 1));
     const offset = (index - (count - 1) / 2) * gap;
     const tilt = outward ? 1.05 : mine ? 1.05 : 0.5;
-    const [x, z] = turn([offset, this.handDistance], side);
+    const [x, z] = turn([offset, this.handDistance(side)], side);
     return {
       x,
       // Leaning cards stand on their bottom edge; each a little above the last,
@@ -516,7 +594,8 @@ export class Layout {
       case "area":
         return [zone.at[0], this.floor(zone.at[0], zone.at[1]), zone.at[1]];
       case "hand": {
-        const [x, z] = turn([0, this.handDistance], this.seatSide(zone.owner));
+        const side = this.seatSide(zone.owner);
+        const [x, z] = turn([0, this.handDistance(side)], side);
         return [x, 0, z];
       }
       case "grid":
@@ -558,7 +637,7 @@ export class Layout {
       if (zone.kind !== "hand" || zone.owner !== viewer) continue;
       const side = this.seatSide(zone.owner);
       const [lx, lz] = turn([x, z], -side);
-      if (lz > this.handDistance - this.card[1] * 0.8) {
+      if (lz > this.handDistance(side) - this.card[1] * 0.8) {
         const [w] = this.card;
         const gap = Math.min(w * (this.#tiles ? 1.1 : zone.visibility === "others" ? 1.05 : 0.8), (this.reach * 1.6) / Math.max(handCount, 1));
         const index = Math.round(lx / gap + (handCount - 1) / 2);

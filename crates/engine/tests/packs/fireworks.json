@@ -37,6 +37,7 @@
     }
   ],
   "minPlayers": 2,
+  "together": true,
   "assets": {
     "faces": {
       "kind": "cardSheet",

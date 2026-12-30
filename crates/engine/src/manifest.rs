@@ -20,6 +20,9 @@ pub struct Manifest {
     pub seats: Vec<SeatDef>,
     #[serde(default)]
     pub min_players: Option<u32>,
+    /// Whether nobody winning means everyone has lost; only the client cares.
+    #[serde(default)]
+    pub together: bool,
     #[serde(default)]
     pub table: Option<TableDef>,
     pub assets: IndexMap<String, Asset>,
@@ -59,6 +62,9 @@ pub struct TableDef {
     pub size: [f64; 2],
     #[serde(default)]
     pub surface: Option<String>,
+    /// Everyone sits as near the middle as what's on it lets them; only the client cares.
+    #[serde(default)]
+    pub close: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -142,6 +148,10 @@ pub struct Prototype {
     /// client cares.
     #[serde(default)]
     pub quick: bool,
+    /// Goes down where it's let go, not on the nearest mark, and is turned by this many
+    /// degrees at a time; only the client cares.
+    #[serde(default)]
+    pub freehand: Option<f64>,
     #[serde(default)]
     pub physics: Option<bool>,
 }

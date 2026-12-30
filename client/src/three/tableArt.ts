@@ -12,6 +12,8 @@ export interface TableArt {
   labels: THREE.Object3D[];
   /** Everything marked on the cloth: names (these and the seats') and the outlines of piles and areas. */
   marks: THREE.Object3D[];
+  /** Puts the seats' names where their players sit now. */
+  sit(): void;
   /** Grids' own squares and points, with the image of the board they lie on: hidden once that shows. */
   ownCells: { cells: THREE.Object3D; art: string }[];
   /** Frees the cloth, whose textures are large. */
@@ -21,11 +23,11 @@ export interface TableArt {
 /** The cloth, and every zone drawn on it. */
 export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   const manifest = layout.manifest;
-  const size = layout.edge * 2;
+  const size = layout.cloth * 2;
   const cloth = felt(size);
   // Lit from the side, its fuzz glows more than it does lit from behind the viewer.
   cloth.sheenColor.set("#2c4a3a");
-  const art: TableArt = { labels: [], marks: [], ownCells: [], dispose: () => cloth.dispose() };
+  const art: TableArt = { labels: [], marks: [], ownCells: [], sit: () => {}, dispose: () => cloth.dispose() };
   const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);
   table.position.y = -1;
   table.receiveShadow = true;
@@ -180,18 +182,24 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   // Each seat's name at its edge, in its colour; seats sharing an edge side by side.
   // With all of them at one edge, it would tell nobody where anyone sits.
   const around = new Set(manifest.seats.map((s) => s.side)).size > 1 || manifest.seats.length === 1;
-  for (const seat of around ? manifest.seats : []) {
+  const seats = (around ? manifest.seats : []).map((seat) => {
     const beside = manifest.seats.filter((s) => s.side === seat.side);
     const along = (beside.indexOf(seat) - (beside.length - 1) / 2) * 14;
-    const [x, z] = turn([along, layout.handDistance + layout.card[1] * 0.75 + 1], seat.side);
+    const spot = () => turn([along, layout.nameDistance(seat.side)], seat.side);
     const { texture, aspect } = label(seat.name, seat.color);
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(2.4 * aspect, 2.4),
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
     );
     mesh.rotation.x = -Math.PI / 2;
-    art.marks.push(place(mesh, x, z, seat.side, 0.03));
-  }
+    const mark = place(mesh, ...spot(), seat.side, 0.03);
+    art.marks.push(mark);
+    return () => {
+      const [x, z] = spot();
+      mark.position.set(x, mark.position.y, z);
+    };
+  });
+  art.sit = () => seats.forEach((sit) => sit());
   return art;
 }
 

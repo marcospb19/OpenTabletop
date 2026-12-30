@@ -9,6 +9,8 @@
 // boards; a board's image is its top face, with the top of the image toward
 // -Z (the far side from the seat at side 0).
 
+import { noWayOutArt } from "../games/no-way-out/art.ts";
+
 // ---------------------------------------------------------------- cards
 
 const RED = "#bf2530";
@@ -1164,6 +1166,7 @@ export function art(): Record<string, Record<string, string>> {
     "borrowed-words": borrowedWordsArt(),
     "double-meaning": doubleMeaningArt(),
     "loose-letters": looseLettersArt(),
+    "no-way-out": noWayOutArt(),
     fireworks: fireworksArt(),
     ludo: ludoArt(),
     "five-dice": { "felt.svg": diceFelt() },

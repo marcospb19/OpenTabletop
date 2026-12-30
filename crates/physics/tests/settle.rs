@@ -109,3 +109,57 @@ fn the_same_drop_lands_the_same_way() {
     let a = drop(PIECE, [20.5, 1.0], 30.0, &around);
     assert_eq!(a, drop(PIECE, [20.5, 1.0], 30.0, &around));
 }
+
+#[test]
+fn level_things_put_down_edge_to_edge_lie_side_by_side() {
+    // Cards twice as long as they're wide, as on squares of 4 cm, each way round.
+    let shape = Shape::Block([8.0, 0.3, 4.0]);
+    let flat = |at: [f32; 2], turn: f32, around: &[Placed]| {
+        settle(&Drop {
+            shape,
+            at,
+            turn,
+            around,
+            level: true,
+        })
+    };
+    let mut raised = Vec::new();
+    // Far from the middle of the table, too, where numbers are coarser.
+    for (x, z) in [(0.0, 0.0), (36.0, -28.0), (-52.0, 44.0), (4.0, 92.0)] {
+        for under in [0.0, 90.0, 180.0, 270.0] {
+            let first = Placed {
+                shape,
+                pose: flat([x, z], under, &[]),
+            };
+            for turn in [0.0, 90.0, 180.0, 270.0] {
+                let half = |turn: f32| {
+                    if turn % 180.0 == 0.0 {
+                        [4.0, 2.0]
+                    } else {
+                        [2.0, 4.0]
+                    }
+                };
+                let ([aw, ad], [bw, bd]) = (half(under), half(turn));
+                // To its right, to its left, below it and above it; and as far along as squares allow.
+                for at in [
+                    [x + aw + bw, z + ad - bd],
+                    [x - aw - bw, z + bd - ad],
+                    [x + aw - bw, z + ad + bd],
+                    [x + bw - aw, z - ad - bd],
+                ] {
+                    let pose = flat(at, turn, &[first]);
+                    let off = (pose[0] - at[0]).abs().max((pose[2] - at[1]).abs());
+                    if (pose[1] - 0.15).abs() > 0.01 || off > 0.01 {
+                        raised.push((x, z, under, turn, at, pose));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        raised.is_empty(),
+        "{} of 256 not beside it: {:?}",
+        raised.len(),
+        &raised[..raised.len().min(4)]
+    );
+}
