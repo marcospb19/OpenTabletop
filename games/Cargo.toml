@@ -5,7 +5,12 @@
 
 [workspace]
 resolver = "3"
-members = ["*/rust"]
+members = [
+  "checkers",
+  "four-in-a-row",
+  # Those still in TypeScript too.
+  "*/rust",
+]
 
 [workspace.package]
 edition = "2024"

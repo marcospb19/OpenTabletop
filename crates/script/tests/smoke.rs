@@ -5,10 +5,9 @@ use std::time::Instant;
 use opentabletop_engine::{Action, Cell, Filter, Location, Room, RoomConfig, Rules, Verdict};
 use opentabletop_script::{Limits, Pack};
 
-const PACKS: [(&str, &str); 14] = [
+const PACKS: [(&str, &str); 13] = [
     ("arcana", include_str!("packs/arcana.js")),
     ("backgammon", include_str!("packs/backgammon.js")),
-    ("checkers", include_str!("packs/checkers.js")),
     ("chess", include_str!("packs/chess.js")),
     ("crazy-eights", include_str!("packs/crazy-eights.js")),
     ("dominoes", include_str!("packs/dominoes.js")),

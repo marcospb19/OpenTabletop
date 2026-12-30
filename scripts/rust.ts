@@ -1,4 +1,5 @@
-// The packs written in Rust, in games/<name>/rust. To compile them takes Rust, and
+// The packs written in Rust: in games/<name>, or in games/<name>/rust while there's
+// a TypeScript version too. To compile them takes Rust, and
 //   rustup target add wasm32-unknown-unknown
 
 import { execFileSync } from "node:child_process";
@@ -8,7 +9,8 @@ import { wasmGame } from "../sdk/testing/wasm.ts";
 
 const games = new URL("../games/", import.meta.url);
 
-export const rustNames = readdirSync(games).filter((name) => existsSync(new URL(`${name}/rust/Cargo.toml`, games)));
+/** Those there are in both. */
+export const inBoth = readdirSync(games).filter((name) => existsSync(new URL(`${name}/rust/Cargo.toml`, games)));
 
 /** A pack as the server loads it, compiled anew if it has changed. */
 export function compiled(name: string) {

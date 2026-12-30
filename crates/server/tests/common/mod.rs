@@ -32,7 +32,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 14] = [
+pub const PACKS: [(&str, &str); 13] = [
     (
         "arcana",
         include_str!("../../../script/tests/packs/arcana.js"),
@@ -40,10 +40,6 @@ pub const PACKS: [(&str, &str); 14] = [
     (
         "backgammon",
         include_str!("../../../script/tests/packs/backgammon.js"),
-    ),
-    (
-        "checkers",
-        include_str!("../../../script/tests/packs/checkers.js"),
     ),
     (
         "chess",
@@ -85,9 +81,11 @@ pub const PACKS: [(&str, &str); 14] = [
     ("ludo", include_str!("../../../script/tests/packs/ludo.js")),
 ];
 
-/// The game that's written in Rust.
-static FOUR_IN_A_ROW: LazyLock<Program> =
-    LazyLock::new(|| Program::compile(&modules::game("four-in-a-row")).unwrap());
+/// The games written in Rust alone.
+static IN_RUST: LazyLock<[(&str, Program); 2]> = LazyLock::new(|| {
+    ["checkers", "four-in-a-row"]
+        .map(|name| (name, Program::compile(&modules::game(name)).unwrap()))
+});
 
 pub fn settings() -> Settings {
     Settings {
@@ -120,18 +118,12 @@ impl TestServer {
     /// With the real packs, and these too (as `(name, bundled source)`).
     pub async fn with(settings: Settings, extra: &[(&str, String)]) -> Self {
         // The real packs with their assets, as the server finds them.
-        let mut real: Vec<_> = PACKS
-            .iter()
-            .map(|&(name, source)| {
-                (
-                    name,
-                    Program::Script(source.into()),
-                    packs_folder().join(name),
-                )
-            })
+        let scripts = PACKS.map(|(name, source)| (name, Program::Script(source.into())));
+        let real: Vec<_> = scripts
+            .into_iter()
+            .chain(IN_RUST.clone())
+            .map(|(name, program)| (name, program, packs_folder().join(name)))
             .collect();
-        let name = "four-in-a-row";
-        real.push((name, FOUR_IN_A_ROW.clone(), packs_folder().join(name)));
         let programs = real
             .iter()
             .map(|(name, program, root)| (*name, program.clone(), Some(root.as_path())))

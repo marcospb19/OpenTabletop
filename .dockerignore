@@ -7,6 +7,8 @@
 !sdk
 !games/Cargo.toml
 !games/Cargo.lock
+!games/*/Cargo.toml
+!games/*/src
 !games/*/rust
 client/node_modules
 client/dist

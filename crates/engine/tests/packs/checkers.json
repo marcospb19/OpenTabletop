@@ -4,6 +4,39 @@
   "about": "Simple moves, forced jumps, and kings that go both ways!",
   "version": "0.1.0",
   "sdk": 0,
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "board": {
+      "kind": "image",
+      "path": "board.svg"
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "options": {
+    "level": {
+      "label": "How well the computer plays",
+      "choices": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "default": "medium"
+    }
+  },
   "seats": [
     {
       "id": "black",
@@ -18,16 +51,6 @@
       "side": 180
     }
   ],
-  "assets": {
-    "cover": {
-      "kind": "image",
-      "path": "cover.webp"
-    },
-    "board": {
-      "kind": "image",
-      "path": "board.svg"
-    }
-  },
   "prototypes": {
     "board": {
       "appearance": {
@@ -116,29 +139,6 @@
         10,
         20
       ]
-    }
-  },
-  "objects": [
-    {
-      "proto": "board",
-      "at": {
-        "free": [
-          0,
-          0,
-          0
-        ]
-      }
-    }
-  ],
-  "options": {
-    "level": {
-      "label": "How well the computer plays",
-      "choices": [
-        "easy",
-        "medium",
-        "hard"
-      ],
-      "default": "medium"
     }
   }
 }

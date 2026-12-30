@@ -1,5 +1,5 @@
 //! Rooms end to end: HTTP to open and join, then WebSockets, with real packs
-//! running in QuickJS, and one in Wasmtime.
+//! running in QuickJS, and some in Wasmtime.
 
 mod common;
 
