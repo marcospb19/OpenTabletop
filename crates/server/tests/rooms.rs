@@ -567,8 +567,8 @@ async fn dice_land_in_the_throwers_own_box_on_whichever_side_it_is() {
     let server = TestServer::start().await;
     // Where each one's tray is, and its size as it lies: p3's is at the side, and turned.
     for (seat, at, size) in [
-        ("p1", [0.0, 18.65], [19.0, 13.0]),
-        ("p3", [-18.65, 0.0], [13.0, 19.0]),
+        ("p1", [3.7, 22.0], [11.6, 18.8]),
+        ("p3", [-22.0, 3.7], [18.8, 11.6]),
     ] {
         let mut room = server
             .playing("org.tabletop.risky-dice", &[("Ana", seat), ("Ben", "p4")])
@@ -587,7 +587,7 @@ async fn dice_land_in_the_throwers_own_box_on_whichever_side_it_is() {
                 (pose[0] - at[0]).abs() < size[0] / 2.0 && (pose[2] - at[1]).abs() < size[1] / 2.0,
                 "{seat}: {pose:?}"
             );
-            // On its felt, 0.1 thick, or on another die.
+            // On its floor, 0.1 thick, or on another die.
             assert!(pose[1] > 1.25, "{seat}: {pose:?}");
         }
     }

@@ -304,6 +304,35 @@ test("everyone has a box of their own, and plays only in that", () => {
   assert.equal(dice(h, "tray").length, 6, "until that player's next turn");
 });
 
+test("in every box, set aside, selected and the tray lie side by side from the left, inside the rim", () => {
+  const { seats, zones, objects, prototypes } = game.manifest;
+  const size = prototypes.die.appearance.size;
+  const rim = prototypes["rail-far"].appearance.size[1];
+  for (const { id, side, focus } of seats) {
+    const [mx, mz] = focus.at;
+    // The far rail is the one in this box; inside it, the floor is square.
+    const far = objects.find((o) => o.proto === "rail-far" && Math.hypot(o.at.free[0] - mx, o.at.free[2] - mz) < 15)!;
+    const inside = Math.hypot(far.at.free[0] - mx, far.at.free[2] - mz) - rim / 2;
+    /** A place's left, right, far and near edges, from the box's middle as its player sees it. */
+    const edges = (place: Place) => {
+      const zone = zones[`${place}-${id}`];
+      const [x, z] = [zone.at[0] - mx, zone.at[1] - mz];
+      // Turned back by the seat's side, so that `x` is to the player's right and `z` toward them.
+      const [lx, lz] = ({ 0: [x, z], 90: [z, -x], 180: [-x, -z], 270: [-z, x] } as const)[side];
+      const [w, d] = zone.size;
+      assert.equal(zone.rotation, side, `${place}-${id}`);
+      return { left: lx - w / 2, right: lx + w / 2, far: lz - d / 2, near: lz + d / 2, w, d };
+    };
+    const [aside, selected, tray] = [edges("set-aside"), edges("selected"), edges("tray")];
+    for (const p of [aside, selected, tray]) {
+      assert.ok(p.left >= -inside && p.right <= inside && p.far >= -inside && p.near <= inside, `${id}: inside the rim`);
+    }
+    assert.ok(aside.right <= selected.left && selected.right <= tray.left, `${id}: side by side, not overlapping`);
+    // The table lays dice a quarter of a die apart: six in one line.
+    for (const line of [aside, selected]) assert.ok(line.w < 2 * 1.25 * size && line.d >= 6 * 1.25 * size, `${id}: a line of six`);
+  }
+});
+
 test("throwing the dice by hand starts a turn, but only with all six, and never rolls on", () => {
   const h = harness(game, { seats: ["p1", "p2"] });
   const tray = dice(h, "tray").map((d) => d.id);

@@ -12,12 +12,12 @@ export default {
     return h;
   },
   dice: [
-    { x: -4.9, z: 21, turn: 15 },
-    { x: -2.1, z: 17.8, turn: 50 },
-    { x: -1.1, z: 22, turn: -25 },
-    { x: 2.3, z: 19.4, turn: 70 },
-    { x: 3.6, z: 22.6, turn: 5 },
-    { x: 6.1, z: 18.8, turn: -40 },
+    { x: -3.1, z: 23, turn: 15 },
+    { x: -0.3, z: 19.8, turn: 50 },
+    { x: 0.7, z: 24, turn: -25 },
+    { x: 4.1, z: 21.4, turn: 70 },
+    { x: 5.4, z: 24.6, turn: 5 },
+    { x: 7.9, z: 20.8, turn: -40 },
   ],
-  camera: { at: [0.5, 0.5, 20.4], distance: 19, side: 15 },
+  camera: { at: [1.8, 0.5, 22.4], distance: 19, side: 15 },
 } satisfies Cover;

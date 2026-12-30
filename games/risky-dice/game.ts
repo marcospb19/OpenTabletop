@@ -5,13 +5,14 @@
 // that scores nothing is a bust: the turn's points are lost. Set aside all six, and
 // you may roll them all again. The first to secure the target wins.
 //
-// A click on a die (or dragging it) takes it from the tray to the "selected" area, and
-// another takes it back. Only dice that can score go there. When the player rolls on,
-// they move to "set aside", where they stay until the turn ends. Combinations only
+// A click on a die (or dragging it) takes it out of the throw, to a line left of it
+// (the "selected" area), and another takes it back. Only dice that can score go there.
+// When the player rolls on, they move farther left, to "set aside", where they stay
+// until the turn ends. Nothing on the board marks these places. Combinations only
 // count within one roll. After a bust the dice stay where they lie until the next
 // time that player rolls, for everyone to see.
 //
-// Everyone has a wooden box of their own in front of them, with six dice, and only
+// Everyone has a shallow wooden box of their own in front of them, with six dice, and only
 // plays in that. The camera goes to the box of whoever's turn it is, and each player
 // sees it from their own side of the table.
 //
@@ -54,19 +55,20 @@ const PLAYERS = [
 type SeatId = (typeof PLAYERS)[number][0];
 type Side = (typeof PLAYERS)[number][3];
 
-/** A box's parts: where thrown dice land, and the two wells in front of it. */
+/** The parts of a box's one open floor: where thrown dice land, and the two lines of dice on the left. */
 type Place = "tray" | "selected" | "set-aside";
 
-/** A box's width and depth, and how far its middle is from the table's. */
-const BOX = [21, 23.7] as const;
-const OUT = 23;
+/** A box's side, its rim's width and height, and how far its middle is from the table's. */
+const BOX = 21.4;
+const RIM = 1.2;
+const HIGH = 0.6;
+const INSIDE = BOX - 2 * RIM;
+const OUT = 22;
 /** What's shown round a box: room past it for the rules, folded in the corner. */
 const MARGIN = 2.7;
 
-/** The frame's colour where its art doesn't show, and how high its outer and inner rails are. */
+/** The rim's colour where its art doesn't show. */
 const WALNUT = "#5e3a22";
-const OUTER = 1.2;
-const INNER = 0.8;
 
 /** A place in the box on `side`: `x` to its player's right and `z` toward them, from its middle. */
 function on(side: Side, x: number, z: number): [number, number] {
@@ -84,33 +86,31 @@ function on(side: Side, x: number, z: number): [number, number] {
 }
 
 const seat = ([id, name, color, side]: (typeof PLAYERS)[number]) => {
-  const [w, d] = [BOX[0] + 2 * MARGIN, BOX[1] + 2 * MARGIN];
-  const size: Vec2 = side % 180 ? [d, w] : [w, d];
-  return { id, name, color, side, focus: { at: on(side, 0, 0), size } } as const;
+  const across = BOX + 2 * MARGIN;
+  return { id, name, color, side, focus: { at: on(side, 0, 0), size: [across, across] } } as const;
 };
 
 /** One of something for each seat, named `${prefix}-${seat}`. */
 const perSeat = <P extends string, T>(prefix: P, make: (seat: SeatId, side: Side) => T) =>
   Object.fromEntries(PLAYERS.map(([id, , , side]) => [`${prefix}-${id}`, make(id, side)])) as Record<`${P}-${SeatId}`, T>;
 
-/** An area in every box. Its art shows where it is. */
-const inEachBox = <P extends Place>(place: P, x: number, z: number, size: Vec2) =>
-  perSeat(place, (_, side): AreaZone => ({ kind: "area", at: on(side, x, z), rotation: side, size, unmarked: true }));
+/** An area in every box, not marked, `x` to the right of the box's middle. */
+const inEachBox = <P extends Place>(place: P, x: number, size: Vec2) =>
+  perSeat(place, (_, side): AreaZone => ({ kind: "area", at: on(side, x, 0), rotation: side, size, unmarked: true }));
 
-/** A box: its felt, and the rails round its areas. They stand just outside the tray, where thrown dice bounce. */
+/** A box: its floor, and the low rim round it. */
 const box = ([id, , , side]: (typeof PLAYERS)[number]) => {
   const part = (proto: string, x: number, z: number) => {
     const [ax, az] = on(side, x, z);
     return { proto, at: { free: [ax, 0, az], turn: side } } as const;
   };
+  const edge = (BOX - RIM) / 2;
   return [
-    part("felt", 0, -0.7),
-    part("rail-far", 0, -11.35),
-    part(`rail-near-${id}`, 0, 10.65),
-    part("rail-side", -10, -0.7),
-    part("rail-side", 10, -0.7),
-    part("rail-middle", 0, 2.65),
-    part("rail-between", 0, 6.3),
+    part("floor", 0, 0),
+    part("rail-far", 0, -edge),
+    part(`rail-near-${id}`, 0, edge),
+    part("rail-side", -edge, 0),
+    part("rail-side", edge, 0),
   ];
 };
 
@@ -125,30 +125,28 @@ const manifest = defineManifest({
   minPlayers: 2,
   assets: {
     cover: { kind: "image", path: "cover.webp" },
-    felt: { kind: "image", path: "felt.svg" },
+    floor: { kind: "image", path: "floor.svg" },
     "rail-far": { kind: "image", path: "rail-far.svg" },
     ...perSeat("rail-near", (s): Asset => ({ kind: "image", path: `rail-near-${s}.svg` })),
     "rail-side": { kind: "image", path: "rail-side.svg" },
-    "rail-middle": { kind: "image", path: "rail-middle.svg" },
-    "rail-between": { kind: "image", path: "rail-between.svg" },
   },
   prototypes: {
     die: { appearance: { shape: "die", sides: 6, size: 2.4, color: "#fff8e8" }, quick: true },
-    felt: { appearance: { shape: "board", size: [19.4, 20.7], thickness: 0.1, image: "felt" }, fixed: true },
-    "rail-far": { appearance: { shape: "board", size: [21, 1], thickness: OUTER, image: "rail-far", color: WALNUT }, fixed: true },
-    // In its player's colour, and wide enough for what the wells behind it are for.
+    // A little under the rim, so that no gap shows.
+    floor: { appearance: { shape: "board", size: [INSIDE + 0.4, INSIDE + 0.4], thickness: 0.1, image: "floor", color: WALNUT }, fixed: true },
+    "rail-far": { appearance: { shape: "board", size: [BOX, RIM], thickness: HIGH, image: "rail-far", color: WALNUT }, fixed: true },
+    // With a plate in its player's colour.
     ...perSeat("rail-near", (s): Prototype => ({
-      appearance: { shape: "board", size: [21, 2.4], thickness: OUTER, image: `rail-near-${s}`, color: WALNUT },
+      appearance: { shape: "board", size: [BOX, RIM], thickness: HIGH, image: `rail-near-${s}`, color: WALNUT },
       fixed: true,
     })),
-    "rail-side": { appearance: { shape: "board", size: [1, 20.3], thickness: OUTER, image: "rail-side", color: WALNUT }, fixed: true },
-    "rail-middle": { appearance: { shape: "board", size: [19, 1], thickness: INNER, image: "rail-middle", color: WALNUT }, fixed: true },
-    "rail-between": { appearance: { shape: "board", size: [1, 6.3], thickness: INNER, image: "rail-between", color: WALNUT }, fixed: true },
+    "rail-side": { appearance: { shape: "board", size: [RIM, INSIDE], thickness: HIGH, image: "rail-side", color: WALNUT }, fixed: true },
   },
   zones: {
-    ...inEachBox("tray", 0, -4.35, [19, 13]),
-    ...inEachBox("selected", -5, 6.3, [9, 6.3]),
-    ...inEachBox("set-aside", 5, 6.3, [9, 6.3]),
+    // Each line is one die wide and six long; thrown dice stay a little clear of them.
+    ...inEachBox("set-aside", -7.9, [3.1, 18.4]),
+    ...inEachBox("selected", -4.75, [3.1, 18.4]),
+    ...inEachBox("tray", 3.7, [11.6, 18.8]),
   },
   // Every seat's, taken or not: the client counts only on what's here from the start as something to lie on.
   objects: PLAYERS.flatMap(box),
@@ -298,7 +296,7 @@ export default defineGame(manifest, {
         }
         if (from === selected && to === tray) return;
         if (from === aside) return ctx.reject("Dice set aside earlier stay there until the turn ends.");
-        return ctx.reject("Move dice between the tray and the selected area of your own box.");
+        return ctx.reject("Click a die to pick it, or to put it back.");
       }
       case "flip":
         return ctx.reject("Dice can't be turned by hand.");

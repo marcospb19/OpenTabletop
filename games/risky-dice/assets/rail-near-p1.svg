@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="240" viewBox="0 0 2100 240">
+<svg xmlns="http://www.w3.org/2000/svg" width="2140" height="120" viewBox="0 0 2140 120">
 <filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
 <feTurbulence type="fractalNoise" baseFrequency=".003 .07" numOctaves="4" seed="3"/>
 <feColorMatrix values="0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .03  1.2 0 0 0 -.42"/>
 </filter>
-<rect width="2100" height="240" fill="#7a4d2e"/>
-<rect width="2100" height="240" filter="url(#grain)"/>
-<rect x="0" y="0" width="2100" height="9" fill="#b98556" fill-opacity=".6"/>
-<rect x="0" y="231" width="2100" height="9" fill="#b98556" fill-opacity=".6"/>
-<rect x="940" y="65" width="220" height="110" rx="30" fill="#22aa66" stroke="#d3a94f" stroke-width="10"/>
-<text x="550" y="154" font-size="104" font-weight="bold" fill="#f0d9ae" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif">Selected</text><text x="1550" y="154" font-size="104" font-weight="bold" fill="#f0d9ae" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif">Set aside</text>
+<rect width="2140" height="120" fill="#7a4d2e"/>
+<rect width="2140" height="120" filter="url(#grain)"/>
+<rect x="0" y="0" width="2140" height="9" fill="#b98556" fill-opacity=".6"/>
+<rect x="0" y="111" width="2140" height="9" fill="#b98556" fill-opacity=".6"/>
+<rect x="940" y="30" width="260" height="60" rx="20" fill="#22aa66" stroke="#d3a94f" stroke-width="8"/>
 </svg>

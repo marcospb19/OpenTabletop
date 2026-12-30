@@ -981,27 +981,25 @@ export function diceFelt(): string {
 
 // ---------------------------------------------------------------- Risky Dice
 
-/** A box's felt, 19.4 by 20.7 cm: midnight blue, darker in the two wells at the near side, with a gold line round each part. */
-function riskyDiceFelt(): string {
-  const [w, d] = [1940, 2070];
-  // Under the frame's rails, 0.2 cm in from the edges: the part dice are thrown in, and the wells.
-  const parts = [[20, 20, 1900, 1300], [20, 1420, 900, 630], [1020, 1420, 900, 630]] as const;
-  const wells = parts.slice(1).map(([x, y, pw, ph]) => `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="#0b1428" fill-opacity=".38"/>\n`);
-  const lines = parts.map(
-    ([x, y, pw, ph]) => `<rect x="${x + 45}" y="${y + 45}" width="${pw - 90}" height="${ph - 90}" rx="30" fill="none" stroke="#d3a94f" stroke-opacity=".6" stroke-width="7"/>\n`,
+/** A box's floor, 19.4 cm square: bare oak planks from left to right, their grain drawn as noise. */
+function riskyDiceFloor(): string {
+  const size = 1940;
+  const tones = ["#a87446", "#9f6c40", "#ad7a4b", "#a37043"];
+  const plank = size / tones.length;
+  const planks = tones.map((tone, i) => `<rect y="${i * plank}" width="${size}" height="${plank}" fill="${tone}"/>\n`);
+  const seams = tones.slice(1).map(
+    (_, i) => `<path d="M0 ${(i + 1) * plank}H${size}" stroke="#2e1a0d" stroke-opacity=".7" stroke-width="7"/>\n<path d="M0 ${(i + 1) * plank + 6}H${size}" stroke="#d9a873" stroke-opacity=".35" stroke-width="4"/>\n`,
   );
   return svg(
-    w,
-    d,
-    `<filter id="wool" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
-      `<feTurbulence type="fractalNoise" baseFrequency=".22 .3" numOctaves="4" seed="8"/>\n` +
-      `<feColorMatrix values="0 0 0 0 .02  0 0 0 0 .03  0 0 0 0 .08  1.1 0 0 0 -.38"/>\n` +
+    size,
+    size,
+    `<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency=".0025 .07" numOctaves="5" seed="11"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .17  0 0 0 0 .08  0 0 0 0 .03  1 0 0 0 -.34"/>\n` +
       `</filter>\n` +
-      `<radialGradient id="worn" cx=".5" cy=".36" r=".7"><stop offset="0" stop-color="#36568f"/><stop offset="1" stop-color="#243c6b"/></radialGradient>\n` +
-      `<rect width="${w}" height="${d}" fill="url(#worn)"/>\n` +
-      wells.join("") +
-      lines.join("") +
-      `<rect width="${w}" height="${d}" filter="url(#wool)"/>`,
+      planks.join("") +
+      `<rect width="${size}" height="${size}" filter="url(#grain)"/>\n` +
+      seams.join(""),
   );
 }
 
@@ -1023,28 +1021,21 @@ function walnutRail(w: number, d: number, on = ""): string {
   );
 }
 
-/** A box's near rail: what the wells behind it are for, either side of a plate in its player's colour. */
+/** A box's near rail, with a plate in its player's colour. */
 function riskyDiceNearRail(color: string): string {
-  const [w, d] = [2100, 240];
-  const word = (x: number, s: string) => `<text x="${x}" y="${d / 2 + 34}" font-size="104" font-weight="bold" fill="#f0d9ae" text-anchor="middle" ${SERIF}>${s}</text>`;
-  return walnutRail(
-    w,
-    d,
-    `\n<rect x="${w / 2 - 110}" y="65" width="220" height="110" rx="30" fill="${color}" stroke="#d3a94f" stroke-width="10"/>\n` + word(550, "Selected") + word(1550, "Set aside"),
-  );
+  const [w, d] = [2140, 120];
+  return walnutRail(w, d, `\n<rect x="${w / 2 - 130}" y="30" width="260" height="60" rx="20" fill="${color}" stroke="#d3a94f" stroke-width="8"/>`);
 }
 
-/** The felt, and the rails of the frame round it, sized and coloured as in games/risky-dice/game.ts. */
+/** The floor of a box and the rails round it, sized and coloured as in games/risky-dice/game.ts. */
 const riskyDiceArt = (): Record<string, string> => ({
-  "felt.svg": riskyDiceFelt(),
-  "rail-far.svg": walnutRail(2100, 100),
+  "floor.svg": riskyDiceFloor(),
+  "rail-far.svg": walnutRail(2140, 120),
   "rail-near-p1.svg": riskyDiceNearRail("#22aa66"),
   "rail-near-p2.svg": riskyDiceNearRail("#2266aa"),
   "rail-near-p3.svg": riskyDiceNearRail("#aa6622"),
   "rail-near-p4.svg": riskyDiceNearRail("#aa2266"),
-  "rail-side.svg": walnutRail(100, 2030),
-  "rail-middle.svg": walnutRail(1900, 100),
-  "rail-between.svg": walnutRail(100, 630),
+  "rail-side.svg": walnutRail(120, 1900),
 });
 
 // ---------------------------------------------------------------- Double Meaning

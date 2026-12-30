@@ -13,11 +13,11 @@
       "focus": {
         "at": [
           0,
-          23
+          22
         ],
         "size": [
-          26.4,
-          29.1
+          26.799999999999997,
+          26.799999999999997
         ]
       }
     },
@@ -29,11 +29,11 @@
       "focus": {
         "at": [
           0,
-          -23
+          -22
         ],
         "size": [
-          26.4,
-          29.1
+          26.799999999999997,
+          26.799999999999997
         ]
       }
     },
@@ -44,12 +44,12 @@
       "side": 90,
       "focus": {
         "at": [
-          -23,
+          -22,
           0
         ],
         "size": [
-          29.1,
-          26.4
+          26.799999999999997,
+          26.799999999999997
         ]
       }
     },
@@ -60,12 +60,12 @@
       "side": 270,
       "focus": {
         "at": [
-          23,
+          22,
           0
         ],
         "size": [
-          29.1,
-          26.4
+          26.799999999999997,
+          26.799999999999997
         ]
       }
     }
@@ -77,9 +77,9 @@
       "kind": "image",
       "path": "cover.webp"
     },
-    "felt": {
+    "floor": {
       "kind": "image",
-      "path": "felt.svg"
+      "path": "floor.svg"
     },
     "rail-far": {
       "kind": "image",
@@ -104,14 +104,6 @@
     "rail-side": {
       "kind": "image",
       "path": "rail-side.svg"
-    },
-    "rail-middle": {
-      "kind": "image",
-      "path": "rail-middle.svg"
-    },
-    "rail-between": {
-      "kind": "image",
-      "path": "rail-between.svg"
     }
   },
   "prototypes": {
@@ -124,15 +116,16 @@
       },
       "quick": true
     },
-    "felt": {
+    "floor": {
       "appearance": {
         "shape": "board",
         "size": [
           19.4,
-          20.7
+          19.4
         ],
         "thickness": 0.1,
-        "image": "felt"
+        "image": "floor",
+        "color": "#5e3a22"
       },
       "fixed": true
     },
@@ -140,10 +133,10 @@
       "appearance": {
         "shape": "board",
         "size": [
-          21,
-          1
+          21.4,
+          1.2
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-far",
         "color": "#5e3a22"
       },
@@ -153,10 +146,10 @@
       "appearance": {
         "shape": "board",
         "size": [
-          21,
-          2.4
+          21.4,
+          1.2
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-near-p1",
         "color": "#5e3a22"
       },
@@ -166,10 +159,10 @@
       "appearance": {
         "shape": "board",
         "size": [
-          21,
-          2.4
+          21.4,
+          1.2
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-near-p2",
         "color": "#5e3a22"
       },
@@ -179,10 +172,10 @@
       "appearance": {
         "shape": "board",
         "size": [
-          21,
-          2.4
+          21.4,
+          1.2
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-near-p3",
         "color": "#5e3a22"
       },
@@ -192,10 +185,10 @@
       "appearance": {
         "shape": "board",
         "size": [
-          21,
-          2.4
+          21.4,
+          1.2
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-near-p4",
         "color": "#5e3a22"
       },
@@ -205,208 +198,182 @@
       "appearance": {
         "shape": "board",
         "size": [
-          1,
-          20.3
+          1.2,
+          19
         ],
-        "thickness": 1.2,
+        "thickness": 0.6,
         "image": "rail-side",
-        "color": "#5e3a22"
-      },
-      "fixed": true
-    },
-    "rail-middle": {
-      "appearance": {
-        "shape": "board",
-        "size": [
-          19,
-          1
-        ],
-        "thickness": 0.8,
-        "image": "rail-middle",
-        "color": "#5e3a22"
-      },
-      "fixed": true
-    },
-    "rail-between": {
-      "appearance": {
-        "shape": "board",
-        "size": [
-          1,
-          6.3
-        ],
-        "thickness": 0.8,
-        "image": "rail-between",
         "color": "#5e3a22"
       },
       "fixed": true
     }
   },
   "zones": {
-    "tray-p1": {
-      "kind": "area",
-      "at": [
-        0,
-        18.65
-      ],
-      "rotation": 0,
-      "size": [
-        19,
-        13
-      ],
-      "unmarked": true
-    },
-    "tray-p2": {
-      "kind": "area",
-      "at": [
-        0,
-        -18.65
-      ],
-      "rotation": 180,
-      "size": [
-        19,
-        13
-      ],
-      "unmarked": true
-    },
-    "tray-p3": {
-      "kind": "area",
-      "at": [
-        -18.65,
-        0
-      ],
-      "rotation": 90,
-      "size": [
-        19,
-        13
-      ],
-      "unmarked": true
-    },
-    "tray-p4": {
-      "kind": "area",
-      "at": [
-        18.65,
-        0
-      ],
-      "rotation": 270,
-      "size": [
-        19,
-        13
-      ],
-      "unmarked": true
-    },
-    "selected-p1": {
-      "kind": "area",
-      "at": [
-        -5,
-        29.3
-      ],
-      "rotation": 0,
-      "size": [
-        9,
-        6.3
-      ],
-      "unmarked": true
-    },
-    "selected-p2": {
-      "kind": "area",
-      "at": [
-        5,
-        -29.3
-      ],
-      "rotation": 180,
-      "size": [
-        9,
-        6.3
-      ],
-      "unmarked": true
-    },
-    "selected-p3": {
-      "kind": "area",
-      "at": [
-        -29.3,
-        -5
-      ],
-      "rotation": 90,
-      "size": [
-        9,
-        6.3
-      ],
-      "unmarked": true
-    },
-    "selected-p4": {
-      "kind": "area",
-      "at": [
-        29.3,
-        5
-      ],
-      "rotation": 270,
-      "size": [
-        9,
-        6.3
-      ],
-      "unmarked": true
-    },
     "set-aside-p1": {
       "kind": "area",
       "at": [
-        5,
-        29.3
+        -7.9,
+        22
       ],
       "rotation": 0,
       "size": [
-        9,
-        6.3
+        3.1,
+        18.4
       ],
       "unmarked": true
     },
     "set-aside-p2": {
       "kind": "area",
       "at": [
-        -5,
-        -29.3
+        7.9,
+        -22
       ],
       "rotation": 180,
       "size": [
-        9,
-        6.3
+        3.1,
+        18.4
       ],
       "unmarked": true
     },
     "set-aside-p3": {
       "kind": "area",
       "at": [
-        -29.3,
-        5
+        -22,
+        -7.9
       ],
       "rotation": 90,
       "size": [
-        9,
-        6.3
+        3.1,
+        18.4
       ],
       "unmarked": true
     },
     "set-aside-p4": {
       "kind": "area",
       "at": [
-        29.3,
-        -5
+        22,
+        7.9
       ],
       "rotation": 270,
       "size": [
-        9,
-        6.3
+        3.1,
+        18.4
+      ],
+      "unmarked": true
+    },
+    "selected-p1": {
+      "kind": "area",
+      "at": [
+        -4.75,
+        22
+      ],
+      "rotation": 0,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true
+    },
+    "selected-p2": {
+      "kind": "area",
+      "at": [
+        4.75,
+        -22
+      ],
+      "rotation": 180,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true
+    },
+    "selected-p3": {
+      "kind": "area",
+      "at": [
+        -22,
+        -4.75
+      ],
+      "rotation": 90,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true
+    },
+    "selected-p4": {
+      "kind": "area",
+      "at": [
+        22,
+        4.75
+      ],
+      "rotation": 270,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true
+    },
+    "tray-p1": {
+      "kind": "area",
+      "at": [
+        3.7,
+        22
+      ],
+      "rotation": 0,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true
+    },
+    "tray-p2": {
+      "kind": "area",
+      "at": [
+        -3.7,
+        -22
+      ],
+      "rotation": 180,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true
+    },
+    "tray-p3": {
+      "kind": "area",
+      "at": [
+        -22,
+        3.7
+      ],
+      "rotation": 90,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true
+    },
+    "tray-p4": {
+      "kind": "area",
+      "at": [
+        22,
+        -3.7
+      ],
+      "rotation": 270,
+      "size": [
+        11.6,
+        18.8
       ],
       "unmarked": true
     }
   },
   "objects": [
     {
-      "proto": "felt",
+      "proto": "floor",
       "at": {
         "free": [
           0,
           0,
-          22.3
+          22
         ],
         "turn": 0
       }
@@ -417,7 +384,7 @@
         "free": [
           0,
           0,
-          11.65
+          11.9
         ],
         "turn": 0
       }
@@ -428,7 +395,7 @@
         "free": [
           0,
           0,
-          33.65
+          32.1
         ],
         "turn": 0
       }
@@ -437,9 +404,9 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          -10,
+          -10.1,
           0,
-          22.3
+          22
         ],
         "turn": 0
       }
@@ -448,42 +415,20 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          10,
+          10.1,
           0,
-          22.3
+          22
         ],
         "turn": 0
       }
     },
     {
-      "proto": "rail-middle",
+      "proto": "floor",
       "at": {
         "free": [
           0,
           0,
-          25.65
-        ],
-        "turn": 0
-      }
-    },
-    {
-      "proto": "rail-between",
-      "at": {
-        "free": [
-          0,
-          0,
-          29.3
-        ],
-        "turn": 0
-      }
-    },
-    {
-      "proto": "felt",
-      "at": {
-        "free": [
-          0,
-          0,
-          -22.3
+          -22
         ],
         "turn": 180
       }
@@ -494,7 +439,7 @@
         "free": [
           0,
           0,
-          -11.65
+          -11.9
         ],
         "turn": 180
       }
@@ -505,7 +450,7 @@
         "free": [
           0,
           0,
-          -33.65
+          -32.1
         ],
         "turn": 180
       }
@@ -514,9 +459,9 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          10,
+          10.1,
           0,
-          -22.3
+          -22
         ],
         "turn": 180
       }
@@ -525,40 +470,18 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          -10,
+          -10.1,
           0,
-          -22.3
+          -22
         ],
         "turn": 180
       }
     },
     {
-      "proto": "rail-middle",
+      "proto": "floor",
       "at": {
         "free": [
-          0,
-          0,
-          -25.65
-        ],
-        "turn": 180
-      }
-    },
-    {
-      "proto": "rail-between",
-      "at": {
-        "free": [
-          0,
-          0,
-          -29.3
-        ],
-        "turn": 180
-      }
-    },
-    {
-      "proto": "felt",
-      "at": {
-        "free": [
-          -22.3,
+          -22,
           0,
           0
         ],
@@ -569,7 +492,7 @@
       "proto": "rail-far",
       "at": {
         "free": [
-          -11.65,
+          -11.9,
           0,
           0
         ],
@@ -580,7 +503,7 @@
       "proto": "rail-near-p3",
       "at": {
         "free": [
-          -33.65,
+          -32.1,
           0,
           0
         ],
@@ -591,9 +514,9 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          -22.3,
+          -22,
           0,
-          -10
+          -10.1
         ],
         "turn": 90
       }
@@ -602,40 +525,18 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          -22.3,
+          -22,
           0,
-          10
+          10.1
         ],
         "turn": 90
       }
     },
     {
-      "proto": "rail-middle",
+      "proto": "floor",
       "at": {
         "free": [
-          -25.65,
-          0,
-          0
-        ],
-        "turn": 90
-      }
-    },
-    {
-      "proto": "rail-between",
-      "at": {
-        "free": [
-          -29.3,
-          0,
-          0
-        ],
-        "turn": 90
-      }
-    },
-    {
-      "proto": "felt",
-      "at": {
-        "free": [
-          22.3,
+          22,
           0,
           0
         ],
@@ -646,7 +547,7 @@
       "proto": "rail-far",
       "at": {
         "free": [
-          11.65,
+          11.9,
           0,
           0
         ],
@@ -657,7 +558,7 @@
       "proto": "rail-near-p4",
       "at": {
         "free": [
-          33.65,
+          32.1,
           0,
           0
         ],
@@ -668,9 +569,9 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          22.3,
+          22,
           0,
-          10
+          10.1
         ],
         "turn": 270
       }
@@ -679,31 +580,9 @@
       "proto": "rail-side",
       "at": {
         "free": [
-          22.3,
+          22,
           0,
-          -10
-        ],
-        "turn": 270
-      }
-    },
-    {
-      "proto": "rail-middle",
-      "at": {
-        "free": [
-          25.65,
-          0,
-          0
-        ],
-        "turn": 270
-      }
-    },
-    {
-      "proto": "rail-between",
-      "at": {
-        "free": [
-          29.3,
-          0,
-          0
+          -10.1
         ],
         "turn": 270
       }

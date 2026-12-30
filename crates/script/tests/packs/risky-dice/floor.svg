@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1940" height="1940" viewBox="0 0 1940 1940">
+<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".0025 .07" numOctaves="5" seed="11"/>
+<feColorMatrix values="0 0 0 0 .17  0 0 0 0 .08  0 0 0 0 .03  1 0 0 0 -.34"/>
+</filter>
+<rect y="0" width="1940" height="485" fill="#a87446"/>
+<rect y="485" width="1940" height="485" fill="#9f6c40"/>
+<rect y="970" width="1940" height="485" fill="#ad7a4b"/>
+<rect y="1455" width="1940" height="485" fill="#a37043"/>
+<rect width="1940" height="1940" filter="url(#grain)"/>
+<path d="M0 485H1940" stroke="#2e1a0d" stroke-opacity=".7" stroke-width="7"/>
+<path d="M0 491H1940" stroke="#d9a873" stroke-opacity=".35" stroke-width="4"/>
+<path d="M0 970H1940" stroke="#2e1a0d" stroke-opacity=".7" stroke-width="7"/>
+<path d="M0 976H1940" stroke="#d9a873" stroke-opacity=".35" stroke-width="4"/>
+<path d="M0 1455H1940" stroke="#2e1a0d" stroke-opacity=".7" stroke-width="7"/>
+<path d="M0 1461H1940" stroke="#d9a873" stroke-opacity=".35" stroke-width="4"/>
+
+</svg>
