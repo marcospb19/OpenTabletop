@@ -107,7 +107,8 @@ function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown,
     const wide = w * 0.88;
     const words = new THREE.Mesh(
       new THREE.PlaneGeometry(wide, wide / LINE),
-      surface(art, { map: line, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      // Not shared, or the table would keep every line there has been
+      new THREE.MeshStandardMaterial({ map: line, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     );
     words.rotation.x = -Math.PI / 2;
     words.position.y = thick / 2 + 0.01;

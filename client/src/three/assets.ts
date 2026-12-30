@@ -11,6 +11,9 @@ import { LETTERS, written } from "./paint";
 const LARGEST = 4096;
 /** SVGs are drawn at least this large on their longest side: they're sharp at any size. */
 const SVG_SIDE = 2048;
+// SVGs that are for one card, like its back, don't need as many pixels as a sheet of many.
+// Drawn at 1024 they take 4 MB of GPU memory, not 16
+const CARD_SIDE = 1024;
 
 type Loading<T> = { done: false } | { done: true; value: T | null };
 
@@ -70,7 +73,7 @@ export class Assets {
   card(sheet: string, index: number): THREE.Texture | null {
     const asset = this.#manifest.assets[sheet];
     if (asset?.kind !== "cardSheet") return null;
-    const whole = this.image(sheet);
+    const whole = this.image(sheet, asset.cols * asset.rows === 1 ? CARD_SIDE : SVG_SIDE);
     if (!whole) return null;
     const key = `${sheet} ${index}`;
     let face = this.#cards.get(key);
@@ -90,7 +93,7 @@ export class Assets {
   /** The back of a card sheet's cards. */
   back(sheet: string): THREE.Texture | null {
     const asset = this.#manifest.assets[sheet];
-    return asset?.kind === "cardSheet" ? this.image(asset.back) : null;
+    return asset?.kind === "cardSheet" ? this.image(asset.back, CARD_SIDE) : null;
   }
 
   /** A line to go on a card, once the letters for it are in. */
