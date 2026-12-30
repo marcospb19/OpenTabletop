@@ -415,6 +415,29 @@ async fn the_host_can_leave_and_the_last_one_out_closes_the_room() {
     assert_eq!(refused.error, JoinError::NoSuchRoom);
 }
 
+#[tokio::test]
+async fn whoever_takes_over_a_seat_plays_under_their_own_name() {
+    let server = TestServer::start().await;
+    let mut room = server
+        .room("org.tabletop.chess", &["Ana", "Ben", "Cy"])
+        .await;
+    let [ana, ben, cy] = &mut room[..] else {
+        unreachable!()
+    };
+    assert_eq!(ana.sit(Some("white")).await, Ok(()));
+    assert_eq!(ben.sit(Some("black")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    let black = |c: &Client| {
+        let players = c.game.as_ref()?.players.as_ref()?;
+        players.get("black").cloned()
+    };
+    cy.until(|c| black(c).as_deref() == Some("Ben")).await;
+    ben.send(&ClientMessage::Leave).await;
+    cy.until(|c| c.members.len() == 2).await;
+    assert_eq!(cy.sit(Some("black")).await, Ok(()));
+    ana.until(|c| black(c).as_deref() == Some("Cy")).await;
+}
+
 /// A pack with a button that breaks its rules, and one that works.
 const BROKEN: &str = r##"var pack = { default: {
   manifest: {

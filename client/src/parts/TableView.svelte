@@ -2,6 +2,7 @@
   // The 3D table, fed by the room's view.
   import { untrack } from "svelte";
   import type { Covered } from "../lib/camera";
+  import { nameSeats } from "../lib/names";
   import { laidBySeat, laidFor } from "../lib/protocol";
   import type { Room } from "../lib/room.svelte";
   import { type Choice, TableScene } from "../three/scene";
@@ -24,22 +25,31 @@
   let container: HTMLDivElement;
   let scene = $state.raw<TableScene | null>(null);
   const pack = $derived(room.manifest?.id);
-  // The seats the table is laid for, in a game where it depends on them: other seats, and
-  // it's laid again. A reconnection empties the view for a moment, so the last ones stay
-  // until others come, or another pack.
-  let last = { pack: "", seats: "" };
-  const seats = $derived.by(() => {
+  // Who's playing, by seat. A reconnection empties the view for a moment, so the last ones
+  // stay until others come, or another pack.
+  let last: { pack: string; players: Readonly<Record<string, string>> } = { pack: "", players: {} };
+  const players = $derived.by(() => {
     const { manifest, view } = room;
-    if (!manifest || !laidBySeat(manifest)) return "";
-    const taken = Object.keys(view?.players ?? {}).sort().join(" ");
-    if (taken || last.pack !== manifest.id) last = { pack: manifest.id, seats: taken };
-    return last.seats;
+    if (!manifest) return {};
+    const now = view?.players ?? {};
+    if (Object.keys(now).length || last.pack !== manifest.id) last = { pack: manifest.id, players: now };
+    return last.players;
   });
+  // The seats the table is laid for, in a game where it depends on them: other seats, and
+  // it's laid again.
+  const seats = $derived(room.manifest && laidBySeat(room.manifest) ? Object.keys(players).sort().join(" ") : "");
+  // The names written at the table's edges: it's laid again when one changes. As text,
+  // so that an update with the same names doesn't.
+  const names = $derived(JSON.stringify(nameSeats(room.manifest?.seats ?? [], players).map((s) => s.name)));
 
   $effect(() => {
     if (!pack) return;
     const taken = seats ? seats.split(" ") : null;
-    const [manifest, assets] = untrack(() => [taken ? laidFor(room.manifest!, taken) : room.manifest!, room.assets] as const);
+    const written = JSON.parse(names) as string[];
+    const [manifest, assets] = untrack(() => {
+      const named = { ...room.manifest!, seats: room.manifest!.seats.map((s, i) => ({ ...s, name: written[i] ?? s.name })) };
+      return [taken ? laidFor(named, taken) : named, room.assets] as const;
+    });
     const made = new TableScene(container, manifest, assets, {
       hints: (object) => room.hints(object),
       move: (object, to, turn) => room.act({ kind: "move", object, to, ...(turn === undefined ? {} : { turn }) }),

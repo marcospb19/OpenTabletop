@@ -806,6 +806,13 @@ impl Room {
         &self.players
     }
 
+    /// Someone else takes over a seat of the game.
+    pub fn set_player(&mut self, seat: &str, player: String) {
+        if let Some(p) = self.players.get_mut(seat) {
+            *p = player;
+        }
+    }
+
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
     }

@@ -114,14 +114,14 @@ test("a whole game: everyone draws whenever Ana has used every tile, then the ot
 
   await ana.button("I'm done!").click();
   await expect(ana.status).toHaveText("The others are looking over your words");
-  await expect(ben.page.getByText("Player 1 is done. Are these all words?")).toBeVisible();
+  await expect(ben.page.getByText("Ana is done. Are these all words?")).toBeVisible();
   if (process.env.LOOK) await ben.page.screenshot({ path: `${process.env.LOOK}/ll-claim.png` });
   await ben.button("No, play on").click();
   await expect(ana.status).toHaveText("All joined: say you're done!");
 
   await ana.button("I'm done!").click();
   for (const p of [ben, cleo, dev]) await p.button("They're fine").click();
-  for (const p of players) await expect(p.page.getByText(/Player 1 used every tile/).first()).toBeVisible();
+  for (const p of players) await expect(p.page.getByText(/Ana used every tile/).first()).toBeVisible();
   if (process.env.LOOK) await ben.page.screenshot({ path: `${process.env.LOOK}/ll-won.png` });
 });
 

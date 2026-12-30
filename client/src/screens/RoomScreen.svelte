@@ -4,6 +4,7 @@
   import { tellDrafts } from "../lib/drafts";
   import type { Room } from "../lib/room.svelte";
   import { type Covered, sharedFocus } from "../lib/camera";
+  import { naming, renamePanel } from "../lib/names";
   import { onlyWords } from "../lib/panels";
   import { tellSeated } from "../lib/seated";
   import type { Panel } from "../lib/protocol";
@@ -45,6 +46,8 @@
   }
 
   const view = $derived(room.view);
+  /** What a game says, with its players' names for "Player 1" and so on. */
+  const named = $derived(naming(room.manifest?.seats ?? [], view?.players ?? {}));
   // A seat may have a zone of its own that its player looks at up close, or everyone
   // looks at the one of whoever's turn it is.
   let close = $state(true);
@@ -54,7 +57,7 @@
       (!!room.manifest.followTurn || (!!view?.seat && !!room.manifest.seats.find((s) => s.id === view.seat)?.focus)),
   );
   // A game's panels are for playing it: between games the room's card has the say.
-  const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []));
+  const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []).map((p) => renamePanel(p, named)));
   const place = (where: string) => panels.filter((p) => p.place === where && !p.pinned);
   // Always in sight: first at the side, or, on a phone, under the table rather than in the drawer.
   const pinned = $derived(panels.filter((p) => p.pinned));
@@ -185,7 +188,7 @@
     </div>
 
     {#if view && room.stage === "playing"}
-      <div class="status" class:mine={myTurn}>{view.status}</div>
+      <div class="status" class:mine={myTurn}>{named(view.status)}</div>
     {/if}
     {#if !room.online && !room.ending}<div class="status offline">Reconnecting…</div>{/if}
 
@@ -226,7 +229,7 @@
     {#if room.log.length}
       <Fold name="log" title="Game log" quiet>
         <ol class="log" bind:this={log}>
-          {#each room.log as line, i (i)}<li>{line}</li>{/each}
+          {#each room.log as line, i (i)}<li>{named(line)}</li>{/each}
         </ol>
       </Fold>
     {/if}
@@ -289,7 +292,7 @@
         </div>
         <div>
           <h2>{result.winners.length ? (iWon ? "You won!" : `${winners} won`) : room.manifest?.together ? (view?.seat ? "You lost" : "They lost") : "A draw"}</h2>
-          <p class="muted">{result.reason}</p>
+          <p class="muted">{named(result.reason)}</p>
         </div>
         {#if room.isHost}
           <button class="btn primary" onclick={() => (room.lacks ? (lobbyOpen = true) : void room.start())}>Play again</button>
@@ -308,7 +311,7 @@
     </div>
   {/if}
 
-  {#if shown}<div class="notice" role="status">{shown}</div>{/if}
+  {#if shown}<div class="notice" role="status">{named(shown)}</div>{/if}
 
   {#if room.ending}
     <div class="overlay ending">

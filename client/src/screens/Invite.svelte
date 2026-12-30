@@ -102,7 +102,7 @@
         {/if}
         <label class="field">
           Your name
-          <input class="input" bind:value={nickname} maxlength="24" placeholder="What should we call you?" autocomplete="nickname" {@attach focus} />
+          <input class="input" bind:value={nickname} maxlength="30" placeholder="What should we call you?" autocomplete="nickname" {@attach focus} />
         </label>
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <button class="btn primary big" type="submit" disabled={busy}>{busy ? "Joining…" : "Join the room"}</button>

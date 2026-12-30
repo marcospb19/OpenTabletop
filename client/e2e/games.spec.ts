@@ -375,7 +375,7 @@ test("Arcana: alone against three computers, who take their turns", async ({ tab
 
   // Everyone else has had a turn once it's Ana's again, unless they were skipped.
   await expect(page.locator(".status.mine")).toBeVisible({ timeout: 40_000 });
-  await expect(ana!.log.filter({ hasText: /^Player [234] (plays|draws)/ }).first()).toBeAttached();
+  await expect(ana!.log.filter({ hasText: /^Computer( \d)? (plays|draws)/ }).first()).toBeAttached();
   for (const seat of ["p2", "p3", "p4"]) {
     expect(inZone(await ana!.things(), `hand-${seat}`).every((c) => c.proto === null)).toBe(true);
   }
@@ -399,7 +399,7 @@ test("Fireworks: hands face outward, clue spends a token, next player plays a ca
   const first = await whoseTurn(players);
   const second = other(players, first);
   await first.page.locator("button", { hasText: /^(Red|Yellow|Green|Blue|White)$/ }).first().click();
-  await expect(first.log.first()).toContainText(/tells Player/);
+  await expect(first.log.first()).toContainText(`${first.name} tells ${second.name}`);
   await expect(second.page.locator(".status.mine")).toBeVisible();
 
   // Next player plays a card from their hand onto the play pile.
@@ -436,9 +436,9 @@ test("Fireworks: if there are three misfires then everyone has lost", async ({ t
 test("Fireworks: on a phone, a clue can be given without opening the drawer", async ({ table }) => {
   const players = await table.sitDown("Fireworks", 3, { phone: true });
   const first = await whoseTurn(players);
-  await first.button("Player 2").click();
+  await first.button("Ben").click();
   await first.page.locator("button", { hasText: /^[1-5]$/ }).first().click();
-  await expect(first.status).toHaveText(/^Player 3's turn|^Player 2's turn/);
+  await expect(first.status).toHaveText(/^Cleo's turn|^Ben's turn/);
 });
 
 const row = (t: Thing) => ("cell" in t.location ? t.location.cell.row : -1);

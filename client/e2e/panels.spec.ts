@@ -17,7 +17,7 @@ test("a panel folds to its title, and stays so after a reload", async ({ table }
   await ana!.button("How to play").click();
   await expect(words(ana!)).toHaveCount(0);
   // The score's own panel is untouched, and so is everyone else's table.
-  await expect(ana!.page.getByRole("cell", { name: "Player 1" })).toBeVisible();
+  await expect(ana!.page.getByRole("cell", { name: "Ana" })).toBeVisible();
   await expect(words(ben!)).toBeVisible();
   await reload(ana!);
   await expect(ana!.button("How to play")).toHaveAttribute("aria-expanded", "false");

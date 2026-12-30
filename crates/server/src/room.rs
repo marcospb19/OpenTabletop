@@ -46,7 +46,7 @@ pub(crate) enum ToRoom {
 }
 
 /// Longest nickname, in characters.
-const NICKNAME: usize = 24;
+const NICKNAME: usize = 30;
 
 struct Seat {
     nickname: String,
@@ -704,6 +704,10 @@ impl RoomTask {
             return Err(Refusal::NotNow);
         }
         if let Some(m) = self.members.get_mut(&member) {
+            // Whoever takes over a seat plays the game under their own name.
+            if let (true, Some(game), Some(seat)) = (playing, &mut self.game, &seat) {
+                game.room.set_player(seat, m.nickname.clone());
+            }
             m.seat = seat;
         }
         self.members_changed = true;

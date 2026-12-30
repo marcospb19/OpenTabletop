@@ -91,7 +91,7 @@
             bind:this={nameInput}
             bind:value={nickname}
             oninput={() => (nameError = false)}
-            maxlength="24"
+            maxlength="30"
             placeholder="What should we call you?"
             autocomplete="nickname"
           />
