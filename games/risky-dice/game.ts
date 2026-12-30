@@ -350,7 +350,7 @@ export default defineGame(manifest, {
               [faces(1, 2, 3, 4, 5, 6), 1500],
             ],
           },
-          text("Three alike score 100 × their number, but 1s score 1000. Each one more doubles it.", "muted"),
+          text("Three of a kind score 100 × their number, but three 1s score 1000. Each extra matching die doubles the score: four 4s are 800, five are 1600.", "muted"),
         ],
       },
       {
