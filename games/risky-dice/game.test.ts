@@ -281,7 +281,7 @@ test("only the player whose turn it is can act", () => {
 test("everyone has a box of their own, and plays only in that", () => {
   const h = harness(game, { seats: ["p1", "p3"] });
   for (const seat of ["p1", "p3"] as const) assert.equal(dice(h, "tray", seat).length, 6);
-  for (const seat of ["p2", "p4"] as const) assert.equal(dice(h, "tray", seat).length, 0, "nobody sits there");
+  for (const seat of ["p2", "p4"] as const) assert.equal(h.manifest.zones[`tray-${seat}`], undefined, "nobody sits there");
   const theirs = dice(h, "tray", "p3").map((d) => d.id);
   assert.equal(h.act({ kind: "roll", seat: "p1", dice: theirs }).ok, false, "not with someone else's dice");
 
@@ -304,32 +304,84 @@ test("everyone has a box of their own, and plays only in that", () => {
   assert.equal(dice(h, "tray").length, 6, "until that player's next turn");
 });
 
+/** A point turned back by `degrees`, clockwise seen from above: from the table's frame to a seat's. */
+function turnBack([x, z]: readonly [number, number], degrees: number): [number, number] {
+  const a = (degrees * Math.PI) / 180;
+  return [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
+}
+
+/** Who might sit down: two, three or four, and the table laid for them. */
+const SITTINGS = [["p1", "p2"], ["p1", "p3"], ["p3", "p4"], ["p2", "p4"], ["p1", "p2", "p3"], ["p2", "p3", "p4"], ["p1", "p2", "p3", "p4"]] as const;
+const laid = (seats: readonly Seat[]) => harness(game, { seats: [...seats] }).manifest;
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+
+test("only the players' boxes are on the table, evenly round it, two of them closer", () => {
+  const box = game.manifest.prototypes.floor.appearance.size[0] + 0.4 - 2 * 0.2;
+  for (const seats of SITTINGS) {
+    const h = harness(game, { seats: [...seats] });
+    const { manifest } = h;
+    const floors = h.table.objects().filter((o) => o.proto === "floor");
+    assert.equal(floors.length, seats.length, `${seats}: a box each`);
+    assert.equal(h.table.objects().filter((o) => o.proto.startsWith("rail")).length, 4 * seats.length);
+    assert.deepEqual(manifest.seats.map((s) => s.id), game.manifest.seats.map((s) => s.id).filter((s) => (seats as readonly string[]).includes(s)));
+    // Evenly round: as many degrees apart as a whole turn shared out.
+    const sides = manifest.seats.map((s) => s.side).sort((a, b) => a - b);
+    sides.forEach((side, i) => assert.ok(near((sides[(i + 1) % sides.length]! - side + 360) % 360, 360 / seats.length), `${seats}: ${sides}`));
+    assert.equal(manifest.seats[0]!.side, game.manifest.seats.find((s) => s.id === seats[0])!.side, "the first stays where it was");
+    // Two a quarter of a box nearer each: half a box nearer each other.
+    const out = seats.length === 2 ? 22 - 21.4 / 4 : 22;
+    for (const { id, side, focus } of manifest.seats) {
+      const [x, z] = turnBack(focus.at, side);
+      assert.ok(near(x, 0) && near(z, out), `${id}: its focus is its box, before it`);
+      assert.equal(focus.rotation ?? 0, side, `${id}: turned as it is`);
+      const floor = manifest.objects.find((o) => o.seat === id && o.proto === "floor")!;
+      assert.ok("free" in floor.at && near(floor.at.free[0], focus.at[0]) && near(floor.at.free[2], focus.at[1]), `${id}: its floor's under it`);
+      assert.equal(floor.at.turn, side);
+    }
+    // Wherever they are, no two overlap: their middles are further apart than their corners reach.
+    const middles = manifest.seats.map((s) => s.focus.at);
+    for (const [i, a] of middles.entries())
+      for (const b of middles.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > box * Math.SQRT2, `${seats}: boxes apart`);
+  }
+  // Two have a box's width less between them than they did.
+  const [a, b] = laid(["p1", "p2"]).seats.map((s) => s.focus.at);
+  assert.ok(near(Math.hypot(a![0] - b![0], a![1] - b![1]) - 21.4, 2 * 22 - 21.4 - 21.4 / 2));
+  // Three are 120° apart, whichever seats they took.
+  assert.deepEqual(laid(["p1", "p2", "p3"]).seats.map((s) => [s.id, s.side]), [["p1", 0], ["p2", 240], ["p3", 120]]);
+  assert.deepEqual(laid(["p2", "p3", "p4"]).seats.map((s) => [s.id, s.side]), [["p2", 180], ["p3", 60], ["p4", 300]]);
+  // And two face each other.
+  assert.deepEqual(laid(["p1", "p3"]).seats.map((s) => [s.id, s.side]), [["p1", 0], ["p3", 180]]);
+});
+
 test("in every box, set aside, selected and the tray lie side by side from the left, inside the rim", () => {
-  const { seats, zones, objects, prototypes } = game.manifest;
+  const { prototypes } = game.manifest;
   const size = prototypes.die.appearance.size;
   const rim = prototypes["rail-far"].appearance.size[1];
-  for (const { id, side, focus } of seats) {
-    const [mx, mz] = focus.at;
-    // The far rail is the one in this box; inside it, the floor is square.
-    const far = objects.find((o) => o.proto === "rail-far" && Math.hypot(o.at.free[0] - mx, o.at.free[2] - mz) < 15)!;
-    const inside = Math.hypot(far.at.free[0] - mx, far.at.free[2] - mz) - rim / 2;
-    /** A place's left, right, far and near edges, from the box's middle as its player sees it. */
-    const edges = (place: Place) => {
-      const zone = zones[`${place}-${id}`];
-      const [x, z] = [zone.at[0] - mx, zone.at[1] - mz];
-      // Turned back by the seat's side, so that `x` is to the player's right and `z` toward them.
-      const [lx, lz] = ({ 0: [x, z], 90: [z, -x], 180: [-x, -z], 270: [-z, x] } as const)[side];
-      const [w, d] = zone.size;
-      assert.equal(zone.rotation, side, `${place}-${id}`);
-      return { left: lx - w / 2, right: lx + w / 2, far: lz - d / 2, near: lz + d / 2, w, d };
-    };
-    const [aside, selected, tray] = [edges("set-aside"), edges("selected"), edges("tray")];
-    for (const p of [aside, selected, tray]) {
-      assert.ok(p.left >= -inside && p.right <= inside && p.far >= -inside && p.near <= inside, `${id}: inside the rim`);
+  for (const sitting of SITTINGS) {
+    const { seats, zones, objects } = laid(sitting);
+    for (const { id, side, focus } of seats) {
+      const [mx, mz] = focus.at;
+      // The far rail is the one in this box; inside it, the floor is square.
+      const far = objects.find((o) => o.proto === "rail-far" && o.seat === id)!;
+      assert.ok("free" in far.at);
+      const inside = Math.hypot(far.at.free[0] - mx, far.at.free[2] - mz) - rim / 2;
+      /** A place's left, right, far and near edges, from the box's middle as its player sees it. */
+      const edges = (place: Place) => {
+        const zone = zones[`${place}-${id as Seat}`];
+        // Turned back by the seat's side, so that `x` is to the player's right and `z` toward them.
+        const [lx, lz] = turnBack([zone.at[0] - mx, zone.at[1] - mz], side);
+        const [w, d] = zone.size;
+        assert.equal(zone.rotation, side, `${place}-${id}`);
+        return { left: lx - w / 2, right: lx + w / 2, far: lz - d / 2, near: lz + d / 2, w, d };
+      };
+      const [aside, selected, tray] = [edges("set-aside"), edges("selected"), edges("tray")];
+      for (const p of [aside, selected, tray]) {
+        assert.ok(p.left >= -inside - 1e-6 && p.right <= inside + 1e-6 && p.far >= -inside - 1e-6 && p.near <= inside + 1e-6, `${id}: inside the rim`);
+      }
+      assert.ok(aside.right <= selected.left + 1e-6 && selected.right <= tray.left + 1e-6, `${id}: side by side, not overlapping`);
+      // The table lays dice a quarter of a die apart: six in one line.
+      for (const line of [aside, selected]) assert.ok(line.w < 2 * 1.25 * size && line.d >= 6 * 1.25 * size, `${id}: a line of six`);
     }
-    assert.ok(aside.right <= selected.left && selected.right <= tray.left, `${id}: side by side, not overlapping`);
-    // The table lays dice a quarter of a die apart: six in one line.
-    for (const line of [aside, selected]) assert.ok(line.w < 2 * 1.25 * size && line.d >= 6 * 1.25 * size, `${id}: a line of six`);
   }
 });
 

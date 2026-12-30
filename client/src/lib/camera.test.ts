@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PerspectiveCamera, Vector3 } from "three";
 import { FARTHEST, FIELD, type Framing, closeUp, focusOf, framing, nearest, screenOf, sharedFocus } from "./camera.ts";
-import { Layout, toward } from "./layout.ts";
+import { Layout, toward, turn } from "./layout.ts";
+import { laidFor } from "../../../sdk/src/seating.ts";
 import type { Manifest } from "./protocol";
 
 const layout = (pack: string) =>
@@ -161,25 +162,78 @@ test("a part of the table fits in what panels leave free, as large as it can be"
   }
 });
 
+/** Risky Dice's table, laid for these seats. */
+const riskyFor = (seats: readonly string[]) => new Layout(laidFor(layout("risky-dice").manifest, seats));
+/** Two, three and four of them, wherever they sat. */
+const RISKY = [["p1", "p2"], ["p3", "p4"], ["p1", "p3"], ["p1", "p2", "p3"], ["p2", "p3", "p4"], ["p1", "p2", "p3", "p4"]];
+
+/** Where a point of the table is on the screen, looked at so: -1 to 1 each way. */
+function onScreen({ position, target }: Framing, aspect: number, [x, y, z]: [number, number, number]) {
+  const camera = new PerspectiveCamera(FIELD, aspect, 1, 1000);
+  camera.position.set(...position);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld();
+  return new Vector3(x, y, z).project(camera);
+}
+
+/** The corners of what a seat's focus shows, turned as it is. */
+function cornersOf(focus: { at: readonly [number, number]; size: readonly [number, number]; rotation?: number }): [number, number, number][] {
+  const [w, d] = focus.size;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const [x, z] = turn([(a! * w) / 2, (b! * d) / 2], focus.rotation ?? 0);
+    return [focus.at[0] + x, 0, focus.at[1] + z];
+  });
+}
+
 test("where the camera follows the turn, everyone looks at that seat's box from their own side", () => {
-  const table = layout("risky-dice");
-  const { manifest } = table;
-  for (const { id: turn, side: theirs } of manifest.seats) {
-    const tray = table.zone(`tray-${turn}`);
-    assert.ok(tray?.kind === "area");
-    const [bx, bz] = tray.at;
-    for (const seat of [...manifest.seats.map((s) => s.id), null]) {
-      const focus = focusOf(manifest, seat, turn);
-      assert.deepEqual(focus, manifest.seats.find((s) => s.id === turn)!.focus);
-      const side = table.seatSide(seat);
-      const { position, target } = closeUp(table, focus!, side, 1.6, "usual");
-      const [dx, dz] = toward(side);
-      const [out, along] = [(position[0] - target[0]) * dx + (position[2] - target[2]) * dz, (position[0] - target[0]) * dz - (position[2] - target[2]) * dx];
-      assert.ok(out > 5 && Math.abs(along) < 1e-6, `${seat} looks at ${turn}'s from ${side}`);
-      assert.ok(Math.hypot(target[0] - bx, target[2] - bz) < 15, `${seat} looks at ${turn}'s box, at ${theirs}`);
+  for (const seats of RISKY) {
+    const table = riskyFor(seats);
+    const { manifest } = table;
+    assert.equal(manifest.seats.length, seats.length);
+    for (const { id: turn, side: theirs } of manifest.seats) {
+      const tray = table.zone(`tray-${turn}`);
+      assert.ok(tray?.kind === "area");
+      assert.equal(tray.rotation, theirs);
+      const [bx, bz] = tray.at;
+      for (const seat of [...manifest.seats.map((s) => s.id), null]) {
+        const focus = focusOf(manifest, seat, turn);
+        assert.deepEqual(focus, manifest.seats.find((s) => s.id === turn)!.focus);
+        assert.ok(focus && typeof focus === "object");
+        const side = table.seatSide(seat);
+        const look = closeUp(table, focus, side, 1.6, "usual");
+        const { position, target } = look;
+        const [dx, dz] = toward(side);
+        const [out, along] = [(position[0] - target[0]) * dx + (position[2] - target[2]) * dz, (position[0] - target[0]) * dz - (position[2] - target[2]) * dx];
+        assert.ok(out > 5 && Math.abs(along) < 1e-6, `${seats}: ${seat} looks at ${turn}'s from ${side}`);
+        assert.ok(Math.hypot(target[0] - bx, target[2] - bz) < 15, `${seats}: ${seat} looks at ${turn}'s box, at ${theirs}`);
+        // All of the box, however it's turned.
+        for (const corner of cornersOf(focus)) {
+          const { x, y } = onScreen(look, 1.6, corner);
+          assert.ok(Math.abs(x) < 1 && Math.abs(y) < 1, `${seats}: ${seat} sees all of ${turn}'s box: ${x}, ${y}`);
+        }
+      }
+    }
+    assert.deepEqual(focusOf(manifest, seats[1]!), manifest.seats[1]!.focus, "before anyone's turn, one's own");
+  }
+});
+
+test("Risky Dice's whole table shows the boxes that are there, from every seat", () => {
+  for (const seats of RISKY) {
+    const table = riskyFor(seats);
+    for (const { side } of table.manifest.seats) {
+      const look = framing(table, side, 1.6, "usual");
+      for (const { focus } of table.manifest.seats) {
+        assert.ok(focus && typeof focus === "object");
+        for (const corner of cornersOf(focus)) {
+          const { x, y } = onScreen(look, 1.6, corner);
+          assert.ok(Math.abs(x) < 1 && Math.abs(y) < 1, `${seats}: from ${side}, ${x}, ${y}`);
+        }
+      }
     }
   }
-  assert.deepEqual(focusOf(manifest, "p2"), manifest.seats[1]!.focus, "before anyone's turn, one's own");
+  // Two sit closer, and are looked at from closer.
+  const away = (seats: string[]) => Math.hypot(...framing(riskyFor(seats), 0, 1.6, "usual").position);
+  assert.ok(away(["p1", "p2"]) < away(["p1", "p2", "p3", "p4"]));
 });
 
 test("a spectator starts on what every seat starts on, if they all start on the same", () => {

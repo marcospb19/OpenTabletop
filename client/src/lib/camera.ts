@@ -128,7 +128,7 @@ const distanceOf = ({ position, target }: Framing) => Math.hypot(...position.map
 
 /** A focus's place on the table, and how much of what's past it to show. */
 function placeOf(layout: Layout, focus: NonNullable<SeatDef["focus"]>) {
-  if (typeof focus !== "string") return { ...focus, rotation: 0, beyond: 0 };
+  if (typeof focus !== "string") return { ...focus, rotation: focus.rotation ?? 0, beyond: 0 };
   const zone = layout.zone(focus);
   return zone && zone.kind !== "hand" ? { at: zone.at, size: layout.zoneSize(focus), rotation: zone.rotation ?? 0, beyond: BEYOND } : null;
 }

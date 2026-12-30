@@ -277,14 +277,14 @@ var pack = (() => {
   }
   var seat = ([id, name2, color, side]) => {
     const across = BOX + 2 * MARGIN;
-    return { id, name: name2, color, side, focus: { at: on(side, 0, 0), size: [across, across] } };
+    return { id, name: name2, color, side, focus: { at: on(side, 0, 0), size: [across, across], rotation: side } };
   };
   var perSeat = (prefix, make) => Object.fromEntries(PLAYERS.map(([id, , , side]) => [`${prefix}-${id}`, make(id, side)]));
-  var inEachBox = (place, x, size) => perSeat(place, (_, side) => ({ kind: "area", at: on(side, x, 0), rotation: side, size, unmarked: true }));
+  var inEachBox = (place, x, size) => perSeat(place, (seat2, side) => ({ kind: "area", at: on(side, x, 0), rotation: side, size, unmarked: true, seat: seat2 }));
   var box = ([id, , , side]) => {
     const part = (proto, x, z) => {
       const [ax, az] = on(side, x, z);
-      return { proto, at: { free: [ax, 0, az], turn: side } };
+      return { proto, at: { free: [ax, 0, az], turn: side }, seat: id };
     };
     const edge = (BOX - RIM) / 2;
     return [
@@ -303,6 +303,10 @@ var pack = (() => {
     sdk: 0,
     seats: PLAYERS.map(seat),
     followTurn: true,
+    // Only the players' boxes, evenly round the table; two a quarter of a box closer
+    // each, for their boxes to be half a plank nearer each other.
+    spread: true,
+    nearer: { 2: BOX / 4 },
     minPlayers: 2,
     assets: {
       cover: { kind: "image", path: "cover.webp" },
@@ -329,7 +333,8 @@ var pack = (() => {
       ...inEachBox("selected", -4.75, [3.1, 18.4]),
       ...inEachBox("tray", 3.7, [11.6, 18.8])
     },
-    // Every seat's, taken or not: the client counts only on what's here from the start as something to lie on.
+    // Here, for the client to count on them from the start as something to lie on. Every
+    // seat's, but only those of the seats taken are on the table.
     objects: PLAYERS.flatMap(box),
     options: {
       target: { label: "Points to win", choices: [2e3, 4e3, 8e3], default: 2e3 },

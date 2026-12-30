@@ -30,6 +30,19 @@ export interface Manifest {
    * table and back. Every seat then needs a `focus`.
    */
   readonly followTurn?: boolean;
+  /**
+   * The seats nobody took aren't at the table, and those taken sit evenly round it:
+   * two face each other, three sit 120° apart. The first of them, in this order, stays
+   * where it is, and the others follow it clockwise, in the order their `side`s go.
+   * What's a seat's (zones and objects with its `seat`) goes round with it, and so
+   * does its `focus`. The rules see the manifest as written.
+   */
+  readonly spread?: boolean;
+  /**
+   * With `spread`, by how many players there are: how much nearer the middle of the
+   * table each seat's things come, in cm. Two can sit closer than four, say.
+   */
+  readonly nearer?: Readonly<Record<number, number>>;
   /** Fewest seated players to start. Defaults to every seat. */
   readonly minPlayers?: number;
   /** Everyone's on one side: they win together, and when nobody has won, they've lost. Without it, that's a draw. */
@@ -84,7 +97,7 @@ export interface SeatDef {
    * Or a part of the table, shown as large as fits. If every seat has the same,
    * that's what everyone sees, spectators too, and there's nothing to switch to.
    */
-  readonly focus?: string | { readonly at: Vec2; readonly size: Vec2 };
+  readonly focus?: string | { readonly at: Vec2; readonly size: Vec2; /** Degrees clockwise, as a zone's `rotation`. */ readonly rotation?: number };
 }
 
 export type Asset =
@@ -195,6 +208,11 @@ interface ZoneBase {
    * side faces that seat. Its cells, fan and contents turn with it.
    */
   readonly rotation?: number;
+  /**
+   * The seat it belongs to: it's on the table only if someone sits there, and with
+   * `Manifest.spread` it goes round the table with its seat.
+   */
+  readonly seat?: string;
 }
 
 /** Cells addressed by {col, row}. Row 0 is nearest the table's +Z edge. */
@@ -361,6 +379,8 @@ export interface Spawn {
   readonly state?: string;
   readonly faceUp?: boolean;
   readonly text?: string;
+  /** The seat it belongs to, as a zone's `seat`. */
+  readonly seat?: string;
 }
 
 // ---------------------------------------------------------------- names

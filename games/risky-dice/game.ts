@@ -13,8 +13,9 @@
 // time that player rolls, for everyone to see.
 //
 // Everyone has a shallow wooden box of their own in front of them, with six dice, and only
-// plays in that. The camera goes to the box of whoever's turn it is, and each player
-// sees it from their own side of the table.
+// plays in that. Only the players' boxes are on the table, evenly round it: two face each
+// other, a little closer than four do, and three sit 120° apart. The camera goes to the
+// box of whoever's turn it is, and each player sees it from their own side of the table.
 //
 // The computer can play any seat, at three levels: see think.ts.
 //
@@ -45,7 +46,7 @@ import { decide } from "./think.ts";
 
 // ---------------------------------------------------------------- the boxes
 
-/** Round the table, the first two facing each other. */
+/** Round the table, the first two facing each other. With fewer, they spread out evenly (see `spread`). */
 const PLAYERS = [
   ["p1", "Player 1", "#2a6", 0],
   ["p2", "Player 2", "#26a", 180],
@@ -87,7 +88,7 @@ function on(side: Side, x: number, z: number): [number, number] {
 
 const seat = ([id, name, color, side]: (typeof PLAYERS)[number]) => {
   const across = BOX + 2 * MARGIN;
-  return { id, name, color, side, focus: { at: on(side, 0, 0), size: [across, across] } } as const;
+  return { id, name, color, side, focus: { at: on(side, 0, 0), size: [across, across], rotation: side } } as const;
 };
 
 /** One of something for each seat, named `${prefix}-${seat}`. */
@@ -96,13 +97,13 @@ const perSeat = <P extends string, T>(prefix: P, make: (seat: SeatId, side: Side
 
 /** An area in every box, not marked, `x` to the right of the box's middle. */
 const inEachBox = <P extends Place>(place: P, x: number, size: Vec2) =>
-  perSeat(place, (_, side): AreaZone => ({ kind: "area", at: on(side, x, 0), rotation: side, size, unmarked: true }));
+  perSeat(place, (seat, side): AreaZone => ({ kind: "area", at: on(side, x, 0), rotation: side, size, unmarked: true, seat }));
 
 /** A box: its floor, and the low rim round it. */
 const box = ([id, , , side]: (typeof PLAYERS)[number]) => {
   const part = (proto: string, x: number, z: number) => {
     const [ax, az] = on(side, x, z);
-    return { proto, at: { free: [ax, 0, az], turn: side } } as const;
+    return { proto, at: { free: [ax, 0, az], turn: side }, seat: id } as const;
   };
   const edge = (BOX - RIM) / 2;
   return [
@@ -122,6 +123,10 @@ const manifest = defineManifest({
   sdk: 0,
   seats: PLAYERS.map(seat),
   followTurn: true,
+  // Only the players' boxes, evenly round the table; two a quarter of a box closer
+  // each, for their boxes to be half a plank nearer each other.
+  spread: true,
+  nearer: { 2: BOX / 4 },
   minPlayers: 2,
   assets: {
     cover: { kind: "image", path: "cover.webp" },
@@ -148,7 +153,8 @@ const manifest = defineManifest({
     ...inEachBox("selected", -4.75, [3.1, 18.4]),
     ...inEachBox("tray", 3.7, [11.6, 18.8]),
   },
-  // Every seat's, taken or not: the client counts only on what's here from the start as something to lie on.
+  // Here, for the client to count on them from the start as something to lie on. Every
+  // seat's, but only those of the seats taken are on the table.
   objects: PLAYERS.flatMap(box),
   options: {
     target: { label: "Points to win", choices: [2000, 4000, 8000], default: 2000 },

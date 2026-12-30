@@ -562,33 +562,130 @@ async fn dice_lie_where_they_land_until_they_move() {
     assert!(!poses(&ana).contains_key(&kept));
 }
 
+/// Where the middle of Risky Dice's tray is in the box on `side`, `out` from the table's middle.
+fn risky_tray(side: f32, out: f32) -> [f32; 2] {
+    let a = -side.to_radians();
+    let (x, z) = (3.7, out);
+    [x * a.cos() + z * a.sin(), -x * a.sin() + z * a.cos()]
+}
+
+/// Throws all six of whoever's turn it is, `seat`, and checks they land in its box's
+/// tray: at `side`, `out` from the middle, and turned to face that side.
+async fn risky_throw(client: &mut Client, seat: &str, side: f32, out: f32) {
+    let tray = format!("tray-{seat}");
+    client.until(|c| c.status().contains("Your turn")).await;
+    assert_eq!(client.press("roll").await, Ok(()));
+    let mine =
+        |c: &Client| -> Vec<String> { c.in_zone(&tray).iter().map(|o| o.id.clone()).collect() };
+    let landed = |c: &Client| {
+        let poses = c.game.as_ref().unwrap().poses.clone().unwrap_or_default();
+        let dice: Vec<[f32; 7]> = mine(c)
+            .iter()
+            .filter_map(|d| poses.get(d).copied())
+            .collect();
+        (dice.len() == 6).then_some(dice)
+    };
+    client
+        .until(|c| c.status() != "Rolling…" && landed(c).is_some())
+        .await;
+    let at = risky_tray(side, out);
+    let a = side.to_radians();
+    for pose in landed(client).unwrap() {
+        let (dx, dz) = (pose[0] - at[0], pose[2] - at[1]);
+        // In the box's own frame: across it, and toward its player.
+        let (across, along) = (dx * a.cos() + dz * a.sin(), -dx * a.sin() + dz * a.cos());
+        assert!(
+            across.abs() < 11.6 / 2.0 && along.abs() < 18.8 / 2.0,
+            "{seat} at {side}: {pose:?}"
+        );
+        // On its floor, 0.1 thick, or on another die.
+        assert!(pose[1] > 1.25, "{seat} at {side}: {pose:?}");
+    }
+}
+
+/// Ends the turn of whoever is choosing: a 1 or a 5, or three of a kind, and secure.
+/// Or they went bust, and it's over already.
+async fn risky_secure(client: &mut Client, seat: &str) {
+    if !client.status().starts_with("Pick dice") {
+        return;
+    }
+    let dice: Vec<(String, u32)> = client
+        .in_zone(&format!("tray-{seat}"))
+        .iter()
+        .map(|o| (o.id.clone(), o.value.unwrap()))
+        .collect();
+    let single = dice
+        .iter()
+        .find(|(_, v)| *v == 1 || *v == 5)
+        .map(|d| vec![d.0.clone()]);
+    let three = || {
+        (1..=6)
+            .map(|n| {
+                dice.iter()
+                    .filter(|(_, v)| *v == n)
+                    .map(|d| d.0.clone())
+                    .take(3)
+                    .collect::<Vec<_>>()
+            })
+            .find(|same| same.len() == 3)
+    };
+    let to = Location::Zone {
+        zone: format!("selected-{seat}"),
+    };
+    for die in single
+        .or_else(three)
+        .expect("a roll that isn't a bust scores")
+    {
+        assert_eq!(client.drag(&die, to.clone()).await, Ok(()));
+    }
+    client
+        .until(|c| c.status().starts_with("Roll on") || c.status().starts_with("Secure"))
+        .await;
+    assert_eq!(client.press("secure").await, Ok(()));
+}
+
 #[tokio::test]
 async fn dice_land_in_the_throwers_own_box_on_whichever_side_it_is() {
     let server = TestServer::start().await;
-    // Where each one's tray is, and its size as it lies: p3's is at the side, and turned.
-    for (seat, at, size) in [
-        ("p1", [3.7, 22.0], [11.6, 18.8]),
-        ("p3", [-22.0, 3.7], [18.8, 11.6]),
+    // Who sits where, in the order of their turns, and how far from the middle their
+    // boxes are. Two face each other, a quarter of a box nearer than four; three sit
+    // 120° apart. The first seat taken stays on its side.
+    for (players, out) in [
+        (vec![("Ana", "p3", 90.0), ("Ben", "p4", 270.0)], 16.65),
+        (vec![("Ana", "p1", 0.0), ("Ben", "p3", 180.0)], 16.65),
+        (
+            vec![
+                ("Ana", "p1", 0.0),
+                ("Ben", "p2", 240.0),
+                ("Cy", "p3", 120.0),
+            ],
+            22.0,
+        ),
+        (
+            vec![
+                ("Ana", "p1", 0.0),
+                ("Ben", "p2", 180.0),
+                ("Cy", "p3", 90.0),
+                ("Di", "p4", 270.0),
+            ],
+            22.0,
+        ),
     ] {
-        let mut room = server
-            .playing("org.tabletop.risky-dice", &[("Ana", seat), ("Ben", "p4")])
-            .await;
-        let ana = &mut room[0];
-        ana.until(|c| c.status().contains("Your turn")).await;
-        assert_eq!(ana.press("roll").await, Ok(()));
-        ana.until(|c| {
-            let game = c.game.as_ref().unwrap();
-            game.poses.as_ref().is_some_and(|p| p.len() == 6)
-        })
-        .await;
-        let poses = ana.game.as_ref().unwrap().poses.clone().unwrap();
-        for pose in poses.values() {
-            assert!(
-                (pose[0] - at[0]).abs() < size[0] / 2.0 && (pose[2] - at[1]).abs() < size[1] / 2.0,
-                "{seat}: {pose:?}"
-            );
-            // On its floor, 0.1 thick, or on another die.
-            assert!(pose[1] > 1.25, "{seat}: {pose:?}");
+        let seats: Vec<(&str, &str)> = players
+            .iter()
+            .map(|&(name, seat, _)| (name, seat))
+            .collect();
+        let mut room = server.playing("org.tabletop.risky-dice", &seats).await;
+        let boxes = |c: &Client| {
+            c.objects()
+                .iter()
+                .filter(|o| o.proto.as_deref() == Some("floor"))
+                .count()
+        };
+        assert_eq!(boxes(&room[0]), players.len());
+        for (i, &(_, seat, side)) in players.iter().enumerate() {
+            risky_throw(&mut room[i], seat, side, out).await;
+            risky_secure(&mut room[i], seat).await;
         }
     }
 }

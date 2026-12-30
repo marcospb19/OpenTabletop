@@ -18,7 +18,8 @@
         "size": [
           26.799999999999997,
           26.799999999999997
-        ]
+        ],
+        "rotation": 0
       }
     },
     {
@@ -34,7 +35,8 @@
         "size": [
           26.799999999999997,
           26.799999999999997
-        ]
+        ],
+        "rotation": 180
       }
     },
     {
@@ -50,7 +52,8 @@
         "size": [
           26.799999999999997,
           26.799999999999997
-        ]
+        ],
+        "rotation": 90
       }
     },
     {
@@ -66,11 +69,16 @@
         "size": [
           26.799999999999997,
           26.799999999999997
-        ]
+        ],
+        "rotation": 270
       }
     }
   ],
   "followTurn": true,
+  "spread": true,
+  "nearer": {
+    "2": 5.35
+  },
   "minPlayers": 2,
   "assets": {
     "cover": {
@@ -220,7 +228,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p1"
     },
     "set-aside-p2": {
       "kind": "area",
@@ -233,7 +242,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p2"
     },
     "set-aside-p3": {
       "kind": "area",
@@ -246,7 +256,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p3"
     },
     "set-aside-p4": {
       "kind": "area",
@@ -259,7 +270,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p4"
     },
     "selected-p1": {
       "kind": "area",
@@ -272,7 +284,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p1"
     },
     "selected-p2": {
       "kind": "area",
@@ -285,7 +298,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p2"
     },
     "selected-p3": {
       "kind": "area",
@@ -298,7 +312,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p3"
     },
     "selected-p4": {
       "kind": "area",
@@ -311,7 +326,8 @@
         3.1,
         18.4
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p4"
     },
     "tray-p1": {
       "kind": "area",
@@ -324,7 +340,8 @@
         11.6,
         18.8
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p1"
     },
     "tray-p2": {
       "kind": "area",
@@ -337,7 +354,8 @@
         11.6,
         18.8
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p2"
     },
     "tray-p3": {
       "kind": "area",
@@ -350,7 +368,8 @@
         11.6,
         18.8
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p3"
     },
     "tray-p4": {
       "kind": "area",
@@ -363,7 +382,8 @@
         11.6,
         18.8
       ],
-      "unmarked": true
+      "unmarked": true,
+      "seat": "p4"
     }
   },
   "objects": [
@@ -376,7 +396,8 @@
           22
         ],
         "turn": 0
-      }
+      },
+      "seat": "p1"
     },
     {
       "proto": "rail-far",
@@ -387,7 +408,8 @@
           11.9
         ],
         "turn": 0
-      }
+      },
+      "seat": "p1"
     },
     {
       "proto": "rail-near-p1",
@@ -398,7 +420,8 @@
           32.1
         ],
         "turn": 0
-      }
+      },
+      "seat": "p1"
     },
     {
       "proto": "rail-side",
@@ -409,7 +432,8 @@
           22
         ],
         "turn": 0
-      }
+      },
+      "seat": "p1"
     },
     {
       "proto": "rail-side",
@@ -420,7 +444,8 @@
           22
         ],
         "turn": 0
-      }
+      },
+      "seat": "p1"
     },
     {
       "proto": "floor",
@@ -431,7 +456,8 @@
           -22
         ],
         "turn": 180
-      }
+      },
+      "seat": "p2"
     },
     {
       "proto": "rail-far",
@@ -442,7 +468,8 @@
           -11.9
         ],
         "turn": 180
-      }
+      },
+      "seat": "p2"
     },
     {
       "proto": "rail-near-p2",
@@ -453,7 +480,8 @@
           -32.1
         ],
         "turn": 180
-      }
+      },
+      "seat": "p2"
     },
     {
       "proto": "rail-side",
@@ -464,7 +492,8 @@
           -22
         ],
         "turn": 180
-      }
+      },
+      "seat": "p2"
     },
     {
       "proto": "rail-side",
@@ -475,7 +504,8 @@
           -22
         ],
         "turn": 180
-      }
+      },
+      "seat": "p2"
     },
     {
       "proto": "floor",
@@ -486,7 +516,8 @@
           0
         ],
         "turn": 90
-      }
+      },
+      "seat": "p3"
     },
     {
       "proto": "rail-far",
@@ -497,7 +528,8 @@
           0
         ],
         "turn": 90
-      }
+      },
+      "seat": "p3"
     },
     {
       "proto": "rail-near-p3",
@@ -508,7 +540,8 @@
           0
         ],
         "turn": 90
-      }
+      },
+      "seat": "p3"
     },
     {
       "proto": "rail-side",
@@ -519,7 +552,8 @@
           -10.1
         ],
         "turn": 90
-      }
+      },
+      "seat": "p3"
     },
     {
       "proto": "rail-side",
@@ -530,7 +564,8 @@
           10.1
         ],
         "turn": 90
-      }
+      },
+      "seat": "p3"
     },
     {
       "proto": "floor",
@@ -541,7 +576,8 @@
           0
         ],
         "turn": 270
-      }
+      },
+      "seat": "p4"
     },
     {
       "proto": "rail-far",
@@ -552,7 +588,8 @@
           0
         ],
         "turn": 270
-      }
+      },
+      "seat": "p4"
     },
     {
       "proto": "rail-near-p4",
@@ -563,7 +600,8 @@
           0
         ],
         "turn": 270
-      }
+      },
+      "seat": "p4"
     },
     {
       "proto": "rail-side",
@@ -574,7 +612,8 @@
           10.1
         ],
         "turn": 270
-      }
+      },
+      "seat": "p4"
     },
     {
       "proto": "rail-side",
@@ -585,7 +624,8 @@
           -10.1
         ],
         "turn": 270
-      }
+      },
+      "seat": "p4"
     }
   ],
   "options": {
