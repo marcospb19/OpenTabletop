@@ -40,22 +40,27 @@ export class Assets {
     return this.#letters === false || [...this.#images.values(), ...this.#models.values()].some((l) => !l.done);
   }
 
-  /** An image asset, as a texture, once it's in. */
-  image(name: string): THREE.Texture | null {
-    const known = this.#images.get(name);
+  // An image asset as a texture
+  //
+  // SVGs are drawn at least `side` pixels large
+  image(name: string, side = SVG_SIDE): THREE.Texture | null {
+    // One used at two sizes is drawn once for each
+    const key = `${name} ${side}`;
+    const known = this.#images.get(key);
     if (known) return known.done ? known.value : null;
     const url = this.#urls[name];
     const asset = this.#manifest.assets[name];
     if (!url || !asset || asset.kind === "model") {
-      this.#images.set(name, { done: true, value: null });
+      this.#images.set(key, { done: true, value: null });
       return null;
     }
-    this.#images.set(name, { done: false });
-    void texture(url, asset.path.toLowerCase().endsWith(".svg")).then(
-      (value) => this.#arrived(this.#images, name, value),
+    this.#images.set(key, { done: false });
+    const svg = asset.path.toLowerCase().endsWith(".svg");
+    void (svg ? drawn(url, side) : decoded(url)).then(
+      (value) => this.#arrived(this.#images, key, value),
       (error) => {
         console.warn(`The pack's ${name} didn't load; drawing my own.`, error);
-        this.#arrived(this.#images, name, null);
+        this.#arrived(this.#images, key, null);
       },
     );
     return null;
@@ -143,21 +148,48 @@ export class Assets {
   }
 }
 
-/** An image as a texture, drawn on a canvas no larger than a GPU likes. */
-async function texture(url: string, svg: boolean): Promise<THREE.Texture> {
+// An SVG as a texture, drawn on a canvas at least `least` pixels large
+async function drawn(url: string, least: number): Promise<THREE.Texture> {
   const image = new Image();
   image.decoding = "async";
   image.src = url;
   await image.decode();
   const [w, h] = [image.naturalWidth || 512, image.naturalHeight || 512];
   const side = Math.max(w, h);
-  const want = svg ? Math.max(side, SVG_SIDE) : side;
-  const scale = Math.min(want, LARGEST) / side;
+  const scale = Math.min(Math.max(side, least), LARGEST) / side;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
   canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const made = new THREE.CanvasTexture(canvas);
+  return finished(new THREE.CanvasTexture(canvas));
+}
+
+// Any other image, as a texture. The browser decodes these in the background, straight into
+// what the GPU takes
+//
+// Going through a canvas instead froze the page while a big card sheet
+// was copied: over half a second when the processor is slow
+async function decoded(url: string): Promise<THREE.Texture> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  // three.js can't flip these or change their alpha later, so it's done here
+  let image = await createImageBitmap(await response.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none" });
+  const scale = LARGEST / Math.max(image.width, image.height);
+  if (scale < 1) {
+    image = await createImageBitmap(image, {
+      resizeWidth: Math.max(1, Math.round(image.width * scale)),
+      resizeHeight: Math.max(1, Math.round(image.height * scale)),
+      resizeQuality: "high",
+      premultiplyAlpha: "none",
+    });
+  }
+  const made = new THREE.Texture(image);
+  made.flipY = false;
+  made.needsUpdate = true;
+  return finished(made);
+}
+
+function finished(made: THREE.Texture): THREE.Texture {
   made.colorSpace = THREE.SRGBColorSpace;
   made.anisotropy = 8;
   return made;

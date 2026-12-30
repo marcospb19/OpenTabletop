@@ -10,7 +10,7 @@ import { cardBack, cardFace, dieFace, isDark } from "./paint.ts";
 
 /** The pack's art, where it has it and it has come in. */
 export interface Art {
-  image(name: string): THREE.Texture | null;
+  image(name: string, side?: number): THREE.Texture | null;
   card(sheet: string, index: number): THREE.Texture | null;
   back(sheet: string): THREE.Texture | null;
   model(name: string): THREE.Object3D | null;
@@ -117,11 +117,17 @@ function card(a: Extract<Appearance, { shape: "card" }>, { proto, text }: Shown,
   return group;
 }
 
+// Drawn at 2048 pixels, each picture takes 22 MB of GPU memory, even if it's a simple vector art image
+//
+// Tokens are only a few centimeters wide, so theirs are drawn at 512, which takes 1.4 MB
+// and looks the same from as close as the camera gets
+const TOKEN_SIDE = 512;
+
 function token(a: Extract<Appearance, { shape: "token" }>, art: Art): THREE.Object3D {
   const r = a.diameter / 2;
   const color = a.color ?? "#999";
   const group = new THREE.Group();
-  const top = a.image ? art.image(a.image) : null;
+  const top = a.image ? art.image(a.image, TOKEN_SIDE) : null;
   const side = plain(art, color, 0.52);
   // Its image on top, if it has one; then it needs no ring.
   const faces = top ? [side, surface(art, { map: top, roughness: 0.65 }), side] : side;
