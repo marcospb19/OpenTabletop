@@ -133,6 +133,12 @@ impl<G: Game> Grid<G> {
         call("usable", (self.grid, cell))
     }
 
+    /// Every usable cell, row by row.
+    #[track_caller]
+    pub fn cells(&self) -> Vec<Cell> {
+        call("cells", (self.grid,))
+    }
+
     /// If `location` is a cell of this grid, that cell.
     #[track_caller]
     pub fn cell_of(&self, location: &Location<G>) -> Option<Cell> {
@@ -164,6 +170,11 @@ impl<G: Game> Table<G> {
     #[track_caller]
     pub fn move_to(&self, id: ObjectId, to: Location<G>) -> Object<G> {
         object("move", (id, to))
+    }
+
+    #[track_caller]
+    pub fn remove(&self, id: ObjectId) {
+        call("remove", (id,))
     }
 
     #[track_caller]
@@ -272,6 +283,13 @@ impl<G: Game> HandleCtx<G> {
     #[track_caller]
     pub fn log_to(&self, seats: &[G::Seat], text: impl AsRef<str>) {
         call("log", (text.as_ref(), seats))
+    }
+
+    /// Starts a timer: an [`Intent::Timeout`](crate::Intent::Timeout) follows when it
+    /// runs out. One that has this name starts again; `None` cancels it.
+    #[track_caller]
+    pub fn timer(&self, id: &str, ms: impl Into<Option<u64>>) {
+        call("timer", (id, ms.into()))
     }
 
     /// Ends the game, or with `next` this game of the match.

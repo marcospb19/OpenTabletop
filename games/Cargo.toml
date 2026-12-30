@@ -15,6 +15,7 @@ publish = false
 
 [workspace.dependencies]
 opentabletop-sdk = { path = "../crates/sdk" }
+opentabletop-testing = { path = "../crates/testing" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -24,3 +25,8 @@ codegen-units = 1
 lto = true
 # Function names stay, for the traces of faults.
 strip = "debuginfo"
+
+# The tests compile the games, and play them whole on the engine: both are slow
+# unoptimised.
+[profile.dev.package."*"]
+opt-level = 2

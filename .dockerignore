@@ -5,5 +5,8 @@
 !crates
 !client
 !sdk
+!games/Cargo.toml
+!games/Cargo.lock
+!games/*/rust
 client/node_modules
 client/dist

@@ -361,22 +361,6 @@ struct Twice {
     anything: fn(&mut Rng) -> Action,
 }
 
-static FOUR_IN_A_ROW: LazyLock<Twice> = LazyLock::new(|| Twice {
-    programs: [
-        Program::Script(include_str!("packs/four-in-a-row.js").into()),
-        Program::compile(&common::game("four-in-a-row")).unwrap(),
-    ],
-    anything: |random| {
-        let object = ObjectId(random.int(1, 43) as u32);
-        let to = match random.int(0, 4) {
-            0 => return Action::Flip { object },
-            1 => Location::free([1.0, 0.0, 20.0]),
-            _ => Location::cell("frame", random.int(0, 6) as i32, 5),
-        };
-        Action::Move { object, to }
-    },
-});
-
 static ARCANA: LazyLock<Twice> = LazyLock::new(|| Twice {
     programs: [
         Program::Script(include_str!("packs/arcana.js").into()),
@@ -407,9 +391,38 @@ static ARCANA: LazyLock<Twice> = LazyLock::new(|| Twice {
     },
 });
 
+static FOUR_WALLS: LazyLock<Twice> = LazyLock::new(|| Twice {
+    programs: [
+        Program::Script(include_str!("packs/four-walls.js").into()),
+        Program::compile(&common::game("four-walls")).unwrap(),
+    ],
+    anything: |random| {
+        const ZONES: [&str; 4] = ["board", "board", "walls-across", "walls-along"];
+        let object = ObjectId(random.int(1, 14) as u32);
+        let to = match random.int(0, 29) {
+            0 | 1 => return Action::Flip { object },
+            2 => {
+                let button = "resign".into();
+                return Action::Button { button };
+            }
+            3 | 4 => {
+                let button = "break".into();
+                return Action::Button { button };
+            }
+            5 => Location::zone_of("red-tray"),
+            _ => Location::cell(
+                *random.pick(&ZONES),
+                random.int(0, 6) as i32,
+                random.int(0, 5) as i32,
+            ),
+        };
+        Action::Move { object, to }
+    },
+});
+
 #[test]
 fn both_versions_have_the_same_manifest() {
-    for game in [&*FOUR_IN_A_ROW, &*ARCANA] {
+    for game in [&*ARCANA, &*FOUR_WALLS] {
         let [script, rust] = game
             .programs
             .each_ref()
@@ -498,6 +511,17 @@ fn play_both(
                 played.unfinished += 1;
                 break;
             }
+            // Sometimes nobody does anything for a while.
+            if rooms[0].next_timer().is_some() && random.int(0, 9) == 0 {
+                let until = rooms[0].now() + random.int(1, 100_000) as u64;
+                for room in &mut rooms {
+                    room.advance_to(until).unwrap();
+                }
+                *played.done.entry("wait".into()).or_default() += 1;
+                if rooms[0].result().is_some() {
+                    break;
+                }
+            }
             let mut seat = rooms[0].active()[0].clone();
             let at = format!("{options}, {seats:?}, seed {seed}, wild {wild}, turn {turn}");
             type Ask<'a> = &'a mut dyn FnMut(&mut Room) -> Result<Value, Error>;
@@ -568,6 +592,7 @@ fn play_both(
 }
 
 /// Everything `seat` may do: the places there are for each thing, and the buttons.
+/// Not resigning and the like, or few games would last.
 fn allowed(room: &Room, seat: &str) -> Result<Vec<Action>, Error> {
     let mut all = Vec::new();
     for object in room.table().objects(&Filter::default()) {
@@ -576,7 +601,9 @@ fn allowed(room: &Room, seat: &str) -> Result<Vec<Action>, Error> {
         all.extend(places.map(|to| Action::Move { object, to }));
     }
     let panels = room.ui(Some(seat))?;
-    let buttons = buttons_in(&panels).into_iter().filter(|b| !b.disabled);
+    let buttons = buttons_in(&panels)
+        .into_iter()
+        .filter(|b| !b.disabled && !b.confirm);
     all.extend(buttons.map(|b| Action::Button {
         button: b.id.into(),
     }));
@@ -596,36 +623,6 @@ fn kind(action: &Action) -> String {
 fn is_the_same_game(game: &Twice, seats: &[&str], options: Value, games: u32) {
     let played = play_both(game, seats, &options, 0..games, 0);
     assert!(!played.refused.is_empty());
-}
-
-#[test]
-fn four_in_a_row_is_the_same_game_when_easy() {
-    is_the_same_game(
-        &FOUR_IN_A_ROW,
-        &["red", "yellow"],
-        json!({ "level": "easy" }),
-        4,
-    );
-}
-
-#[test]
-fn four_in_a_row_is_the_same_game_when_medium() {
-    is_the_same_game(
-        &FOUR_IN_A_ROW,
-        &["red", "yellow"],
-        json!({ "level": "medium" }),
-        4,
-    );
-}
-
-#[test]
-fn four_in_a_row_is_the_same_game_when_hard() {
-    is_the_same_game(
-        &FOUR_IN_A_ROW,
-        &["red", "yellow"],
-        json!({ "level": "hard" }),
-        4,
-    );
 }
 
 #[test]
@@ -688,13 +685,25 @@ fn arcana_names_a_suit_with_nothing_under_the_wild() {
     }
 }
 
+#[test]
+fn four_walls_is_the_same_game_when_easy() {
+    let options = json!({ "level": "easy", "turnTime": 60 });
+    is_the_same_game(&FOUR_WALLS, &["red", "blue"], options, 6);
+}
+
+#[test]
+fn four_walls_is_the_same_game_when_medium() {
+    let options = json!({ "level": "medium", "turnTime": "none" });
+    is_the_same_game(&FOUR_WALLS, &["red", "blue", "yellow"], options, 2);
+}
+
 /// Hundreds of games, with every mix of level, players and options: too long for
 /// every run. A difference is reported with the game's seed and turn.
 ///
 ///   cargo test --release -p opentabletop-script --test wasm -- --ignored --nocapture
 ///
 /// `GAMES` is how many to play with each mix (12 unless it's set), and `SEED` is the
-/// first one's seed (0): other seeds are other games.
+/// first one's seed (0): other seeds are other games. `GAME` plays only that one.
 #[test]
 #[ignore = "takes minutes"]
 fn hundreds_of_games_are_the_same() {
@@ -706,16 +715,6 @@ fn hundreds_of_games_are_the_same() {
 
     let mut mixes: Vec<(&str, &Twice, &[&str], Value)> = Vec::new();
     for level in ["easy", "medium", "hard"] {
-        let options = json!({ "level": level });
-        // The shorter game, so more of them.
-        for _ in 0..3 {
-            mixes.push((
-                "four-in-a-row",
-                &FOUR_IN_A_ROW,
-                &["red", "yellow"],
-                options.clone(),
-            ));
-        }
         for stacking in ["off", "on"] {
             for seats in [
                 &["p1", "p2"][..],
@@ -727,6 +726,18 @@ fn hundreds_of_games_are_the_same() {
                 mixes.push(("arcana", &ARCANA, seats, options));
             }
         }
+        for seats in [
+            &["red", "blue"][..],
+            &["blue", "yellow"],
+            &["red", "blue", "yellow"],
+        ] {
+            let options = json!({ "level": level });
+            mixes.push(("four-walls", &FOUR_WALLS, seats, options));
+        }
+    }
+
+    if let Ok(only) = std::env::var("GAME") {
+        mixes.retain(|(name, ..)| *name == only);
     }
 
     // One game each, so that no thread is left with all the long ones.
@@ -767,6 +778,6 @@ fn hundreds_of_games_are_the_same() {
 #[test]
 fn options_reach_the_pack() {
     let bad: Map<String, Value> = Map::from_iter([("level".into(), json!("unheard of"))]);
-    let pack = FOUR_IN_A_ROW.programs[1].start(Limits::default()).unwrap();
+    let pack = ARCANA.programs[1].start(Limits::default()).unwrap();
     assert!(pack.manifest.options_with_defaults(&bad).is_err());
 }

@@ -13,5 +13,8 @@ crate-type = ["cdylib"]
 opentabletop-sdk.workspace = true
 serde = { version = "1", features = ["derive"] }
 
+[dev-dependencies]
+opentabletop-testing.workspace = true
+
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 //! Replays games recorded against the TypeScript harness (`npm run fixtures`,
-//! see scripts/replays.ts) on the engine, with each pack's bundle running in
-//! QuickJS. After every step every viewer must be shown what the harness showed:
+//! see scripts/replays.ts) on the engine, with each pack running as
+//! on the server: its bundle in QuickJS or, written in Rust, compiled. After every step every viewer must be shown what the harness showed:
 //! verdicts, hints, computer players' choices, state, turn, result, match, take-backs, status lines and
 //! panels; at the end, each viewer's objects (aliases included) and log.
 
@@ -233,10 +233,13 @@ fn read(path: &Path) -> (String, Replay) {
     (name, replay)
 }
 
-fn bundle(pack: &str) -> Program {
+/// The pack's bundle or, without one, the pack compiled from Rust.
+fn program(pack: &str) -> Program {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs");
-    let js = std::fs::read_to_string(dir.join(format!("{pack}.js"))).unwrap();
-    Program::Script(js.into())
+    match std::fs::read_to_string(dir.join(format!("{pack}.js"))) {
+        Ok(js) => Program::Script(js.into()),
+        Err(_) => Program::compile(&common::game(pack)).unwrap(),
+    }
 }
 
 type Timings = BTreeMap<&'static str, (u32, Duration)>;
@@ -244,6 +247,9 @@ type Timings = BTreeMap<&'static str, (u32, Duration)>;
 fn play(name: String, replay: Replay, program: &Program) -> Timings {
     // What's checked is what's played, not how fast: a busy machine isn't a failure.
     let limits = Limits {
+        load: Duration::from_secs(10),
+        hook: Duration::from_secs(10),
+        view: Duration::from_secs(10),
         bot: Duration::from_secs(10),
         ..Limits::default()
     };
@@ -307,12 +313,12 @@ fn every_replay_plays_the_same_on_the_engine() {
     assert!(!paths.is_empty(), "no replays: npm run fixtures");
     for path in paths {
         let (name, replay) = read(&path);
-        let program = bundle(&replay.pack);
+        let program = program(&replay.pack);
         report(play(name, replay, &program));
     }
 }
 
-/// The game in Rust is the same game, so its recordings are the same ones.
+/// A game there is in both is the same game, so its recordings are the same ones.
 fn plays_the_same_in_rust(game: &str, recordings: &[&str]) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/replays");
     let program = Program::compile(&common::game(game)).unwrap();
@@ -326,13 +332,13 @@ fn plays_the_same_in_rust(game: &str, recordings: &[&str]) {
 }
 
 #[test]
-fn four_in_a_row_in_rust_plays_its_replay_the_same() {
-    plays_the_same_in_rust("four-in-a-row", &["four-in-a-row"]);
+fn arcana_in_rust_plays_its_replays_the_same() {
+    plays_the_same_in_rust("arcana", &["arcana", "arcana-stacking"]);
 }
 
 #[test]
-fn arcana_in_rust_plays_its_replays_the_same() {
-    plays_the_same_in_rust("arcana", &["arcana", "arcana-stacking"]);
+fn four_walls_in_rust_plays_its_replays_the_same() {
+    plays_the_same_in_rust("four-walls", &["four-walls", "four-walls-three"]);
 }
 
 fn report(timings: Timings) {

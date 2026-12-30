@@ -1,11 +1,11 @@
-//! Each real pack loads, and plays a little, in QuickJS.
+//! Each real pack written in TypeScript loads, and plays a little, in QuickJS.
 
 use std::time::Instant;
 
 use opentabletop_engine::{Action, Cell, Filter, Location, Room, RoomConfig, Rules, Verdict};
 use opentabletop_script::{Limits, Pack};
 
-const PACKS: [(&str, &str); 15] = [
+const PACKS: [(&str, &str); 14] = [
     ("arcana", include_str!("packs/arcana.js")),
     ("backgammon", include_str!("packs/backgammon.js")),
     ("checkers", include_str!("packs/checkers.js")),
@@ -14,7 +14,6 @@ const PACKS: [(&str, &str); 15] = [
     ("dominoes", include_str!("packs/dominoes.js")),
     ("fireworks", include_str!("packs/fireworks.js")),
     ("five-dice", include_str!("packs/five-dice.js")),
-    ("four-in-a-row", include_str!("packs/four-in-a-row.js")),
     ("four-walls", include_str!("packs/four-walls.js")),
     ("goofspiel", include_str!("packs/goofspiel.js")),
     ("hex", include_str!("packs/hex.js")),

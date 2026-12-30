@@ -102,21 +102,13 @@ impl Packs {
         sources: impl IntoIterator<Item = (&'a str, String)>,
         limits: Limits,
     ) -> Result<Packs, PacksError> {
-        Packs::load_from(sources.into_iter().map(|(n, s)| (n, s, None)), limits)
+        let programs = sources.into_iter();
+        let programs = programs.map(|(name, source)| (name, Program::Script(source.into()), None));
+        Packs::load_from(programs, limits)
     }
 
     /// Loads packs with their assets, from each one's folder when it has one.
     pub fn load_from<'a>(
-        sources: impl IntoIterator<Item = (&'a str, String, Option<&'a Path>)>,
-        limits: Limits,
-    ) -> Result<Packs, PacksError> {
-        let programs = sources
-            .into_iter()
-            .map(|(name, source, root)| (name, Program::Script(source.into()), root));
-        Packs::load_programs(programs, limits)
-    }
-
-    fn load_programs<'a>(
         programs: impl IntoIterator<Item = (&'a str, Program, Option<&'a Path>)>,
         limits: Limits,
     ) -> Result<Packs, PacksError> {
@@ -258,7 +250,7 @@ impl Packs {
         let programs = files
             .iter()
             .map(|(name, program, root)| (name.as_str(), program.clone(), Some(root.as_path())));
-        Packs::load_programs(programs, limits)
+        Packs::load_from(programs, limits)
     }
 
     /// A pack, by id.

@@ -320,6 +320,22 @@ pub enum Intent<G: Game> {
     },
 }
 
+impl<G: Game> Intent<G> {
+    /// Whose doing it is; a timer's running out is nobody's.
+    pub fn seat(&self) -> Option<G::Seat> {
+        match *self {
+            Intent::Move { seat, .. }
+            | Intent::Shift { seat, .. }
+            | Intent::Flip { seat, .. }
+            | Intent::Roll { seat, .. }
+            | Intent::Settled { seat, .. }
+            | Intent::Button { seat, .. }
+            | Intent::Write { seat, .. } => Some(seat),
+            Intent::Timeout { .. } => None,
+        }
+    }
+}
+
 impl<G: Game> From<engine::Intent> for Intent<G> {
     fn from(from: engine::Intent) -> Self {
         use engine::Intent as E;

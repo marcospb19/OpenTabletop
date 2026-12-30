@@ -2,10 +2,8 @@
 //! any other.
 
 mod common;
-#[path = "../../script/tests/common/mod.rs"]
-mod modules;
 
-use common::{Client, TestServer, packs_folder, settings};
+use common::{Client, TestServer, modules, packs_folder, settings};
 use opentabletop_protocol::{Location, ServerMessage, Stage};
 use opentabletop_server::Packs;
 

@@ -4,20 +4,6 @@
   "about": "Plays like Connect Four, a game by Howard Wexler and Ned Strongin.",
   "version": "0.1.0",
   "sdk": 0,
-  "seats": [
-    {
-      "id": "red",
-      "name": "Red",
-      "color": "#d23a32",
-      "side": 0
-    },
-    {
-      "id": "yellow",
-      "name": "Yellow",
-      "color": "#e8b923",
-      "side": 0
-    }
-  ],
   "assets": {
     "cover": {
       "kind": "image",
@@ -44,6 +30,43 @@
       "path": "yellow-won.svg"
     }
   },
+  "objects": [
+    {
+      "proto": "frame",
+      "at": {
+        "free": [
+          0,
+          0,
+          -4
+        ]
+      }
+    }
+  ],
+  "options": {
+    "level": {
+      "label": "How well the computer plays",
+      "choices": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "default": "medium"
+    }
+  },
+  "seats": [
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#d23a32",
+      "side": 0
+    },
+    {
+      "id": "yellow",
+      "name": "Yellow",
+      "color": "#e8b923",
+      "side": 0
+    }
+  ],
   "prototypes": {
     "frame": {
       "appearance": {
@@ -130,29 +153,6 @@
         18,
         12
       ]
-    }
-  },
-  "objects": [
-    {
-      "proto": "frame",
-      "at": {
-        "free": [
-          0,
-          0,
-          -4
-        ]
-      }
-    }
-  ],
-  "options": {
-    "level": {
-      "label": "How well the computer plays",
-      "choices": [
-        "easy",
-        "medium",
-        "hard"
-      ],
-      "default": "medium"
     }
   }
 }

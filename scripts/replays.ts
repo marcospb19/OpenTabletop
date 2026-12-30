@@ -127,8 +127,8 @@ export interface Replay {
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x ?? null)) as T;
 
-export function record(s: Scenario): Replay {
-  const game = packs[s.pack] as unknown as Parameters<typeof harness>[0];
+/** Plays a scenario; `game` is the pack's own, unless it's another version of it. */
+export function record(s: Scenario, game = packs[s.pack] as unknown as Parameters<typeof harness>[0]): Replay {
   const seats = s.seats ?? game.manifest.seats.map((x) => x.id);
   const h = harness(game, { seed: s.seed, seats, options: (s.options ?? {}) as never, enforce: s.enforce ?? true, dice: "manual" });
   const viewers: (string | null)[] = [...seats, null];
@@ -281,7 +281,7 @@ export function record(s: Scenario): Replay {
   };
 }
 
-export const replayJson = (s: Scenario) => JSON.stringify(record(s)) + "\n";
+export const replayJson = (...of: Parameters<typeof record>) => JSON.stringify(record(...of)) + "\n";
 
 /** Where the script host's tests read the replays from. */
 export const replays = new URL("../crates/script/tests/replays/", import.meta.url);

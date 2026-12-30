@@ -1,0 +1,15 @@
+[package]
+name = "opentabletop-testing"
+description = "For testing the rules of packs written in Rust"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+opentabletop-engine = { path = "../engine" }
+opentabletop-script = { path = "../script" }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints]
+workspace = true

@@ -25,6 +25,13 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             client/package-lock.json
+      # Some of the games are written in Rust, and the tests play them.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: games
       - run: npm ci
       - run: npm ci --prefix client
       # The games and the SDK. If it says a bundle is out of date: `npm run fixtures`.

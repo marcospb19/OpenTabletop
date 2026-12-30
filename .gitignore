@@ -4,3 +4,5 @@ target/
 dist/
 test-results/
 playwright-report/
+# Compiled by `npm run fixtures`
+/crates/script/tests/packs/*.wasm

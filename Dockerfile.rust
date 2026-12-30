@@ -23,11 +23,11 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY games games
 RUN cargo build --release --locked --target wasm32-unknown-unknown --manifest-path games/Cargo.toml
-# A game's bundle gives way to its module: two packs can't have one id.
+# A game's bundle, if it has one, gives way to its module: two packs can't have one id.
 RUN cp -R crates/script/tests/packs packs \
   && for module in games/target/wasm32-unknown-unknown/release/*.wasm; do \
     name=$(basename "$module" .wasm | tr _ -) \
-    && rm "packs/$name.js" \
+    && rm -f "packs/$name.js" \
     && cp "$module" "packs/$name.wasm" \
     || exit 1; \
   done

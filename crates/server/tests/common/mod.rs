@@ -2,15 +2,20 @@
 
 #![allow(dead_code)] // each test file uses its own part of this
 
+#[path = "../../../script/tests/common/mod.rs"]
+pub mod modules;
+
 use futures_util::{SinkExt, StreamExt};
 use opentabletop_protocol::{
     ClientAction, ClientMessage, ClientObject, JoinRefused, JoinRoom, Joined, Location, Member,
     NewRoom, Panel, Refusal, ServerMessage, Stage, Update,
 };
+use opentabletop_script::Program;
 use opentabletop_server::{Packs, PerAddress, Settings, serve};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -27,7 +32,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 15] = [
+pub const PACKS: [(&str, &str); 14] = [
     (
         "arcana",
         include_str!("../../../script/tests/packs/arcana.js"),
@@ -61,10 +66,6 @@ pub const PACKS: [(&str, &str); 15] = [
         include_str!("../../../script/tests/packs/five-dice.js"),
     ),
     (
-        "four-in-a-row",
-        include_str!("../../../script/tests/packs/four-in-a-row.js"),
-    ),
-    (
         "four-walls",
         include_str!("../../../script/tests/packs/four-walls.js"),
     ),
@@ -83,6 +84,10 @@ pub const PACKS: [(&str, &str); 15] = [
     ),
     ("ludo", include_str!("../../../script/tests/packs/ludo.js")),
 ];
+
+/// The game that's written in Rust.
+static FOUR_IN_A_ROW: LazyLock<Program> =
+    LazyLock::new(|| Program::compile(&modules::game("four-in-a-row")).unwrap());
 
 pub fn settings() -> Settings {
     Settings {
@@ -115,16 +120,27 @@ impl TestServer {
     /// With the real packs, and these too (as `(name, bundled source)`).
     pub async fn with(settings: Settings, extra: &[(&str, String)]) -> Self {
         // The real packs with their assets, as the server finds them.
-        let roots: Vec<PathBuf> = PACKS
+        let mut real: Vec<_> = PACKS
             .iter()
-            .map(|(name, _)| packs_folder().join(name))
+            .map(|&(name, source)| {
+                (
+                    name,
+                    Program::Script(source.into()),
+                    packs_folder().join(name),
+                )
+            })
             .collect();
-        let sources = PACKS
+        let name = "four-in-a-row";
+        real.push((name, FOUR_IN_A_ROW.clone(), packs_folder().join(name)));
+        let programs = real
             .iter()
-            .zip(&roots)
-            .map(|(&(name, source), root)| (name, source.to_owned(), Some(root.as_path())))
-            .chain(extra.iter().map(|(n, s)| (*n, s.clone(), None)));
-        let packs = Packs::load_from(sources, settings.script).unwrap();
+            .map(|(name, program, root)| (*name, program.clone(), Some(root.as_path())))
+            .chain(
+                extra
+                    .iter()
+                    .map(|(name, source)| (*name, Program::Script(source.as_str().into()), None)),
+            );
+        let packs = Packs::load_from(programs, settings.script).unwrap();
         Self::serving(settings, packs).await
     }
 

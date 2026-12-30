@@ -1,5 +1,16 @@
-//! Four in a Row, the same game as `../../game.ts`, which has the rules. The
-//! computer's thinking is in `think.rs`.
+//! Four in a Row: plays like Connect Four. The rules are old and nobody's to own;
+//! the name "Connect Four" is a trademark, so this pack goes by the game's generic
+//! one.
+//!
+//! Rules: a frame seven columns wide and six holes tall. Red goes first. On your
+//! turn, drop one of your discs into a column with room in it; it falls to the
+//! lowest empty hole. Four of your discs in a line (across, up or diagonally) wins.
+//! A full frame with no line is a draw.
+//!
+//! The frame stands up on the table, facing the players, who both sit in front of
+//! it. A disc dropped anywhere over a column falls to the bottom of it.
+//!
+//! The computer can play either side, at three levels: see `think.rs`.
 
 mod think;
 

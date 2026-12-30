@@ -9,11 +9,13 @@ use std::sync::OnceLock;
 
 fn build(workspace: &str, what: &[&str], module: &str) -> Vec<u8> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // Cargo only sets it for tests: the server's load example has this code too.
+    let Some(folder) = option_env!("CARGO_TARGET_TMPDIR") else {
+        panic!("only tests build packs")
+    };
     // Each workspace has a folder of its own, apart from the one the tests were
     // built in, which another cargo may be holding on to.
-    let target = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("wasm")
-        .join(workspace);
+    let target = PathBuf::from(folder).join("wasm").join(workspace);
     let out = Command::new(env!("CARGO"))
         .args(["build", "--release", "--locked"])
         .args(["--target", "wasm32-unknown-unknown", "--manifest-path"])

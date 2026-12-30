@@ -1,5 +1,5 @@
 //! Rooms end to end: HTTP to open and join, then WebSockets, with real packs
-//! running in QuickJS.
+//! running in QuickJS, and one in Wasmtime.
 
 mod common;
 
@@ -8,6 +8,7 @@ use opentabletop_physics::d6_face;
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Location, Refusal, ServerMessage, Stage, close,
 };
+use opentabletop_script::Program;
 use opentabletop_server::{ASSETS_PATH, Packs, PacksError, Settings};
 use std::collections::HashMap;
 use std::time::Duration;
@@ -725,7 +726,11 @@ fn packs_keep_to_their_own_folders_and_files() {
     let load = |path: &str| {
         let source = with_asset(path);
         Packs::load_from(
-            [("test", source, Some(folder.as_path()))],
+            [(
+                "test",
+                Program::Script(source.into()),
+                Some(folder.as_path()),
+            )],
             settings().script,
         )
     };

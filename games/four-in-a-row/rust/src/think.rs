@@ -1,5 +1,8 @@
-//! How the computer chooses a column: the same search as `../../think.ts`, move
-//! for move, so that both make the same choice. See there for how it works.
+//! How the computer chooses a column. It plays the next few moves out in its head,
+//! both sides at their best (a negamax search with alpha-beta pruning), and judges
+//! where that leads by the lines of four each side could still fill.
+//!
+//! Only the holes in and a column out, so it can be tried without a table.
 
 use std::cmp::Ordering;
 use std::sync::LazyLock;
@@ -344,6 +347,13 @@ mod tests {
             assert_eq!(look(&["x......", "x......", "ooo...x"]), [3]);
             assert_eq!(look(&["..o....", "..o....", "x.o...x"]), [2]);
         }
+    }
+
+    /// Two in the open are stopped before they're three.
+    #[test]
+    fn the_computer_sees_a_trap_coming() {
+        let cols = best(&drawn(&["..oo..."]), 4, 6_000);
+        assert!(cols.iter().all(|col| [1, 4].contains(col)), "{cols:?}");
     }
 
     #[test]

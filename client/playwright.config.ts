@@ -6,6 +6,9 @@
 //
 // (`--bypass-lock`: Vite otherwise refuses a second dev server in one folder.)
 //
+// The games written in Rust are served as `npm run fixtures` last compiled them, and
+// aren't in git: run that first.
+//
 // It uses the Chrome installed on the machine. Without one, run
 // `npx playwright install chromium` once and set E2E_BROWSER=chromium.
 

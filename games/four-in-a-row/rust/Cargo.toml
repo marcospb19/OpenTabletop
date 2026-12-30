@@ -1,6 +1,6 @@
 [package]
 name = "four-in-a-row"
-description = "Four in a Row, as in ../game.ts, in Rust"
+description = "Four in a Row: plays like Connect Four"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -12,6 +12,9 @@ crate-type = ["cdylib"]
 [dependencies]
 opentabletop-sdk.workspace = true
 serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+opentabletop-testing.workspace = true
 
 [lints]
 workspace = true

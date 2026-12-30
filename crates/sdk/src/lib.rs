@@ -24,15 +24,16 @@
 //! but the state: each room has its own copy of the pack, which starts afresh
 //! after a fault.
 //!
-//! This is an experiment, with what Arcana and Four in a Row need and little more.
+//! To test a pack's rules, see `crates/testing`.
+//!
+//! This is an experiment, with what the games written with it need and little more.
 //! Missing:
 //!
-//! - on the table: rolling, flipping and removing objects, and changing an object's
-//!   owner or value;
-//! - on a grid: everything in a cell (there's only the top one), and every cell
-//!   that has something in it;
+//! - on the table: rolling and flipping objects, and changing an object's owner or
+//!   value;
+//! - on a grid: everything in a cell (there's only the top one);
 //! - in `setup` and `handle`: reading back `active` and `result`;
-//! - take-backs, timers and `ctx.debug`;
+//! - take-backs and `ctx.debug`;
 //! - packs without rules.
 //!
 //! ```
@@ -124,7 +125,8 @@ pub use opentabletop_sdk_derive::Name;
 pub use serde_json::{Value, json};
 pub use types::{Action, Filter, GameRecord, GameResult, Intent, Location, Object, SpawnOptions};
 pub use ui::{
-    Panel, PanelPlace, TableCell, Tone, UiNode, button, primary_button, row, text, text_in,
+    ButtonIcon, ButtonOptions, Panel, PanelPlace, TableCell, Tone, UiNode, button, button_with,
+    primary_button, row, text, text_in,
 };
 
 #[doc(hidden)]
