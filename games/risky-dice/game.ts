@@ -359,13 +359,11 @@ export default defineGame(manifest, {
         // Folded there, but in sight: the right side is full.
         place: "left",
         body: [
-          text(`The first to bank ${options.target} points wins.`, "strong"),
-          text("On your turn, roll all six dice and click the ones you want to score. Click one again to put it back."),
-          text("Then bank your points and end your turn, or roll the dice that are left to add more."),
-          text("If nothing in a roll scores, you go bust: you lose this turn's points, but not what you've banked."),
-          text("You must take at least one die that scores, but needn't take them all. The fewer you roll, the likelier a bust: about 1 in 6 with four dice, 2 in 3 with one."),
-          text("Once you've taken all six, you can roll them all again and keep adding."),
-          text("Three alike, or a run like 1 2 3 4 5, must come from one roll. Dice set aside earlier don't count."),
+          text(`The first to secure ${options.target} points wins.`, "strong"),
+          text("On your turn, roll all dice, then pick the dice you want to score."),
+          text("After scoring, you can end your turn and secure your points, or risk rolling the remaining and scoring more."),
+          text("If you roll and can't score, you go BUST and lose the turn's points."),
+          text("If there are no dice to be rolled, you regain all 6 dice!! But don't be too greedy, you need to secure your points at some point."),
           text(manifest.about, "muted"),
         ],
       },
