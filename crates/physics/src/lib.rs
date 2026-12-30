@@ -30,11 +30,22 @@ pub type Pose = [f32; 7];
 pub const FRAME_MS: u32 = 32;
 
 /// Physics steps per frame of a path.
-const STEPS_PER_FRAME: u32 = 4;
+const STEPS_PER_FRAME: u32 = 8;
 /// The longest a throw may take; dice that still move then stop where they are.
 const LONGEST_MS: u32 = 8000;
 /// Each die is nudged at most this often when it comes to rest on an edge.
 const NUDGES: u32 = 6;
+/// What pulls thrown dice down, in m/s²: about half the real thing. Dice this
+/// small would stop too soon to follow otherwise.
+const GRAVITY: f32 = 5.0;
+/// How much of its speed a die keeps when it bounces.
+const BOUNCE: f32 = 0.75;
+/// How long the dice are shaken in the hand before the first one leaves it.
+const SHAKE_MS: u32 = 320;
+/// How long after it the last one may leave.
+const STAGGER_MS: u32 = 120;
+/// How fast the hand shakes, in radians per second: about seven times a second.
+const SHAKE: f32 = 44.0;
 /// How flat a die must lie for its face to count: the up face within ~8°.
 const FLAT: f32 = 0.99;
 
@@ -70,6 +81,16 @@ pub struct Throw<'a> {
     pub seed: u64,
 }
 
+/// A die in the hand: shaken there until it's let go.
+struct Held {
+    /// The step it leaves the hand on.
+    release: u32,
+    at: Vec3,
+    turn: Quat,
+    velocity: Vec3,
+    spin: Vec3,
+}
+
 /// How a throw went, die by die in the throw's order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flight {
@@ -80,7 +101,7 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// How long the dice are in the air, in ms.
+    /// How long the throw takes, shaking included, in ms.
     pub fn duration_ms(&self) -> u32 {
         let frames = self.paths.first().map_or(1, Vec::len);
         (frames.saturating_sub(1) as u32) * FRAME_MS
@@ -128,7 +149,9 @@ pub(crate) fn yaw(degrees: f32) -> Quat {
 pub fn throw(t: &Throw) -> Flight {
     let mut rng = fastrand::Rng::with_seed(t.seed);
     let mut world = PhysicsWorld::default();
-    world.integration_parameters.dt = (FRAME_MS as f32 / STEPS_PER_FRAME as f32) / 1000.0;
+    let world_dt = (FRAME_MS as f32 / STEPS_PER_FRAME as f32) / 1000.0;
+    world.integration_parameters.dt = world_dt;
+    world.gravity = Vec3::NEG_Y * GRAVITY;
     // Tolerances scale with this: dice are a couple of centimetres.
     world.integration_parameters.length_unit = 0.05;
     world.integration_parameters.num_solver_iterations = 8;
@@ -153,7 +176,7 @@ pub fn throw(t: &Throw) -> Flight {
         &mut world,
         Vec3::new(0.0, -wall, 0.0),
         Vec3::new(hx + wall * 2.0, wall, hz + wall * 2.0),
-        0.4,
+        0.65,
     );
     for (x, z, half) in [
         (hx + wall, 0.0, Vec3::new(wall, high, hz + wall * 2.0)),
@@ -161,7 +184,7 @@ pub fn throw(t: &Throw) -> Flight {
         (0.0, hz + wall, Vec3::new(hx + wall * 2.0, high, wall)),
         (0.0, -hz - wall, Vec3::new(hx + wall * 2.0, high, wall)),
     ] {
-        fixed(&mut world, Vec3::new(x, high, z), half, 0.55);
+        fixed(&mut world, Vec3::new(x, high, z), half, 0.75);
     }
     for lying in t.lying {
         let (at, rotation) = from_pose(&lying.pose);
@@ -196,36 +219,50 @@ pub fn throw(t: &Throw) -> Flight {
     let depth = reach(toward);
     let width = reach(across);
     let largest = t.dice.iter().map(|d| d.size).fold(1.0, f32::max) * CM;
-    let gap = (largest * 1.8).min(width * 2.0 / t.dice.len().max(1) as f32);
+    // Far enough apart to turn freely: in rows that fit the tray, one above another.
+    let gap = largest * 1.8;
+    let per_row = ((width * 2.0 / gap) as usize).clamp(1, t.dice.len().max(1));
     let back = (depth - largest * 1.5).max(0.0);
 
+    // The hand goes up and down, and a little from side to side, dice and all.
+    let shaken = |step: u32| {
+        let angle = SHAKE * step as f32 * world_dt;
+        (Vec3::Y * angle.sin() * 0.5 + across * (angle * 0.5).sin() * 0.3) * largest
+    };
+
     let mut dice = Vec::with_capacity(t.dice.len());
+    let mut held = Vec::with_capacity(t.dice.len());
     for (i, die) in t.dice.iter().enumerate() {
         let h = die.size * CM / 2.0;
-        let along = (i as f32 - (t.dice.len() as f32 - 1.0) / 2.0) * gap;
-        let start = toward * back
-            + across * along
-            + Vec3::Y * (largest * 3.0 + h + rng.f32() * largest * 2.0);
-        // At a point in the far half of the tray, reached in a fifth to a
-        // third of a second, but never just dropped: a narrow tray gets a
-        // throw along it that rattles round its walls.
+        let (row, column) = (i / per_row, i % per_row);
+        let in_row = per_row.min(t.dice.len() - row * per_row);
+        let along = (column as f32 - (in_row as f32 - 1.0) / 2.0) * gap;
+        let start = toward * back + across * along + Vec3::Y * (largest * 3.0 + row as f32 * gap);
+        // At a point in the far half of the tray, some harder than others, but
+        // never just dropped: a narrow tray gets a throw along it that rattles
+        // round its walls.
         let target =
             -toward * depth * (0.2 + rng.f32() * 0.7) + across * width * (rng.f32() - 0.5) * 1.6;
         let flat = Vec3::new(target.x - start.x, 0.0, target.z - start.z);
-        let speed = (flat.length() * (3.0 + rng.f32() * 2.0)).clamp(0.6 + rng.f32() * 0.4, 2.5);
-        let velocity =
-            flat.normalize_or(-toward) * speed + Vec3::Y * speed * (rng.f32() * 0.3 - 0.1);
+        let speed = (flat.length() * (4.0 + rng.f32() * 3.0)).clamp(0.8 + rng.f32() * 0.5, 2.8);
+        // Down at the floor, to bounce back up off it.
+        let velocity = flat.normalize_or(-toward) * speed - Vec3::Y * (0.4 + rng.f32() * 0.6);
         // Tumbling, about a random axis.
         let axis =
             Vec3::new(rng.f32() - 0.5, rng.f32() - 0.5, rng.f32() - 0.5).normalize_or(Vec3::X);
-        let spin = axis * (15.0 + rng.f32() * 20.0);
-        let body = RigidBodyBuilder::dynamic()
-            .pose(Pose3::from_parts(
-                middle + turn * start,
-                random_turn(&mut rng),
-            ))
-            .linvel(turn * velocity)
-            .angvel(turn * spin)
+        let spin = axis * (30.0 + rng.f32() * 25.0);
+        // The lowest row leaves first, so that none falls onto one still held.
+        let rows = t.dice.len().div_ceil(per_row) as f32;
+        let late = (row as f32 + rng.f32()) / rows * STAGGER_MS as f32;
+        let hand = Held {
+            release: (SHAKE_MS + late as u32) * STEPS_PER_FRAME / FRAME_MS,
+            at: start,
+            turn: random_turn(&mut rng),
+            velocity: turn * velocity,
+            spin: turn * spin,
+        };
+        let body = RigidBodyBuilder::kinematic_position_based()
+            .pose(hand.pose(0, middle, turn, shaken(0)))
             .ccd_enabled(true)
             .can_sleep(false)
             .linear_damping(0.05)
@@ -234,9 +271,11 @@ pub fn throw(t: &Throw) -> Flight {
         let collider = ColliderBuilder::round_cuboid(h * 0.9, h * 0.9, h * 0.9, h * 0.1)
             .density(1200.0)
             .friction(0.4)
-            .restitution(0.5);
+            .restitution(BOUNCE);
         dice.push(world.insert(body, collider).0);
+        held.push(hand);
     }
+    let all_thrown = held.iter().map(|h| h.release).max().unwrap_or(0);
 
     let pose = |world: &PhysicsWorld, i: usize| world.bodies[dice[i]].position().to_owned();
     let mut paths: Vec<Vec<Pose>> = (0..dice.len())
@@ -246,6 +285,21 @@ pub fn throw(t: &Throw) -> Flight {
     let mut nudges = vec![0; dice.len()];
     let mut step = 0;
     loop {
+        for (hand, &d) in held.iter().zip(&dice) {
+            let body = &mut world.bodies[d];
+            if step < hand.release {
+                body.set_next_kinematic_position(hand.pose(
+                    step + 1,
+                    middle,
+                    turn,
+                    shaken(step + 1),
+                ));
+            } else if step == hand.release {
+                body.set_body_type(RigidBodyType::Dynamic, true);
+                body.set_linvel(hand.velocity, true);
+                body.set_angvel(hand.spin, true);
+            }
+        }
         world.step();
         step += 1;
         if step % STEPS_PER_FRAME == 0 {
@@ -261,14 +315,14 @@ pub fn throw(t: &Throw) -> Flight {
             let body = &world.bodies[d];
             body.linvel().length() > 0.01 || body.angvel().length() > 0.3
         });
-        still = if moving || elapsed < 300 {
+        still = if moving || step <= all_thrown {
             0
         } else {
             still + 1
         };
         // Stopped for a tenth of a second, on whole frames: done, unless a die
         // has come to rest on an edge or a corner. That one gets a nudge.
-        if still < 12 || step % STEPS_PER_FRAME != 0 {
+        if still < 3 * STEPS_PER_FRAME || step % STEPS_PER_FRAME != 0 {
             continue;
         }
         let mut nudged = false;
@@ -331,6 +385,17 @@ pub fn throw(t: &Throw) -> Flight {
         faces.push(face);
     }
     Flight { faces, paths }
+}
+
+impl Held {
+    /// Where it is in the hand at a step, `shaken` being how far the hand has
+    /// moved: rocking to and fro, and turning as it will fly when it's let go.
+    fn pose(&self, step: u32, middle: Vec3, tray: Quat, shaken: Vec3) -> Pose3 {
+        let dt = FRAME_MS as f32 / STEPS_PER_FRAME as f32 / 1000.0;
+        let before = (step as f32 - self.release as f32) * dt;
+        let rock = Quat::from_scaled_axis(self.spin * (SHAKE * before).sin() / SHAKE);
+        Pose3::from_parts(middle + tray * (self.at + shaken), rock * self.turn)
+    }
 }
 
 /// A rotation picked evenly from all of them.

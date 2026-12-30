@@ -163,8 +163,9 @@ fn dice_come_in_from_the_thrower() {
                     along > 5.0,
                     "turned {rotation}, from {from}: starts {along} cm toward the thrower"
                 );
-                let first = path[1];
-                let moving = (first[0] - start[0]) * toward.0 + (first[2] - start[2]) * toward.1;
+                // Shaken in the hand, then in: half a second later all are on their way.
+                let later = path[(500 / FRAME_MS) as usize];
+                let moving = (later[0] - start[0]) * toward.0 + (later[2] - start[2]) * toward.1;
                 assert!(
                     moving < 0.0,
                     "turned {rotation}, from {from}: moves away from the middle"
