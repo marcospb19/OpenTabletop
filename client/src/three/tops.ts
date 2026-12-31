@@ -1,5 +1,5 @@
 // What a table can be covered with, besides felt (see `cloth`): walnut boards,
-// leather, linen, marble, slate, cork and velvet. Each is a square that repeats, drawn when first asked for.
+// leather, linen, marble, slate, a night sky and velvet. Each is a square that repeats, drawn when first asked for.
 // None is pale: names and outlines on the table are white.
 
 import * as THREE from "three";
@@ -204,26 +204,40 @@ function slate(): Square {
   );
 }
 
-/** Crumbs of bark pressed together, a few of them much darker. */
-function cork(): Square {
-  const CELLS = 80;
-  const cell = PIXELS / CELLS;
-  const lump = lumps(CELLS);
-  const crumbs = Float32Array.from({ length: CELLS * CELLS }, () => Math.random());
-  const [bendX, bendY] = [noise(110, 110), noise(110, 110)];
-  const fine = noise(400, 400);
-  return painted(
-    (x, y) => {
-      const [mine, inside] = lump(x / cell + bendX(x, y) * 0.9, y / cell + bendY(x, y) * 0.9);
-      const crumb = crumbs[mine]!;
-      const up = clamp(inside / 0.25);
-      const tone = crumb < 0.06 ? 0.22 : 0.42 + crumb * 0.22;
-      const rough = fine(x, y) - 0.5;
-      return [0.4 + up * 0.2 + rough * 0.3, clamp(tone - (1 - up) * 0.1 + rough * 0.2)];
-    },
-    [50, 33, 22],
-    [146, 108, 76],
-  );
+/** A dark night sky: faint blue haze, and stars strewn over it, most of them small and dim. */
+function night(): Square {
+  const STARS = 900;
+  const [bendX, bendY] = [noise(4, 4), noise(4, 4)];
+  const [broad, middling, fine] = [noise(3, 3), noise(8, 8), noise(24, 24)];
+  const haze = new Float32Array(PIXELS * PIXELS);
+  for (let y = 0; y < PIXELS; y++) {
+    for (let x = 0; x < PIXELS; x++) {
+      const [gx, gy] = [x + (bendX(x, y) - 0.5) * 200, y + (bendY(x, y) - 0.5) * 200];
+      haze[y * PIXELS + x] = smooth(clamp((broad(gx, gy) * 0.55 + middling(gx, gy) * 0.3 + fine(gx, gy) * 0.15 - 0.3) / 0.5));
+    }
+  }
+  // How much of each star's light falls on a place: red, green and blue.
+  const shine = new Float32Array(PIXELS * PIXELS * 3);
+  const tints: Color[] = [[255, 255, 255], [205, 220, 255], [255, 232, 200]];
+  for (let i = 0; i < STARS; i++) {
+    const [sx, sy] = [Math.random() * PIXELS, Math.random() * PIXELS];
+    const tint = tints[Math.floor(Math.random() * tints.length)]!;
+    // Few are bright, and those are larger, with a faint glow.
+    const bright = Math.random() ** 5;
+    const wide = 0.9 + bright * 1.5;
+    const reach = Math.ceil(wide * 6);
+    for (let y = Math.floor(sy) - reach; y <= sy + reach; y++) {
+      for (let x = Math.floor(sx) - reach; x <= sx + reach; x++) {
+        const far = Math.hypot(x - sx, y - sy) / wide;
+        const light = Math.exp(-far * far) * (0.45 + bright * 0.75) + Math.exp(-far * 0.9) * bright * 0.25;
+        // Over an edge, it goes on at the other.
+        const at = ((y + PIXELS) % PIXELS) * PIXELS + ((x + PIXELS) % PIXELS);
+        for (let c = 0; c < 3; c++) shine[at * 3 + c]! += light * tint[c]!;
+      }
+    }
+  }
+  const [dark, light]: [Color, Color] = [[27, 34, 68], [58, 71, 124]];
+  return drawSquare(new Float32Array(PIXELS * PIXELS), (c, at) => mix(dark[c]!, light[c]!, haze[at]!) + shine[at * 3 + c]!);
 }
 
 /** Short pile, brushed this way here and that way there: lighter where it leans one way. */
@@ -251,7 +265,7 @@ const SQUARES: Record<Exclude<Top, "felt">, { draw: () => Square; across: number
   linen: { draw: linen, across: 36, look: { roughness: 1, specularIntensity: 0 } },
   marble: { draw: marble, across: 90, look: { roughness: 0.35, specularIntensity: 0.5 } },
   slate: { draw: slate, across: 70, look: { roughness: 0.85, specularIntensity: 0.3 } },
-  cork: { draw: cork, across: 36, look: { roughness: 1, specularIntensity: 0 } },
+  night: { draw: night, across: 90, look: { roughness: 1, specularIntensity: 0 } },
   velvet: { draw: velvet, across: 60, look: { roughness: 1, specularIntensity: 0, sheen: 1, sheenColor: "#4a2c60", sheenRoughness: 0.4 } },
 };
 

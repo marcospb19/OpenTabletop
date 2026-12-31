@@ -132,12 +132,12 @@
       linear-gradient(192deg, transparent 63%, rgba(12, 16, 20, 0.45) 64%, transparent 69%),
       linear-gradient(100deg, #4b555f, #5d6872 55%, #465059);
   }
-  .cork {
+  .night {
     background:
-      radial-gradient(circle, rgba(58, 32, 15, 0.75) 0 1.5px, transparent 2px) 0 0 / 17px 13px,
-      radial-gradient(circle, rgba(88, 52, 26, 0.6) 0 1px, transparent 1.7px) 5px 4px / 7px 9px,
-      radial-gradient(circle, rgba(226, 176, 124, 0.45) 0 1px, transparent 2px) 2px 7px / 9px 7px,
-      #966540;
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px) 4px 9px / 41px 37px,
+      radial-gradient(circle, rgba(205, 220, 255, 0.8) 0 0.7px, transparent 1.4px) 13px 3px / 23px 29px,
+      radial-gradient(circle, rgba(255, 232, 200, 0.6) 0 0.6px, transparent 1.3px) 7px 15px / 17px 19px,
+      radial-gradient(ellipse at 65% 35%, #2a3462, #0d1128 75%);
   }
   .velvet {
     background:

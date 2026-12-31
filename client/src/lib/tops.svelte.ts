@@ -11,7 +11,7 @@ export const TOPS = {
   linen: "Blue linen",
   marble: "Black marble",
   slate: "Slate",
-  cork: "Cork",
+  night: "Starry night",
   velvet: "Purple velvet",
 } as const;
 
