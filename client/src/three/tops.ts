@@ -8,7 +8,7 @@ import { type Cover, TOPS, type Top, type Variant } from "../lib/tops.svelte";
 import { felt } from "./cloth";
 import { crushedVelvet, evenVelvet, herringboneLinen, linen, navyLinen, velvet } from "./fabrics";
 import { leather, oxblood, stitched } from "./leathers";
-import { night } from "./night";
+import { blueNight, milkyWay, nebula, night } from "./night";
 import { type Square, covered } from "./square";
 import { honedSlate, marble, marquina, portoro, slate, slateTiles } from "./stones";
 import { herringbone, slab, walnut, widePlanks } from "./woods";
@@ -49,7 +49,10 @@ const SQUARES: { [T in Exclude<Top, "felt">]: Record<Variant<T>, Drawing> } = {
     tiles: { draw: slateTiles, across: 120, look: { roughness: 0.8, specularIntensity: 0.3 } },
   },
   night: {
-    plain: { draw: night, across: 90, look: { roughness: 1, specularIntensity: 0 } },
+    clear: { draw: night, across: 90, look: { roughness: 1, specularIntensity: 0 } },
+    "milky-way": { draw: milkyWay, across: 130, look: { roughness: 1, specularIntensity: 0 } },
+    nebula: { draw: nebula, across: 90, look: { roughness: 1, specularIntensity: 0 } },
+    blue: { draw: blueNight, across: 90, look: { roughness: 1, specularIntensity: 0 } },
   },
   velvet: {
     brushed: { draw: velvet, across: 60, look: { roughness: 1, specularIntensity: 0, sheen: 1, sheenColor: "#4a2c60", sheenRoughness: 0.4 } },

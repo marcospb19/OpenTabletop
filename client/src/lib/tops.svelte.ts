@@ -16,7 +16,7 @@ export const TOPS = {
   linen: { name: "Blue linen", variants: ["plain-weave", "fine-weave", "herringbone"] },
   marble: { name: "Black marble", variants: ["pale-veins", "gold-veins", "white-veins"] },
   slate: { name: "Slate", variants: ["riven", "honed", "tiles"] },
-  night: { name: "Starry night", variants: ["plain"] },
+  night: { name: "Starry night", variants: ["clear", "milky-way", "nebula", "blue"] },
   velvet: { name: "Purple velvet", variants: ["brushed", "even", "crushed"] },
 } as const;
 

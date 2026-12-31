@@ -286,6 +286,28 @@
       radial-gradient(circle, rgba(255, 232, 200, 0.6) 0 0.6px, transparent 1.3px) 7px 15px / 17px 19px,
       radial-gradient(ellipse at 65% 35%, #2a3462, #0d1128 75%);
   }
+  .night.milky-way {
+    background:
+      radial-gradient(circle, #fff 0 0.8px, transparent 1.5px) 4px 9px / 31px 27px,
+      radial-gradient(circle, rgba(205, 220, 255, 0.8) 0 0.6px, transparent 1.2px) 13px 3px / 13px 17px,
+      linear-gradient(155deg, transparent 47%, rgba(16, 20, 42, 0.6) 51%, transparent 55%),
+      linear-gradient(155deg, transparent 24%, rgba(140, 146, 196, 0.65) 50%, transparent 76%),
+      #121731;
+  }
+  .night.nebula {
+    background:
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px) 4px 9px / 41px 37px,
+      radial-gradient(circle, rgba(255, 214, 232, 0.8) 0 0.7px, transparent 1.4px) 13px 3px / 23px 29px,
+      radial-gradient(ellipse 45% 70% at 25% 35%, rgba(122, 62, 156, 0.85), transparent),
+      radial-gradient(ellipse 45% 70% at 78% 65%, rgba(36, 118, 140, 0.85), transparent),
+      #15142e;
+  }
+  .night.blue {
+    background:
+      radial-gradient(circle, #fff 0 1.2px, transparent 2.2px) 4px 9px / 47px 41px,
+      radial-gradient(circle, rgba(205, 220, 255, 0.8) 0 0.7px, transparent 1.4px) 13px 3px / 29px 31px,
+      radial-gradient(ellipse at 65% 35%, #37588e, #1a2b50 75%);
+  }
   .velvet {
     background:
       radial-gradient(ellipse at 25% 30%, rgba(170, 118, 206, 0.5), transparent 45%),

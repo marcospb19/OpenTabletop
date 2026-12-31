@@ -73,11 +73,16 @@ test("picking a table again shows it another way, one step at a time, round to t
   await expect(count).toHaveText("1/4");
   await page.keyboard.press("Enter");
   await expect(count).toHaveText("2/4");
-  // Starry night has but one look.
-  await page.getByText("Starry night").click();
-  await page.getByText("Starry night").click();
-  await expect(page.getByRole("radio", { name: "Starry night" })).toBeChecked();
+  // Green felt has but one look.
+  await page.getByText("Green felt").click();
+  await page.getByText("Green felt").click();
+  await expect(page.getByRole("radio", { name: "Green felt" })).toBeChecked();
   await expect(count).toHaveCount(0);
+  const night = page.getByRole("radio", { name: "Starry night" });
+  for (const said of ["clear, 1 of 4", "milky way, 2 of 4", "nebula, 3 of 4", "blue, 4 of 4", "clear, 1 of 4"]) {
+    await page.getByText("Starry night").click();
+    await expect(night).toHaveAccessibleDescription(said);
+  }
   await page.getByText("Walnut").click();
   await expect(count).toHaveText("2/4");
 
