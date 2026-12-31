@@ -204,9 +204,9 @@ function slate(): Square {
   );
 }
 
-/** A dark night sky: faint blue haze, and stars strewn over it, most of them small and dim. */
+/** A dark night sky: faint blue haze, and stars strewn over it, nearly all of them tiny. */
 function night(): Square {
-  const STARS = 900;
+  const STARS = 1500;
   const [bendX, bendY] = [noise(4, 4), noise(4, 4)];
   const [broad, middling, fine] = [noise(3, 3), noise(8, 8), noise(24, 24)];
   const haze = new Float32Array(PIXELS * PIXELS);
@@ -223,13 +223,13 @@ function night(): Square {
     const [sx, sy] = [Math.random() * PIXELS, Math.random() * PIXELS];
     const tint = tints[Math.floor(Math.random() * tints.length)]!;
     // Few are bright, and those are larger, with a faint glow.
-    const bright = Math.random() ** 5;
-    const wide = 0.9 + bright * 1.5;
-    const reach = Math.ceil(wide * 6);
+    const bright = Math.random() ** 9;
+    const wide = (0.9 + bright * 1.5) * 0.8;
+    const reach = Math.ceil(wide * 7);
     for (let y = Math.floor(sy) - reach; y <= sy + reach; y++) {
       for (let x = Math.floor(sx) - reach; x <= sx + reach; x++) {
         const far = Math.hypot(x - sx, y - sy) / wide;
-        const light = Math.exp(-far * far) * (0.45 + bright * 0.75) + Math.exp(-far * 0.9) * bright * 0.25;
+        const light = Math.exp(-far * far) * (0.4 + bright * 0.8) + Math.exp(-far * 0.9) * bright * 0.25;
         // Over an edge, it goes on at the other.
         const at = ((y + PIXELS) % PIXELS) * PIXELS + ((x + PIXELS) % PIXELS);
         for (let c = 0; c < 3; c++) shine[at * 3 + c]! += light * tint[c]!;
