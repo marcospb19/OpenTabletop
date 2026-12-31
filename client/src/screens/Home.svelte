@@ -46,6 +46,11 @@
     }
   }
 
+  /** A room's link, pasted where its code goes, leaves only the code. */
+  function typeCode(typed: string) {
+    typedCode = (typed.includes("#") && tidyCode(typed)) || typed;
+  }
+
   function join(e: SubmitEvent) {
     e.preventDefault();
     const tidy = tidyCode(typedCode);
@@ -96,7 +101,7 @@
             Have a room code?
             <input
               class="input code"
-              bind:value={typedCode}
+              bind:value={() => typedCode, typeCode}
               placeholder="MIRU-KAFO"
               autocapitalize="characters"
               spellcheck="false"
