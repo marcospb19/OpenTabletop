@@ -45,7 +45,7 @@ export const joinRoom = (code: string, nickname: string) =>
   post(`/api/rooms/${encodeURIComponent(code)}/members`, { nickname });
 
 export const JOIN_ERRORS: Record<JoinError | "offline", string> = {
-  bad_nickname: "Use letters, digits and spaces for your name, up to 30.",
+  bad_nickname: "Use letters, digits and spaces for your name, up to 24.",
   nickname_taken: "Someone in that room already has that name.",
   no_such_room: "There's no room with that code.",
   no_such_pack: "This server doesn't have that game.",

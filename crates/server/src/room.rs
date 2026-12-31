@@ -46,7 +46,7 @@ pub(crate) enum ToRoom {
 }
 
 /// Longest nickname, in characters.
-const NICKNAME: usize = 30;
+const NICKNAME: usize = 24;
 
 struct Seat {
     nickname: String,
