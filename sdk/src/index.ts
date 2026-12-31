@@ -3,6 +3,7 @@ export type * from "./table.ts";
 export type * from "./rules.ts";
 export type * from "./ui.ts";
 export { text, button, field, die, player, row, buttonsIn, fieldsIn } from "./ui.ts";
+export { laidFor } from "./seating.ts";
 
 import type { Cell, Location, Manifest, NamesOf } from "./manifest.ts";
 import type { JsonObject, Rules } from "./rules.ts";

@@ -55,6 +55,8 @@ const LINES = ["river", "  Sky\t ", "very", "two words", "nothing", " ", "24/7",
 /** Each seed is one whose random player gets round to most of what the game has. */
 export const scenarios: Scenario[] = [
   { name: "backgammon-match", pack: "backgammon", seed: 3, options: { matchLength: 3 }, steps: 250 },
+  { name: "risky-dice", pack: "risky-dice", seed: 8, seats: ["p1", "p2"], steps: 400 },
+  { name: "risky-dice-three", pack: "risky-dice", seed: 9, seats: ["p1", "p2", "p3"], options: { target: 8000, level: "hard" }, steps: 400 },
   { name: "checkers", pack: "checkers", seed: 7, steps: 200 },
   { name: "checkers-sandbox", pack: "checkers", seed: 7, enforce: false, steps: 60 },
   { name: "chess-clock-series", pack: "chess", seed: 1, options: { clock: "3+2", series: 2 }, steps: 200 },

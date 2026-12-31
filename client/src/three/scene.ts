@@ -132,6 +132,9 @@ interface Box {
 /** How long the camera takes from one place to another, in seconds. */
 const GLIDE = 0.5;
 
+/** How long the camera stays to show how a turn ended before it goes to the next player's, in ms. */
+const LINGER = 1500;
+
 /** What a pointer does that may change what the table looks like. */
 const POINTING = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave", "dblclick", "wheel"] as const;
 
@@ -197,6 +200,10 @@ export class TableScene {
   #close = true;
   /** The camera on its way somewhere. */
   #glide: { from: [THREE.Vector3, THREE.Vector3]; to: [THREE.Vector3, THREE.Vector3]; time: number } | null = null;
+  /** Whose turn the camera shows, in a game where it follows that. */
+  #turn: string | null = null;
+  /** Whose it shows next, in a moment. */
+  #next: { seat: string; timer: ReturnType<typeof setTimeout> } | null = null;
   /** Where the object pressed or chosen may go, once the server says. */
   #hints: Promise<Location[]> | null = null;
   #hintsFor: string | null = null;
@@ -275,6 +282,7 @@ export class TableScene {
 
   dispose() {
     this.#frames.stop();
+    clearTimeout(this.#next?.timer);
     this.#assets.dispose();
     this.#resize.disconnect();
     window.removeEventListener("keydown", this.#key);
@@ -318,7 +326,7 @@ export class TableScene {
   /** Where the camera belongs for a seat: close to what it has for that, or behind it. */
   #framing(seat: string | null) {
     const side = this.#layout.seatSide(seat);
-    const focus = (this.#close ? focusOf(this.#manifest, seat) : undefined) ?? this.#layout.inSight(side);
+    const focus = (this.#close ? focusOf(this.#manifest, seat, this.#turn) : undefined) ?? this.#layout.inSight(side);
     const aspect = this.#camera.aspect || 1;
     return focus ? closeUp(this.#layout, focus, side, aspect, this.#screen, this.#covered()) : framing(this.#layout, side, aspect, this.#screen);
   }
@@ -354,6 +362,28 @@ export class TableScene {
     if (close === this.#close) return;
     this.#close = close;
     this.#glideTo(this.#framing(this.#viewer ?? null));
+  }
+
+  /**
+   * Takes the camera to whoever's turn it is, if the game wants that: after a moment, for
+   * the last turn's end to be seen, but at once if dice are thrown. Once nobody has a turn
+   * it stays where it is.
+   */
+  #follow(active: readonly string[], rolling: boolean) {
+    if (!this.#manifest.followTurn) return;
+    const seat = active.find((s) => s === this.#viewer) ?? active[0];
+    if (this.#next && (this.#next.seat !== seat || rolling)) {
+      clearTimeout(this.#next.timer);
+      this.#next = null;
+    }
+    if (seat === undefined || seat === this.#turn || this.#next) return;
+    const go = () => {
+      this.#next = null;
+      this.#turn = seat;
+      if (this.#close) this.#glideTo(this.#framing(this.#viewer ?? null));
+    };
+    if (this.#turn === null || rolling) go();
+    else this.#next = { seat, timer: setTimeout(go, LINGER) };
   }
 
   #glideTo({ position, target }: Framing) {
@@ -406,6 +436,7 @@ export class TableScene {
    * Shows the objects as the server last described them. `now` is the room's
    * clock when it did, for dice thrown a moment ago. `rules`: whether they're
    * on; without them nothing is put at hand, and things are moved by dragging.
+   * `active`: whose turn it is.
    */
   setView(
     objects: readonly ClientObject[],
@@ -415,10 +446,11 @@ export class TableScene {
     canAct: boolean,
     now: number,
     rules: boolean,
+    active: readonly string[] = [],
   ) {
     // Drawn again only because some art came in: nothing to ask the server.
     const news = this.#last?.[0] !== objects || this.#last[1] !== viewer || this.#last[4] !== canAct || this.#last[6] !== rules;
-    this.#last = [objects, viewer, rolling, poses, canAct, now, rules];
+    this.#last = [objects, viewer, rolling, poses, canAct, now, rules, active];
     this.#wake();
     const moved = this.#layout.sit(objects);
     if (moved) this.#sitAgain();
@@ -426,6 +458,7 @@ export class TableScene {
       this.#viewer = viewer;
       this.#look(viewer);
     } else if (moved && viewer !== undefined && !this.#lookedAround()) this.#glideTo(this.#framing(viewer));
+    this.#follow(active, rolling.length > 0);
     this.#rolling = new Set(rolling.flatMap((r) => r.dice));
     this.#poses = poses;
     this.#canAct = canAct;

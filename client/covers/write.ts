@@ -17,7 +17,7 @@ import { Quaternion, Vector3 } from "three";
 import { createServer } from "vite";
 import { type PackName, assetsOf, packNames, packs } from "../../scripts/packs.ts";
 import type { ClientObject, Pose } from "../../sdk/client/protocol.ts";
-import type { Manifest } from "../../sdk/src/index.ts";
+import { type Manifest, laidFor } from "../../sdk/src/index.ts";
 import type { Cover } from "../../sdk/testing/cover.ts";
 import type { Shot } from "./stage.ts";
 
@@ -64,9 +64,11 @@ async function shotOf(name: PackName): Promise<Shot> {
   const { at, distance, side = 0 } = cover.camera;
   const [steep, turn] = [(STEEP * Math.PI) / 180, (side * Math.PI) / 180];
   const out = distance * Math.cos(steep);
-  const { manifest } = packs[name];
   const viewer = cover.viewer ?? null;
-  const objects = cover.play().view(viewer);
+  const played = cover.play();
+  const objects = played.view(viewer);
+  // As the table is laid for the seats in play.
+  const manifest = laidFor(packs[name].manifest as Manifest, Object.keys(played.players));
   return {
     manifest,
     assets: Object.fromEntries(Object.entries(manifest.assets).map(([key, { path }]) => [key, `/@fs${fileURLToPath(new URL(path, assetsOf(name)))}`])),

@@ -20,6 +20,7 @@ import hexbugs from "../games/hexbugs/game.ts";
 import looseLetters from "../games/loose-letters/game.ts";
 import ludo from "../games/ludo/game.ts";
 import noWayOut from "../games/no-way-out/game.ts";
+import riskyDice from "../games/risky-dice/game.ts";
 import { rustGame } from "./rust.ts";
 
 export const packs = {
@@ -41,6 +42,7 @@ export const packs = {
   "loose-letters": looseLetters,
   ludo,
   "no-way-out": noWayOut,
+  "risky-dice": riskyDice,
 };
 
 export type PackName = keyof typeof packs;

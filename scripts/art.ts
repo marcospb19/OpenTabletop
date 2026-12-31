@@ -979,6 +979,65 @@ export function diceFelt(): string {
   );
 }
 
+// ---------------------------------------------------------------- Risky Dice
+
+/** A box's floor, 19.4 cm square: bare oak planks from left to right, their grain drawn as noise. */
+function riskyDiceFloor(): string {
+  const size = 1940;
+  const tones = ["#a87446", "#9f6c40", "#ad7a4b", "#a37043"];
+  const plank = size / tones.length;
+  const planks = tones.map((tone, i) => `<rect y="${i * plank}" width="${size}" height="${plank}" fill="${tone}"/>\n`);
+  const seams = tones.slice(1).map(
+    (_, i) => `<path d="M0 ${(i + 1) * plank}H${size}" stroke="#2e1a0d" stroke-opacity=".7" stroke-width="7"/>\n<path d="M0 ${(i + 1) * plank + 6}H${size}" stroke="#d9a873" stroke-opacity=".35" stroke-width="4"/>\n`,
+  );
+  return svg(
+    size,
+    size,
+    `<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency=".0025 .07" numOctaves="5" seed="11"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .17  0 0 0 0 .08  0 0 0 0 .03  1 0 0 0 -.34"/>\n` +
+      `</filter>\n` +
+      planks.join("") +
+      `<rect width="${size}" height="${size}" filter="url(#grain)"/>\n` +
+      seams.join(""),
+  );
+}
+
+/** The top of a walnut rail, in tenths of a millimetre: its grain along it, its long edges worn lighter. */
+function walnutRail(w: number, d: number, on = ""): string {
+  const along = w > d;
+  const edges = along ? [[0, 0, w, 9], [0, d - 9, w, 9]] : [[0, 0, 9, d], [w - 9, 0, 9, d]];
+  return svg(
+    w,
+    d,
+    `<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency="${along ? ".003 .07" : ".07 .003"}" numOctaves="4" seed="3"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .03  1.2 0 0 0 -.42"/>\n` +
+      `</filter>\n` +
+      `<rect width="${w}" height="${d}" fill="#7a4d2e"/>\n` +
+      `<rect width="${w}" height="${d}" filter="url(#grain)"/>\n` +
+      edges.map(([x, y, ew, eh]) => `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="#b98556" fill-opacity=".6"/>`).join("\n") +
+      on,
+  );
+}
+
+/** A box's near rail, with a plate in its player's colour. */
+function riskyDiceNearRail(color: string): string {
+  const [w, d] = [2140, 120];
+  return walnutRail(w, d, `\n<rect x="${w / 2 - 130}" y="30" width="260" height="60" rx="20" fill="${color}" stroke="#d3a94f" stroke-width="8"/>`);
+}
+
+/** The floor of a box and the rails round it, sized and coloured as in games/risky-dice/game.ts. */
+const riskyDiceArt = (): Record<string, string> => ({
+  "floor.svg": riskyDiceFloor(),
+  "rail-far.svg": walnutRail(2140, 120),
+  "rail-near-p1.svg": riskyDiceNearRail("#22aa66"),
+  "rail-near-p2.svg": riskyDiceNearRail("#2266aa"),
+  "rail-near-p3.svg": riskyDiceNearRail("#aa6622"),
+  "rail-near-p4.svg": riskyDiceNearRail("#aa2266"),
+  "rail-side.svg": walnutRail(120, 1900),
+});
+
 // ---------------------------------------------------------------- Double Meaning
 
 /** Each kind of word's colour, and one a little darker or lighter to draw on it with. */
@@ -1170,5 +1229,6 @@ export function art(): Record<string, Record<string, string>> {
     fireworks: fireworksArt(),
     ludo: ludoArt(),
     "five-dice": { "felt.svg": diceFelt() },
+    "risky-dice": riskyDiceArt(),
   };
 }

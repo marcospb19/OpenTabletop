@@ -30,6 +30,14 @@ test("a chess board: white's pieces are on the +Z side, the a-file on white's le
   near(layout.floor(40, 40), 0);
 });
 
+test("a board that's turned is the floor where it lies", () => {
+  const board = { appearance: { shape: "board", size: [20, 4], thickness: 1, image: "" } } as const;
+  const at = (turn: number) =>
+    new Layout({ ...manifest("chess"), zones: {}, prototypes: { board }, objects: [{ proto: "board", at: { free: [30, 0, 0], turn } }] });
+  for (const [turn, x, z] of [[0, 39, 1], [180, 39, 1], [90, 31, 9], [270, 31, 9], [45, 36, 6]] as const) near(at(turn).floor(x, z), 1);
+  for (const [turn, x, z] of [[0, 31, 9], [90, 39, 1], [45, 36, -6]] as const) near(at(turn).floor(x, z), 0);
+});
+
 test("pieces stand on the board, in their cells, and the board on the table", () => {
   const m = manifest("chess");
   const layout = new Layout(m);

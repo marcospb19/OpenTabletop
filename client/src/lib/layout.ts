@@ -34,6 +34,13 @@ export function turn([x, z]: Vec2, degrees: number): [number, number] {
   return [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 }
 
+/** Whether a point is on something `w` by `d` in size, which lies at `at` and is turned. */
+export function covers(at: Vec2, [w, d]: Vec2, degrees: number, [x, z]: Vec2): boolean {
+  const [across, along] = turn([x - at[0], z - at[1]], -degrees);
+  // Turned, an edge isn't quite where it was.
+  return Math.abs(across) <= w / 2 + 1e-9 && Math.abs(along) <= d / 2 + 1e-9;
+}
+
 /** The unit vector from the centre toward a seat. */
 export const toward = (side: number): [number, number] => turn([0, 1], side);
 
@@ -191,7 +198,7 @@ export class Layout {
   /** A card's size, for hands and pile outlines. */
   readonly card: Vec2;
   /** Boards' tops, for what sits on them. */
-  readonly #boards: { x: number; z: number; w: number; d: number; top: number }[] = [];
+  readonly #boards: { at: Vec2; size: Vec2; turn: number; top: number }[] = [];
   /** How high one tile stands, for what's put on top of a stack. */
   readonly #tile: number;
   /** Whether the "cards" are tiles (dominoes), which stand side by side in a hand. */
@@ -219,8 +226,11 @@ export class Layout {
         const [x, y, z] = spawn.at.free;
         // A board standing up is only as deep as it is thick, and as high as it is tall.
         const [d, h] = a.upright ? [a.thickness, a.size[1]] : [a.size[1], a.thickness];
-        this.#boards.push({ x, z, w: a.size[0], d, top: y + h });
-        grow(x, z, a.size[0], d);
+        const degrees = spawn.at.turn ?? 0;
+        this.#boards.push({ at: [x, z], size: [a.size[0], d], turn: degrees, top: y + h });
+        const [ax, az] = turn([a.size[0], 0], degrees);
+        const [bx, bz] = turn([0, d], degrees);
+        grow(x, z, Math.abs(ax) + Math.abs(bx), Math.abs(az) + Math.abs(bz));
       }
     }
     const most = manifest.table ? Math.max(reach, manifest.table.size[0] / 2, manifest.table.size[1] / 2) : reach;
@@ -328,7 +338,7 @@ export class Layout {
   floor(x: number, z: number): number {
     let top = 0;
     for (const b of this.#boards) {
-      if (Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2) top = Math.max(top, b.top);
+      if (covers(b.at, b.size, b.turn, [x, z])) top = Math.max(top, b.top);
     }
     return top;
   }

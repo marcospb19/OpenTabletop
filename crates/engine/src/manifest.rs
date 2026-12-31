@@ -1,6 +1,9 @@
 //! A pack's manifest: the plain-data half of a game, as `manifest.json` has it.
 //! Mirrors `sdk/src/manifest.ts`; see there for what each field means.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,6 +21,16 @@ pub struct Manifest {
     pub version: String,
     pub sdk: u32,
     pub seats: Vec<SeatDef>,
+    /// The camera goes to the focus of whoever's turn it is. Only the client cares.
+    #[serde(default)]
+    pub follow_turn: bool,
+    /// The seats nobody took aren't at the table, and the others sit evenly round
+    /// it, with what's theirs: see [`Manifest::laid_for`].
+    #[serde(default)]
+    pub spread: bool,
+    /// With `spread`, by how many play: how much nearer the middle each seat's things come.
+    #[serde(default)]
+    pub nearer: IndexMap<u32, f64>,
     #[serde(default)]
     pub min_players: Option<u32>,
     /// Whether nobody winning means everyone has lost; only the client cares.
@@ -54,7 +67,13 @@ pub struct SeatDef {
 #[serde(untagged)]
 pub enum Focus {
     Zone(String),
-    Part { at: [f64; 2], size: [f64; 2] },
+    Part {
+        at: [f64; 2],
+        size: [f64; 2],
+        /// Degrees clockwise, as a zone's rotation.
+        #[serde(default)]
+        rotation: Option<f64>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -257,6 +276,9 @@ pub struct GridZone {
     /// The seat that may move several things on it together.
     #[serde(default)]
     pub arranged_by: Option<String>,
+    /// The seat it belongs to: it's on the table only if someone sits there.
+    #[serde(default)]
+    pub seat: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -299,6 +321,9 @@ pub struct PileZone {
     pub fan: Option<[f64; 2]>,
     #[serde(default)]
     pub capacity: Option<u32>,
+    /// The seat it belongs to.
+    #[serde(default)]
+    pub seat: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -328,6 +353,9 @@ pub struct AreaZone {
     pub rack: bool,
     #[serde(default)]
     pub visibility: Visibility,
+    /// The seat it belongs to.
+    #[serde(default)]
+    pub seat: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -343,6 +371,9 @@ pub struct Spawn {
     pub face_up: Option<bool>,
     #[serde(default)]
     pub text: Option<String>,
+    /// The seat it belongs to, as a zone's.
+    #[serde(default)]
+    pub seat: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -410,6 +441,12 @@ impl Manifest {
         for (i, s) in self.seats.iter().enumerate() {
             if self.seats[..i].iter().any(|t| t.id == s.id) {
                 return fail(format!("seat {:?} is declared twice", s.id));
+            }
+            if self.follow_turn && s.focus.is_none() {
+                return fail(format!(
+                    "seat {:?}: the camera follows the turn, but has nothing to go to on this seat's",
+                    s.id
+                ));
             }
             if let Some(Focus::Part { size, .. }) = &s.focus
                 && size.iter().any(|&s| s.is_nan() || s <= 0.0)
@@ -545,6 +582,20 @@ impl Manifest {
                 _ => {}
             }
         }
+        let owners = self
+            .zones
+            .iter()
+            .filter_map(|(id, z)| Some((format!("zone {id:?}"), z.seat()?)))
+            .chain(
+                self.objects
+                    .iter()
+                    .filter_map(|o| Some((format!("object {:?}", o.proto), o.seat.as_deref()?))),
+            );
+        for (what, seat) in owners {
+            if !self.seat_ids().any(|s| s == seat) {
+                return fail(format!("{what} belongs to {seat:?}, which isn't a seat"));
+            }
+        }
         for (name, o) in &self.options {
             if o.choices.is_empty() || !o.choices.contains(&o.default) {
                 return fail(format!(
@@ -566,6 +617,125 @@ impl Manifest {
 
     pub fn seat_ids(&self) -> impl Iterator<Item = &str> {
         self.seats.iter().map(|s| s.id.as_str())
+    }
+
+    /// The manifest as the table is laid for these seats: what's a seat's is there only
+    /// if someone sits in it, and with `spread`, the seats nobody took are gone and the
+    /// others sit evenly round the table, with all that's theirs. The first of them, in
+    /// the manifest's order, stays where it is; the others follow it clockwise, in the
+    /// order they sit in. As `laidFor` in `sdk/src/seating.ts`, to the same numbers.
+    pub fn laid_for(self: &Arc<Self>, seats: &[String]) -> Arc<Manifest> {
+        let owned = self.zones.values().any(|z| z.seat().is_some())
+            || self.objects.iter().any(|o| o.seat.is_some());
+        if !self.spread && !owned {
+            return self.clone();
+        }
+        let taken: Vec<&SeatDef> = self
+            .seats
+            .iter()
+            .filter(|s| seats.contains(&s.id))
+            .collect();
+        let kept = |of: &Option<String>| of.as_ref().is_none_or(|s| seats.contains(s));
+        let mut moves: BTreeMap<&str, Move> = BTreeMap::new();
+        if let (true, Some(first)) = (self.spread, taken.first()) {
+            let n = taken.len();
+            let nearer = self.nearer.get(&(n as u32)).copied().unwrap_or(0.0);
+            let mut order = taken.clone();
+            order.sort_by(|a, b| {
+                normal(a.side - first.side).total_cmp(&normal(b.side - first.side))
+            });
+            for (i, seat) in order.iter().enumerate() {
+                let turn = (first.side + (i as f64 * 360.0) / n as f64 - seat.side) % 360.0;
+                if turn != 0.0 || nearer != 0.0 {
+                    let side = seat.side;
+                    moves.insert(&seat.id, Move { side, nearer, turn });
+                }
+            }
+        }
+        let move_of = |of: &Option<String>| of.as_deref().and_then(|s| moves.get(s));
+
+        let mut laid = Manifest::clone(self);
+        if self.spread {
+            laid.seats.retain(|s| seats.contains(&s.id));
+        }
+        for seat in &mut laid.seats {
+            let Some(m) = moves.get(seat.id.as_str()) else {
+                continue;
+            };
+            seat.side = normal(seat.side + m.turn);
+            if let Some(Focus::Part { at, rotation, .. }) = &mut seat.focus {
+                *at = m.point(*at);
+                *rotation = Some(normal(rotation.unwrap_or(0.0) + m.turn));
+            }
+        }
+        laid.zones.retain(|_, z| kept(&z.seat().map(str::to_owned)));
+        for zone in laid.zones.values_mut() {
+            let Some(m) = move_of(&zone.seat().map(str::to_owned)) else {
+                continue;
+            };
+            let (at, rotation) = match zone {
+                Zone::Grid(g) => (&mut g.at, &mut g.rotation),
+                Zone::Pile(p) => (&mut p.at, &mut p.rotation),
+                Zone::Area(a) => (&mut a.at, &mut a.rotation),
+                Zone::Hand(_) => continue,
+            };
+            *at = m.point(*at);
+            *rotation = Some(normal(rotation.unwrap_or(0.0) + m.turn));
+        }
+        laid.objects.retain(|o| kept(&o.seat));
+        for o in &mut laid.objects {
+            let Some(m) = move_of(&o.seat) else {
+                continue;
+            };
+            if let Location::Free {
+                free: [x, _, z],
+                turn,
+            } = &mut o.at
+            {
+                [*x, *z] = m.point([*x, *z]);
+                *turn = Some(normal(turn.unwrap_or(0.0) + m.turn));
+            }
+        }
+        Arc::new(laid)
+    }
+}
+
+impl Zone {
+    /// The seat it belongs to, if any. A hand is its owner's anyway.
+    pub fn seat(&self) -> Option<&str> {
+        match self {
+            Zone::Grid(g) => g.seat.as_deref(),
+            Zone::Pile(p) => p.seat.as_deref(),
+            Zone::Area(a) => a.seat.as_deref(),
+            Zone::Hand(_) => None,
+        }
+    }
+}
+
+/// Degrees, from 0 up to 360.
+fn normal(degrees: f64) -> f64 {
+    ((degrees % 360.0) + 360.0) % 360.0
+}
+
+/// How a seat and what's its go round the table: `nearer` its middle from its `side`,
+/// then turned by `turn` degrees clockwise.
+struct Move {
+    side: f64,
+    nearer: f64,
+    turn: f64,
+}
+
+impl Move {
+    /// Where a point of the seat's goes, to a millionth.
+    fn point(&self, [x, z]: [f64; 2]) -> [f64; 2] {
+        let s = self.side * std::f64::consts::PI / 180.0;
+        let (nx, nz) = (x + self.nearer * s.sin(), z - self.nearer * s.cos());
+        let a = -self.turn * std::f64::consts::PI / 180.0;
+        let round = |n: f64| (n * 1e6 + 0.5).floor() / 1e6;
+        [
+            round(nx * a.cos() + nz * a.sin()),
+            round(-nx * a.sin() + nz * a.cos()),
+        ]
     }
 }
 
@@ -593,6 +763,7 @@ mod tests {
             routes: Vec::new(),
             unmarked: false,
             arranged_by: None,
+            seat: None,
         }
     }
 
@@ -709,6 +880,137 @@ mod tests {
         };
         assert!(part([20.5, 18.0]).is_ok());
         assert!(part([20.5, 0.0]).is_err());
+    }
+
+    #[test]
+    fn a_camera_that_follows_the_turn_has_somewhere_to_go_on_everyones() {
+        let with = |seat: serde_json::Value| {
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0, "followTurn": true,
+                "seats": [seat], "assets": {}, "prototypes": {}, "zones": {},
+            }))
+        };
+        let focus = serde_json::json!({"at": [0, 1], "size": [2, 3]});
+        let seat = serde_json::json!({"id": "a", "name": "A", "color": "#000", "side": 0});
+        let mut focused = seat.clone();
+        focused["focus"] = focus;
+        assert!(with(focused).unwrap().follow_turn);
+        assert!(with(seat).is_err());
+    }
+
+    /// Four seats round a square, each with a mat in front of it and a board on that.
+    fn round_a_square(spread: bool) -> Arc<Manifest> {
+        let sides = [("a", 0), ("b", 180), ("c", 90), ("d", 270)];
+        // Each one's at 20 from the middle, toward its seat.
+        let at = |side: i32| match side {
+            0 => [0.0, 20.0],
+            180 => [0.0, -20.0],
+            90 => [-20.0, 0.0],
+            _ => [20.0, 0.0],
+        };
+        let seats: Vec<_> = sides
+            .iter()
+            .map(|(id, side)| {
+                serde_json::json!({"id": id, "name": id, "color": "#000", "side": side,
+                                   "focus": {"at": at(*side), "size": [10, 10], "rotation": side}})
+            })
+            .collect();
+        let mut zones = serde_json::Map::new();
+        for (id, side) in sides {
+            zones.insert(
+                format!("mat-{id}"),
+                serde_json::json!({"kind": "area", "at": at(side), "rotation": side, "size": [10, 10], "seat": id}),
+            );
+        }
+        let objects: Vec<_> = sides
+            .iter()
+            .map(|(id, side)| {
+                let [x, z] = at(*side);
+                serde_json::json!({"proto": "board", "at": {"free": [x, 0, z], "turn": side}, "seat": id})
+            })
+            .collect();
+        Arc::new(
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0,
+                "spread": spread, "nearer": {"2": 5},
+                "seats": seats, "assets": {},
+                "prototypes": {"board": {"appearance": {"shape": "board", "size": [10, 10], "thickness": 1, "image": "x"}, "fixed": true}},
+                "zones": zones, "objects": objects,
+            }))
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn the_seats_taken_spread_evenly_round_the_table_with_what_is_theirs() {
+        let seats = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let sides = |m: &Manifest| {
+            m.seats
+                .iter()
+                .map(|s| (s.id.clone(), s.side))
+                .collect::<Vec<_>>()
+        };
+        let mat = |m: &Manifest, id: &str| match &m.zones[&format!("mat-{id}")] {
+            Zone::Area(a) => (a.at, a.rotation),
+            _ => panic!("not an area"),
+        };
+
+        // Everyone: as written.
+        let all = round_a_square(true);
+        assert!(
+            Arc::ptr_eq(&all.laid_for(&seats(&["a", "b", "c", "d"])), &all)
+                || sides(&all.laid_for(&seats(&["a", "b", "c", "d"]))) == sides(&all)
+        );
+        assert_eq!(all.laid_for(&seats(&["a", "b", "c", "d"])).objects.len(), 4);
+
+        // Three, 120° apart, clockwise from the first: a, c, b.
+        let three = all.laid_for(&seats(&["a", "b", "c"]));
+        assert_eq!(
+            sides(&three),
+            [("a".into(), 0.0), ("b".into(), 240.0), ("c".into(), 120.0)]
+        );
+        assert_eq!(three.objects.len(), 3);
+        assert!(!three.zones.contains_key("mat-d"));
+        let (at, rotation) = mat(&three, "c");
+        assert_eq!(rotation, Some(120.0));
+        assert_eq!(at, [-17.320508, -10.0]);
+        let Location::Free { free, turn } = &three.objects[2].at else {
+            panic!("not free")
+        };
+        assert_eq!((free[0], free[2], *turn), (-17.320508, -10.0, Some(120.0)));
+        let Some(Focus::Part { at, rotation, .. }) = &three.seats[2].focus else {
+            panic!("no focus")
+        };
+        assert_eq!((*at, *rotation), ([-17.320508, -10.0], Some(120.0)));
+
+        // Two face each other, whichever they took, and come nearer.
+        let two = all.laid_for(&seats(&["d", "c"]));
+        assert_eq!(sides(&two), [("c".into(), 90.0), ("d".into(), 270.0)]);
+        assert_eq!(mat(&two, "c"), ([-15.0, 0.0], Some(90.0)));
+        assert_eq!(mat(&two, "d"), ([15.0, 0.0], Some(270.0)));
+        let two = all.laid_for(&seats(&["a", "c"]));
+        assert_eq!(sides(&two), [("a".into(), 0.0), ("c".into(), 180.0)]);
+        assert_eq!(mat(&two, "c"), ([0.0, -15.0], Some(180.0)));
+
+        // Without spread, what's an empty seat's is gone, and nothing moves.
+        let still = round_a_square(false).laid_for(&seats(&["a", "c"]));
+        assert_eq!(still.seats.len(), 4);
+        assert_eq!(still.objects.len(), 2);
+        assert_eq!(mat(&still, "c"), ([-20.0, 0.0], Some(90.0)));
+    }
+
+    #[test]
+    fn what_is_a_seats_belongs_to_a_seat() {
+        let with = |seat: &str| {
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0,
+                "seats": [{"id": "a", "name": "A", "color": "#000", "side": 0}],
+                "assets": {}, "prototypes": {},
+                "zones": {"mat": {"kind": "area", "at": [0, 0], "size": [5, 5], "seat": seat}},
+            }))
+        };
+        assert!(with("a").is_ok());
+        assert!(with("b").is_err());
     }
 
     #[test]

@@ -1,0 +1,651 @@
+{
+  "id": "org.tabletop.risky-dice",
+  "name": "Risky Dice",
+  "about": "Plays like Farkle, a traditional push-your-luck dice game.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#2a6",
+      "side": 0,
+      "focus": {
+        "at": [
+          0,
+          22
+        ],
+        "size": [
+          26.799999999999997,
+          26.799999999999997
+        ],
+        "rotation": 0
+      }
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#26a",
+      "side": 180,
+      "focus": {
+        "at": [
+          0,
+          -22
+        ],
+        "size": [
+          26.799999999999997,
+          26.799999999999997
+        ],
+        "rotation": 180
+      }
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#a62",
+      "side": 90,
+      "focus": {
+        "at": [
+          -22,
+          0
+        ],
+        "size": [
+          26.799999999999997,
+          26.799999999999997
+        ],
+        "rotation": 90
+      }
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#a26",
+      "side": 270,
+      "focus": {
+        "at": [
+          22,
+          0
+        ],
+        "size": [
+          26.799999999999997,
+          26.799999999999997
+        ],
+        "rotation": 270
+      }
+    }
+  ],
+  "followTurn": true,
+  "spread": true,
+  "nearer": {
+    "2": 5.35
+  },
+  "minPlayers": 2,
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "floor": {
+      "kind": "image",
+      "path": "floor.svg"
+    },
+    "rail-far": {
+      "kind": "image",
+      "path": "rail-far.svg"
+    },
+    "rail-near-p1": {
+      "kind": "image",
+      "path": "rail-near-p1.svg"
+    },
+    "rail-near-p2": {
+      "kind": "image",
+      "path": "rail-near-p2.svg"
+    },
+    "rail-near-p3": {
+      "kind": "image",
+      "path": "rail-near-p3.svg"
+    },
+    "rail-near-p4": {
+      "kind": "image",
+      "path": "rail-near-p4.svg"
+    },
+    "rail-side": {
+      "kind": "image",
+      "path": "rail-side.svg"
+    }
+  },
+  "prototypes": {
+    "die": {
+      "appearance": {
+        "shape": "die",
+        "sides": 6,
+        "size": 2.4,
+        "color": "#fff8e8"
+      },
+      "quick": true
+    },
+    "floor": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          19.4,
+          19.4
+        ],
+        "thickness": 0.1,
+        "image": "floor",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-far": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21.4,
+          1.2
+        ],
+        "thickness": 0.6,
+        "image": "rail-far",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p1": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21.4,
+          1.2
+        ],
+        "thickness": 0.6,
+        "image": "rail-near-p1",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p2": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21.4,
+          1.2
+        ],
+        "thickness": 0.6,
+        "image": "rail-near-p2",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p3": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21.4,
+          1.2
+        ],
+        "thickness": 0.6,
+        "image": "rail-near-p3",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-near-p4": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          21.4,
+          1.2
+        ],
+        "thickness": 0.6,
+        "image": "rail-near-p4",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    },
+    "rail-side": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          1.2,
+          19
+        ],
+        "thickness": 0.6,
+        "image": "rail-side",
+        "color": "#5e3a22"
+      },
+      "fixed": true
+    }
+  },
+  "zones": {
+    "set-aside-p1": {
+      "kind": "area",
+      "at": [
+        -7.9,
+        22
+      ],
+      "rotation": 0,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p1"
+    },
+    "set-aside-p2": {
+      "kind": "area",
+      "at": [
+        7.9,
+        -22
+      ],
+      "rotation": 180,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p2"
+    },
+    "set-aside-p3": {
+      "kind": "area",
+      "at": [
+        -22,
+        -7.9
+      ],
+      "rotation": 90,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p3"
+    },
+    "set-aside-p4": {
+      "kind": "area",
+      "at": [
+        22,
+        7.9
+      ],
+      "rotation": 270,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p4"
+    },
+    "selected-p1": {
+      "kind": "area",
+      "at": [
+        -4.75,
+        22
+      ],
+      "rotation": 0,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p1"
+    },
+    "selected-p2": {
+      "kind": "area",
+      "at": [
+        4.75,
+        -22
+      ],
+      "rotation": 180,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p2"
+    },
+    "selected-p3": {
+      "kind": "area",
+      "at": [
+        -22,
+        -4.75
+      ],
+      "rotation": 90,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p3"
+    },
+    "selected-p4": {
+      "kind": "area",
+      "at": [
+        22,
+        4.75
+      ],
+      "rotation": 270,
+      "size": [
+        3.1,
+        18.4
+      ],
+      "unmarked": true,
+      "seat": "p4"
+    },
+    "tray-p1": {
+      "kind": "area",
+      "at": [
+        3.7,
+        22
+      ],
+      "rotation": 0,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true,
+      "seat": "p1"
+    },
+    "tray-p2": {
+      "kind": "area",
+      "at": [
+        -3.7,
+        -22
+      ],
+      "rotation": 180,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true,
+      "seat": "p2"
+    },
+    "tray-p3": {
+      "kind": "area",
+      "at": [
+        -22,
+        3.7
+      ],
+      "rotation": 90,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true,
+      "seat": "p3"
+    },
+    "tray-p4": {
+      "kind": "area",
+      "at": [
+        22,
+        -3.7
+      ],
+      "rotation": 270,
+      "size": [
+        11.6,
+        18.8
+      ],
+      "unmarked": true,
+      "seat": "p4"
+    }
+  },
+  "objects": [
+    {
+      "proto": "floor",
+      "at": {
+        "free": [
+          0,
+          0,
+          22
+        ],
+        "turn": 0
+      },
+      "seat": "p1"
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          0,
+          0,
+          11.9
+        ],
+        "turn": 0
+      },
+      "seat": "p1"
+    },
+    {
+      "proto": "rail-near-p1",
+      "at": {
+        "free": [
+          0,
+          0,
+          32.1
+        ],
+        "turn": 0
+      },
+      "seat": "p1"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -10.1,
+          0,
+          22
+        ],
+        "turn": 0
+      },
+      "seat": "p1"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          10.1,
+          0,
+          22
+        ],
+        "turn": 0
+      },
+      "seat": "p1"
+    },
+    {
+      "proto": "floor",
+      "at": {
+        "free": [
+          0,
+          0,
+          -22
+        ],
+        "turn": 180
+      },
+      "seat": "p2"
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          0,
+          0,
+          -11.9
+        ],
+        "turn": 180
+      },
+      "seat": "p2"
+    },
+    {
+      "proto": "rail-near-p2",
+      "at": {
+        "free": [
+          0,
+          0,
+          -32.1
+        ],
+        "turn": 180
+      },
+      "seat": "p2"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          10.1,
+          0,
+          -22
+        ],
+        "turn": 180
+      },
+      "seat": "p2"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -10.1,
+          0,
+          -22
+        ],
+        "turn": 180
+      },
+      "seat": "p2"
+    },
+    {
+      "proto": "floor",
+      "at": {
+        "free": [
+          -22,
+          0,
+          0
+        ],
+        "turn": 90
+      },
+      "seat": "p3"
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          -11.9,
+          0,
+          0
+        ],
+        "turn": 90
+      },
+      "seat": "p3"
+    },
+    {
+      "proto": "rail-near-p3",
+      "at": {
+        "free": [
+          -32.1,
+          0,
+          0
+        ],
+        "turn": 90
+      },
+      "seat": "p3"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -22,
+          0,
+          -10.1
+        ],
+        "turn": 90
+      },
+      "seat": "p3"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          -22,
+          0,
+          10.1
+        ],
+        "turn": 90
+      },
+      "seat": "p3"
+    },
+    {
+      "proto": "floor",
+      "at": {
+        "free": [
+          22,
+          0,
+          0
+        ],
+        "turn": 270
+      },
+      "seat": "p4"
+    },
+    {
+      "proto": "rail-far",
+      "at": {
+        "free": [
+          11.9,
+          0,
+          0
+        ],
+        "turn": 270
+      },
+      "seat": "p4"
+    },
+    {
+      "proto": "rail-near-p4",
+      "at": {
+        "free": [
+          32.1,
+          0,
+          0
+        ],
+        "turn": 270
+      },
+      "seat": "p4"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          22,
+          0,
+          10.1
+        ],
+        "turn": 270
+      },
+      "seat": "p4"
+    },
+    {
+      "proto": "rail-side",
+      "at": {
+        "free": [
+          22,
+          0,
+          -10.1
+        ],
+        "turn": 270
+      },
+      "seat": "p4"
+    }
+  ],
+  "options": {
+    "target": {
+      "label": "Points to win",
+      "choices": [
+        2000,
+        4000,
+        8000
+      ],
+      "default": 2000
+    },
+    "level": {
+      "label": "How well the computer plays",
+      "choices": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "default": "medium"
+    }
+  }
+}

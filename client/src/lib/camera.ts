@@ -106,8 +106,12 @@ const clearOf = (covered: Covered, steep: number) => ({
   steep,
 });
 
-/** What the camera starts on for a seat, if not on the whole table; a spectator sees what every seat has. */
-export function focusOf(manifest: Manifest, seat: string | null): SeatDef["focus"] {
+/**
+ * What the camera starts on for a seat, if not on the whole table; a spectator sees what
+ * every seat has. If it follows the turn, that's what the seat whose `turn` it is has.
+ */
+export function focusOf(manifest: Manifest, seat: string | null, turn: string | null = null): SeatDef["focus"] {
+  if (manifest.followTurn && turn !== null) return manifest.seats.find((s) => s.id === turn)?.focus;
   return manifest.seats.find((s) => s.id === seat)?.focus ?? (sharedFocus(manifest) ? manifest.seats[0]?.focus : undefined);
 }
 
@@ -124,7 +128,7 @@ const distanceOf = ({ position, target }: Framing) => Math.hypot(...position.map
 
 /** A focus's place on the table, and how much of what's past it to show. */
 function placeOf(layout: Layout, focus: NonNullable<SeatDef["focus"]>) {
-  if (typeof focus !== "string") return { ...focus, rotation: 0, beyond: 0 };
+  if (typeof focus !== "string") return { ...focus, rotation: focus.rotation ?? 0, beyond: 0 };
   const zone = layout.zone(focus);
   return zone && zone.kind !== "hand" ? { at: zone.at, size: layout.zoneSize(focus), rotation: zone.rotation ?? 0, beyond: BEYOND } : null;
 }
@@ -132,8 +136,10 @@ function placeOf(layout: Layout, focus: NonNullable<SeatDef["focus"]>) {
 /**
  * As near to a zone as shows all of it and a little of what's beyond, or to a part
  * of the table, from the seat on `side`, with its near edge at the bottom: of the
- * whole screen, or of what's free of what's `covered`. (Across, it's in the middle
- * of the picture, which is then for the scene to slide to the middle of what's free.)
+ * whole screen, or of what's free of what's `covered`. (Across, it's in the middle of the
+ * picture, which is then for the scene to slide to the middle of what's free.) Where the
+ * camera follows the turn, a part of the table with room to spare is in the middle of the
+ * screen instead, or as near it as is free.
  */
 export function closeUp(
   layout: Layout,
@@ -166,8 +172,16 @@ export function closeUp(
     const depth = away + (at - z) * cos;
     return { up: ((at - z) * sin) / (depth * half), wide: 1 / (depth * half * aspect) };
   };
-  /** What to look at from `away` for the near edge to be at the bottom. */
-  const aim = (away: number) => near - least(-away, away, (up) => seen(near, near - up, away).up <= room.bottom);
+  /** What to look at from `away` for the near edge to be at the bottom, or for all of it to be in the middle. */
+  const aim = (away: number) => {
+    const low = near - least(-away, away, (up) => seen(near, near - up, away).up <= room.bottom);
+    if (!covered || typeof focus === "string" || !layout.manifest.followTurn) return low;
+    // Looking nearer moves it up the screen: until it's in the middle, or at the top of what's free.
+    return least(low, Math.max(low, near), (at) => {
+      const top = seen(far, at, away).up;
+      return top + seen(near, at, away).up >= 0 || top >= room.top - 1e-6;
+    });
+  };
   const fits = (away: number) => {
     const at = aim(away);
     return seen(far - place.beyond, at, away).up <= room.top && ((right - left) / 2) * seen(near, at, away).wide <= room.side;
