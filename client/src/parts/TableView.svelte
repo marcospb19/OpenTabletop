@@ -4,7 +4,7 @@
   import type { Covered } from "../lib/camera";
   import { laidBySeat, laidFor } from "../lib/protocol";
   import type { Room } from "../lib/room.svelte";
-  import { topChosen } from "../lib/tops.svelte";
+  import { coverChosen } from "../lib/tops.svelte";
   import { type Choice, TableScene } from "../three/scene";
 
   let {
@@ -48,7 +48,7 @@
       flip: (object) => void room.act({ kind: "flip", object }),
       roll: (dice) => void room.act({ kind: "roll", dice }),
       chosen: (choice) => onChoice(choice, () => made.actOnChosen()),
-    }, untrack(topChosen));
+    }, untrack(coverChosen));
     scene = made;
     // Browser tests find the table here (see e2e/).
     if (import.meta.env.DEV) window.table = made;
@@ -62,7 +62,7 @@
 
   $effect(() => scene?.lookClose(close));
   $effect(() => scene?.keepClear(under));
-  $effect(() => scene?.cover(topChosen()));
+  $effect(() => scene?.cover(coverChosen()));
 
   $effect(() => {
     const view = room.view;

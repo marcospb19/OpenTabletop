@@ -31,7 +31,7 @@ import { countAt, dropOn, inColumn, isMove, sameLocation, sameZone, snapTurn, tu
 import { Layout, type Spot, appearanceOf, hiddenAppearance, thickness, yawOf } from "../lib/layout";
 import { renames } from "../lib/renames";
 import type { Cell, ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
-import type { Top } from "../lib/tops.svelte";
+import type { Cover } from "../lib/tops.svelte";
 import { wayBetween } from "../lib/walk";
 import { Assets } from "./assets";
 import { Contacts, type Footprint, footprint } from "./contacts";
@@ -155,7 +155,7 @@ export class TableScene {
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
   /** What the table is covered with. */
-  #top: Top;
+  #cover: Cover;
   #lamps: Lamps;
   readonly #contacts = new Contacts();
   readonly #unsurround: () => void;
@@ -220,9 +220,9 @@ export class TableScene {
   #droppedAt = -Infinity;
 
   /** `assets`: where the pack's art is, by asset name. */
-  constructor(container: HTMLElement, manifest: Manifest, assets: Record<string, string>, hooks: Hooks, top: Top = "felt") {
+  constructor(container: HTMLElement, manifest: Manifest, assets: Record<string, string>, hooks: Hooks, cover: Cover = { top: "felt", variant: 0 }) {
     this.#manifest = manifest;
-    this.#top = top;
+    this.#cover = cover;
     // As each piece of art comes in, what uses it is drawn again.
     this.#assets = new Assets(manifest, assets, () => {
       for (const { cells, art } of this.#art.ownCells) cells.visible = !this.#assets.image(art);
@@ -258,7 +258,7 @@ export class TableScene {
     this.#scene.add(this.#things, this.#contacts.group, this.#markers, this.#ghosts.group);
     this.#unsurround = surround(this.#renderer, this.#scene);
     this.#lamps = new Lamps(this.#scene, this.#layout);
-    this.#art = drawTable(this.#scene, this.#layout, top);
+    this.#art = drawTable(this.#scene, this.#layout, cover);
     this.#look(null);
 
     const canvas = this.#renderer.domElement;
@@ -304,10 +304,10 @@ export class TableScene {
   }
 
   /** Covers the table with something else. */
-  cover(top: Top) {
-    if (top === this.#top) return;
-    this.#top = top;
-    this.#art.cover(top);
+  cover(cover: Cover) {
+    if (cover.top === this.#cover.top && cover.variant === this.#cover.variant) return;
+    this.#cover = cover;
+    this.#art.cover(cover);
     this.#wake();
   }
 

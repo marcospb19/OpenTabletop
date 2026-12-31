@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { type Layout, covers, isWedge, turn, wideEnd, yawOf } from "../lib/layout";
-import type { Top } from "../lib/tops.svelte";
+import type { Cover } from "../lib/tops.svelte";
 import { label } from "./paint";
 import { tableTop } from "./tops";
 
@@ -18,24 +18,24 @@ export interface TableArt {
   /** Grids' own squares and points, with the image of the board they lie on: hidden once that shows. */
   ownCells: { cells: THREE.Object3D; art: string }[];
   /** Covers the table with something else. */
-  cover(top: Top): void;
+  cover(cover: Cover): void;
   /** Frees the table's cover, whose textures are large. */
   dispose(): void;
 }
 
 /** The table with its cover, and every zone drawn on it. */
-export function drawTable(scene: THREE.Scene, layout: Layout, top: Top): TableArt {
+export function drawTable(scene: THREE.Scene, layout: Layout, cover: Cover): TableArt {
   const manifest = layout.manifest;
   const size = layout.cloth * 2;
-  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), tableTop(top, size));
+  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), tableTop(cover, size));
   const art: TableArt = {
     labels: [],
     marks: [],
     ownCells: [],
     sit: () => {},
-    cover: (top) => {
+    cover: (cover) => {
       table.material.dispose();
-      table.material = tableTop(top, size);
+      table.material = tableTop(cover, size);
     },
     dispose: () => table.material.dispose(),
   };
