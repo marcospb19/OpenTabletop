@@ -45,12 +45,19 @@ function moves(manifest: Manifest, taken: readonly SeatDef[]): Map<string, Move>
   return by;
 }
 
+/** Whether the table depends on which seats are taken. In most games it's always the same. */
+export const laidBySeat = (manifest: Manifest) =>
+  !!manifest.spread ||
+  Object.values(manifest.zones).some((z) => z.kind !== "hand" && z.seat !== undefined) ||
+  !!manifest.objects?.some((o) => o.seat !== undefined);
+
 /**
  * The manifest as the table is laid for these seats: what's a seat's (by its `seat`)
  * is there only if someone sits in it, and with `spread`, the seats nobody took are
  * gone and the others sit evenly round the table, with all that's theirs.
  */
 export function laidFor<M extends Manifest>(manifest: M, seats: readonly string[]): M {
+  if (!laidBySeat(manifest)) return manifest;
   const taken = manifest.seats.filter((s) => seats.includes(s.id));
   const by = moves(manifest, taken);
   const kept = (of: string | undefined) => of === undefined || seats.includes(of);

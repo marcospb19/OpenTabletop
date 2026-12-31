@@ -156,6 +156,8 @@ test("a part of the table fits in what panels leave free, as large as it can be"
       return { x: ((p.x + 1) * width) / 2 - right / 2, y: ((1 - p.y) * height) / 2 };
     });
     for (const { x, y } of seen) assert.ok(x > 0 && x < width - right && y > top && y < height - bottom, `${name}: ${x}, ${y}`);
+    // Its near edge is at the bottom of that, but for a small gap.
+    assert.ok(Math.abs(seen[2]!.y - (height * 0.975 - bottom)) < 1, `${name}: its near edge at ${seen[2]!.y}`);
     const wide = (seen[3]!.x - seen[2]!.x) / (width - right);
     const high = (seen[2]!.y - seen[0]!.y) / (height - top - bottom);
     assert.ok(wide > 0.9 || high > 0.85, `${name}: ${wide} by ${high} of what's free`);
@@ -214,6 +216,22 @@ test("where the camera follows the turn, everyone looks at that seat's box from 
       }
     }
     assert.deepEqual(focusOf(manifest, seats[1]!), manifest.seats[1]!.focus, "before anyone's turn, one's own");
+  }
+});
+
+test("on a phone upright, the box looked at is in the middle of the screen, or as near it as panels leave free", () => {
+  const table = riskyFor(["p1", "p2"]);
+  const [width, height] = [390, 844];
+  for (const { focus } of table.manifest.seats) {
+    assert.ok(focus && typeof focus === "object");
+    for (const [top, bottom, middle] of [[92, 200, true], [92, 440, false]] as const) {
+      const look: Framing = closeUp(table, focus, 0, width / height, "tall", { top: top / height, right: 0, bottom: bottom / height });
+      const ups: number[] = cornersOf(focus).map((corner) => onScreen(look, width / height, corner).y);
+      const [low, high] = [Math.min(...ups), Math.max(...ups)];
+      if (middle) assert.ok(Math.abs(low + high) < 0.01, `from ${low} to ${high}`);
+      else assert.ok(low + high > 0.01, `moved up, clear of the panels: from ${low} to ${high}`);
+      assert.ok(low > (2 * bottom) / height - 1 && high < 1 - (2 * top) / height, `clear of the panels: from ${low} to ${high}`);
+    }
   }
 });
 

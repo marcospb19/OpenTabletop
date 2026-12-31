@@ -2,7 +2,7 @@
   // The 3D table, fed by the room's view.
   import { untrack } from "svelte";
   import type { Covered } from "../lib/camera";
-  import { laidFor } from "../lib/protocol";
+  import { laidBySeat, laidFor } from "../lib/protocol";
   import type { Room } from "../lib/room.svelte";
   import { type Choice, TableScene } from "../three/scene";
 
@@ -24,9 +24,17 @@
   let container: HTMLDivElement;
   let scene = $state.raw<TableScene | null>(null);
   const pack = $derived(room.manifest?.id);
-  // The seats of the game shown, if there is one: the table is laid for them, and laid
-  // again for another game with others.
-  const seats = $derived(Object.keys(room.view?.players ?? {}).sort().join(" "));
+  // The seats the table is laid for, in a game where it depends on them: other seats, and
+  // it's laid again. A reconnection empties the view for a moment, so the last ones stay
+  // until others come, or another pack.
+  let last = { pack: "", seats: "" };
+  const seats = $derived.by(() => {
+    const { manifest, view } = room;
+    if (!manifest || !laidBySeat(manifest)) return "";
+    const taken = Object.keys(view?.players ?? {}).sort().join(" ");
+    if (taken || last.pack !== manifest.id) last = { pack: manifest.id, seats: taken };
+    return last.seats;
+  });
 
   $effect(() => {
     if (!pack) return;

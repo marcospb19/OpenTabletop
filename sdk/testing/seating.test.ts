@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Manifest } from "../src/manifest.ts";
-import { laidFor } from "../src/seating.ts";
+import { laidBySeat, laidFor } from "../src/seating.ts";
 
 /** Four seats round a square, each with a mat in front of it and a board on that: as the engine's test has them. */
 function roundASquare(spread: boolean): Manifest {
@@ -55,4 +55,15 @@ test("the seats taken spread evenly round the table, with what's theirs", () => 
   assert.equal(still.seats.length, 4);
   assert.equal(still.objects!.length, 2);
   assert.deepEqual(mat(still, "c"), [[-20, 0], 90]);
+});
+
+test("a table that doesn't depend on who sits down is always the same", () => {
+  const shared: Manifest = {
+    ...roundASquare(false),
+    zones: { mat: { kind: "area", at: [0, 0], size: [10, 10] } },
+    objects: [{ proto: "board", at: { free: [0, 0, 0] } }],
+  };
+  assert.equal(laidBySeat(shared), false);
+  assert.equal(laidFor(shared, ["a", "c"]), shared);
+  assert.ok(laidBySeat(roundASquare(true)) && laidBySeat(roundASquare(false)));
 });

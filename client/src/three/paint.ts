@@ -116,11 +116,17 @@ export function cardFace(proto: string, aspect: number): THREE.Texture {
 /** What's written on cards is in the page's own letters. */
 export const LETTERS = '800 100px "Figtree Variable", system-ui, sans-serif';
 
+// Each line takes 0.3 MB of GPU memory, and a game that deals new words every round never
+// needs the old ones again, so only the latest are kept
+const LINES_KEPT = 64;
+const lines = new Map<string, THREE.Texture>();
+
 /** A line written across a card, `aspect` times as wide as it's high: as large as fits. */
 export function written(text: string, ink: string, aspect: number): THREE.Texture {
   const w = 512;
   const h = Math.round(w / aspect);
-  return painted(`written ${text} ${ink} ${h}`, w, h, (g) => {
+  const key = `written ${text} ${ink} ${h}`;
+  const line = painted(key, w, h, (g) => {
     g.font = LETTERS;
     const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText(text);
     // Capitals of one size, whatever they are, unless the line is too long for it.
@@ -131,6 +137,17 @@ export function written(text: string, ink: string, aspect: number): THREE.Textur
     g.textAlign = "center";
     g.fillText(text, 0, (up - down) / 2);
   });
+  // The latest is last
+  lines.delete(key);
+  lines.set(key, line);
+  const [oldest, texture] = lines.entries().next().value!;
+  if (lines.size > LINES_KEPT) {
+    lines.delete(oldest);
+    cache.delete(oldest);
+    // One that's still on the table is only sent to the GPU again
+    texture.dispose();
+  }
+  return line;
 }
 
 export function cardBack(aspect: number): THREE.Texture {

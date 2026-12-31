@@ -124,6 +124,40 @@ test("a reload comes back to the same seat and game", async ({ table }) => {
   await expect.poll(async () => (await pawnOn(white!, 4, 4))?.proto).toBe("black-pawn");
 });
 
+for (const game of ["Chess", "Risky Dice"]) {
+  test(`${game}: the table isn't built again when the connection comes back`, async ({ table }) => {
+    const [ana] = (await table.sitDown(game, 2, { start: false })) as [Player];
+    const same = () => ana.page.evaluate(() => window.table === (window as { kept?: unknown }).kept);
+    const keep = () => ana.page.evaluate(() => void ((window as { kept?: unknown }).kept = window.table));
+    await expect.poll(() => ana.page.evaluate(() => !!window.table)).toBe(true);
+    await keep();
+    await begin(ana);
+    // Risky Dice lays its table for whoever sat down; in others it's there already.
+    expect(await same()).toBe(game === "Chess");
+    await keep();
+
+    // The page's socket is found as it next asks for something, and then closed under it.
+    await ana.page.evaluate(() => {
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (data) {
+        (window as { socket?: WebSocket }).socket = this;
+        send.call(this, data);
+      };
+    });
+    const mine = inZone(await ana.things(), game === "Chess" ? "board" : "tray-p1").at(0)!;
+    await ana.choose(mine.id);
+    await expect.poll(() => ana.page.evaluate(() => !!(window as { socket?: WebSocket }).socket)).toBe(true);
+    await ana.settle();
+    const again = ana.page.waitForEvent("websocket", (ws) => ws.url().endsWith("/ws"));
+    await ana.page.evaluate(() => (window as { socket?: WebSocket }).socket!.close());
+    const socket = await again;
+    await socket.waitForEvent("framereceived", (f) => String(f.payload).includes('"type":"update"'));
+    await ana.settle();
+    expect((await ana.things()).length).toBeGreaterThan(0);
+    expect(await same()).toBe(true);
+  });
+}
+
 test.describe("on a phone", () => {
   /** Taps a thing with a finger. */
   async function tap(p: Player, thing: Thing) {

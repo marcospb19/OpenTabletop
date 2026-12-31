@@ -4,7 +4,7 @@
 export type * from "../../../sdk/client/protocol.ts";
 export { CLOSE } from "../../../sdk/client/protocol.ts";
 export { fieldsIn } from "../../../sdk/src/ui.ts";
-export { laidFor } from "../../../sdk/src/seating.ts";
+export { laidBySeat, laidFor } from "../../../sdk/src/seating.ts";
 export type {
   Appearance,
   ButtonIcon,
