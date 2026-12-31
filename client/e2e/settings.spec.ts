@@ -1,5 +1,6 @@
 // What a player sets for themselves, behind the cog along the top.
 
+import type { Page } from "@playwright/test";
 import { expect, test } from "./table";
 
 test("a table covered with something else stays so after a reload, for that player alone", async ({ table }) => {
@@ -143,4 +144,93 @@ test("on a phone, held either way, the whole menu can be reached and the buttons
     const actions = (await page.locator(".actions").boundingBox())!;
     expect(code.x + code.width, `the code's end at ${width} wide`).toBeLessThanOrEqual(actions.x);
   }
+});
+
+/** What the page's workers did, counted by `watchWorkers`. */
+interface Workers {
+  made: number;
+  asked: string[];
+}
+
+/**
+ * From the next load on, counts the workers made and what they're asked to draw. A worker
+ * that's `stalled` never answers; with `none`, none can be made: the page draws itself.
+ */
+async function watchWorkers(page: Page, how: "working" | "stalled" | "none" = "working") {
+  await page.addInitScript((how) => {
+    const seen: Workers = { made: 0, asked: [] };
+    (window as unknown as { workers: Workers }).workers = seen;
+    const Made = window.Worker;
+    window.Worker = class extends Made {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        if (how === "none") throw new Error("No workers here");
+        super(...args);
+        seen.made++;
+      }
+      override postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
+        seen.asked.push(String(message));
+        if (how === "working") super.postMessage(message, options as StructuredSerializeOptions);
+      }
+    };
+  }, how);
+  await page.reload();
+  await page.waitForFunction(() => (window.table?.probe().objects.length ?? 0) > 0);
+}
+
+const workers = (page: Page) => page.evaluate(() => (window as unknown as { workers: Workers }).workers);
+
+/** The cover the menu says is chosen. */
+async function chosen(page: Page) {
+  const top = await page.locator("input[name=top]:checked").getAttribute("value");
+  const count = page.locator(".count");
+  const variant = (await count.count()) ? Number((await count.textContent())!.split("/")[0]) - 1 : 0;
+  return { top, variant };
+}
+
+test("tables picked quickly are drawn in one worker, each once, and the last picked is what covers the table", async ({ table }) => {
+  const [ana] = await table.sitDown("Crazy Eights");
+  const page = ana!.page;
+  await watchWorkers(page);
+  await ana!.button("Settings").click();
+  for (const top of ["Walnut", "Walnut", "Starry night", "Walnut", "Starry night", "Starry night", "Walnut", "Walnut"]) {
+    await page.getByText(top).click();
+  }
+  for (let i = 0; i < 8; i++) await page.getByText(i % 3 ? "Starry night" : "Walnut").click();
+  const last = await chosen(page);
+  await expect.poll(async () => (await ana!.probe()).cover).toEqual(last);
+  const { made, asked } = await workers(page);
+  expect(made).toBe(1);
+  expect(asked.length, `asked for ${asked.join(", ")}`).toBe(new Set(asked).size);
+});
+
+test("while a table is drawn the one before stays, and its picture says so; one drawn already shows at once", async ({ table }) => {
+  const [ana] = await table.sitDown("Crazy Eights");
+  const page = ana!.page;
+  await watchWorkers(page, "stalled");
+  await ana!.button("Settings").click();
+  await page.getByText("Blue linen").click();
+  await expect(page.locator(".count")).toHaveText("1/3");
+  const sign = page.locator(".sample.linen .drawing");
+  await expect(sign).toBeVisible();
+  // Clear of the count.
+  const [count, drawing] = [(await page.locator(".count").boundingBox())!, (await sign.boundingBox())!];
+  expect(drawing.x >= count.x + count.width || drawing.y + drawing.height <= count.y).toBe(true);
+  expect((await ana!.probe()).cover).toEqual({ top: "felt", variant: 0 });
+
+  await page.getByText("Green felt").click();
+  await expect(sign).toHaveCount(0);
+  await expect(page.locator(".drawing")).toHaveCount(0);
+  expect((await ana!.probe()).cover).toEqual({ top: "felt", variant: 0 });
+  expect((await workers(page)).made).toBe(1);
+});
+
+test("with no worker to draw them, tables picked are drawn all the same", async ({ table }) => {
+  const [ana] = await table.sitDown("Crazy Eights");
+  const page = ana!.page;
+  await watchWorkers(page, "none");
+  await ana!.button("Settings").click();
+  for (const top of ["Slate", "Slate", "Purple velvet"]) await page.getByText(top).click();
+  await expect.poll(async () => (await ana!.probe()).cover).toEqual({ top: "velvet", variant: 0 });
+  await page.getByText("Slate").click();
+  await expect.poll(async () => (await ana!.probe()).cover).toEqual({ top: "slate", variant: 1 });
 });

@@ -45,6 +45,7 @@ import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { surround } from "./surroundings";
 import { type TableArt, drawTable } from "./tableArt";
 import { build, faceUp } from "./things";
+import { drawCover } from "./tops";
 import { Walks } from "./walks";
 
 export interface Hooks {
@@ -98,6 +99,8 @@ export interface Probe {
   sun: number;
   /** How many times the table has been drawn. */
   drawn: number;
+  /** What the table is covered with: what was chosen last only once it's drawn. */
+  cover: Cover;
 }
 
 declare global {
@@ -154,8 +157,10 @@ export class TableScene {
   readonly #things = new THREE.Group();
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
-  /** What the table is covered with. */
+  /** What the table is covered with, and what the player chose last: the same, once that's drawn. */
   #cover: Cover;
+  #chosen: Cover;
+  #gone = false;
   #lamps: Lamps;
   readonly #contacts = new Contacts();
   readonly #unsurround: () => void;
@@ -222,7 +227,7 @@ export class TableScene {
   /** `assets`: where the pack's art is, by asset name. */
   constructor(container: HTMLElement, manifest: Manifest, assets: Record<string, string>, hooks: Hooks, cover: Cover = { top: "felt", variant: 0 }) {
     this.#manifest = manifest;
-    this.#cover = cover;
+    this.#cover = this.#chosen = cover;
     // As each piece of art comes in, what uses it is drawn again.
     this.#assets = new Assets(manifest, assets, () => {
       for (const { cells, art } of this.#art.ownCells) cells.visible = !this.#assets.image(art);
@@ -285,6 +290,7 @@ export class TableScene {
   }
 
   dispose() {
+    this.#gone = true;
     this.#frames.stop();
     clearTimeout(this.#next?.timer);
     this.#assets.dispose();
@@ -303,8 +309,17 @@ export class TableScene {
     this.#renderer.domElement.remove();
   }
 
-  /** Covers the table with something else. */
+  /** Covers the table with something else: at once if it's drawn, else once it is, unless another is chosen meanwhile. */
   cover(cover: Cover) {
+    this.#chosen = cover;
+    const drawing = drawCover(cover);
+    if (!drawing) return this.#coverWith(cover);
+    void drawing.then((drawn) => {
+      if (drawn && this.#chosen === cover && !this.#gone) this.#coverWith(cover);
+    });
+  }
+
+  #coverWith(cover: Cover) {
     if (cover.top === this.#cover.top && cover.variant === this.#cover.variant) return;
     this.#cover = cover;
     this.#art.cover(cover);
@@ -773,6 +788,7 @@ export class TableScene {
       drop: { ready: !!this.#dropper.ready, over: this.#dropper.over },
       sun: THREE.MathUtils.euclideanModulo(round(this.#lamps.behind) - round(this.#camera.position), 360),
       drawn: this.#frames.drawn,
+      cover: this.#cover,
     };
   }
 

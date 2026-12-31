@@ -1,8 +1,7 @@
 // A square of table top that repeats, drawn from heights: they give both its
 // colour and which way its surface leans, so that light catches what one sees.
 // And what the tops' drawings share: smooth noise, and painting a square place by place.
-
-import * as THREE from "three";
+// No three.js here: these are drawn in a worker too (see `drawer`).
 
 /** The square's side in pixels: a power of two. */
 export const PIXELS = 1024;
@@ -83,30 +82,4 @@ export function tinted(
     for (let x = 0; x < PIXELS; x++) [heights[y * PIXELS + x], lights[y * PIXELS + x], tints[y * PIXELS + x]] = place(x, y);
   }
   return drawSquare(heights, (c, at) => mix(mix(dark[c]!, darkB[c]!, tints[at]!), mix(light[c]!, lightB[c]!, tints[at]!), lights[at]!));
-}
-
-function texture(data: Uint8Array<ArrayBuffer>, colorSpace: THREE.ColorSpace, times: number): THREE.DataTexture {
-  const made = new THREE.DataTexture(data, PIXELS, PIXELS);
-  made.wrapS = made.wrapT = THREE.RepeatWrapping;
-  made.repeat.set(times, times);
-  made.magFilter = THREE.LinearFilter;
-  // From afar the details blur together, rather than flicker.
-  made.minFilter = THREE.LinearMipmapLinearFilter;
-  made.generateMipmaps = true;
-  made.anisotropy = 8;
-  made.colorSpace = colorSpace;
-  made.needsUpdate = true;
-  return made;
-}
-
-/** A material covered in a square, repeated so many times each way. Its textures go when it does. */
-export function covered(square: Square, times: number, look: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMaterial {
-  const map = texture(square.colors, THREE.SRGBColorSpace, times);
-  const normalMap = texture(square.normals, THREE.NoColorSpace, times);
-  const material = new THREE.MeshPhysicalMaterial({ map, normalMap, ...look });
-  material.addEventListener("dispose", () => {
-    map.dispose();
-    normalMap.dispose();
-  });
-  return material;
 }

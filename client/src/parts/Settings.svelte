@@ -1,6 +1,7 @@
 <script lang="ts">
   // The cog along the top, and what a player can set for themselves: how their table looks.
-  import { TOPS, type Top, chooseTop, nextVariant, topChosen, variantOf } from "../lib/tops.svelte";
+  import { TOPS, type Top, chooseTop, coverChosen, nextVariant, topChosen, variantOf } from "../lib/tops.svelte";
+  import { drawAhead, squareOf, waitedFor } from "../three/tops";
 
   const tops = Object.keys(TOPS) as Top[];
   let open = $state(false);
@@ -22,6 +23,28 @@
     const variant = variantOf(top);
     return `${variants[variant]!.replace(/-/g, " ")}, ${variant + 1} of ${variants.length}`;
   };
+
+  // While the menu is open, the chosen top's next variant is drawn ahead: picked again, it shows at once.
+  $effect(() => {
+    if (!open) return;
+    const top = topChosen();
+    drawAhead({ top, variant: (variantOf(top) + 1) % TOPS[top].variants.length });
+    return () => drawAhead(null);
+  });
+
+  /** The square the table waits for, while it's drawn. */
+  let waiting = $state<string | null>(null);
+  $effect(() => waitedFor((square) => (waiting = square)));
+  /** Whether the chosen top's picture says it's on its way: only once it's been a while, or it'd flicker. */
+  let slow = $state(false);
+  $effect(() => {
+    if (waiting === null || waiting !== squareOf(coverChosen())) return;
+    const timer = setTimeout(() => (slow = true), 150);
+    return () => {
+      clearTimeout(timer);
+      slow = false;
+    };
+  });
 
   /** Said aloud when the chosen top moves to another variant. */
   let said = $state("");
@@ -75,6 +98,9 @@
             <span class="sample {top} {variants[variant]}">
               {#if top === topChosen() && variants.length > 1}
                 <span class="count" aria-hidden="true">{variant + 1}/{variants.length}</span>
+              {/if}
+              {#if top === topChosen() && slow}
+                <span class="drawing" aria-hidden="true"></span>
               {/if}
             </span>
             {name}
@@ -131,6 +157,7 @@
     opacity: 0;
   }
   .sample {
+    position: relative;
     display: grid;
     place-items: center;
     height: 3.6rem;
@@ -147,6 +174,20 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.04em;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  }
+  /* In a corner, clear of the count: the table is still being drawn so. */
+  .drawing {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-right-color: transparent;
+    border-radius: 50%;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+    /* Still, for those who'd rather nothing moved: see app.css. */
+    animation: spin 0.8s linear infinite;
   }
   .unseen {
     position: absolute;
