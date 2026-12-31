@@ -7,7 +7,7 @@ test("a table covered with something else stays so after a reload, for that play
   const settings = ana!.button("Settings");
   await settings.click();
   await expect(ana!.page.getByRole("radio", { name: "Green felt" })).toBeChecked();
-  for (const top of ["Red leather", "Blue linen", "Walnut"]) {
+  for (const top of ["Red leather", "Blue linen", "Black marble", "Slate", "Cork", "Purple velvet", "Walnut"]) {
     await ana!.page.getByText(top).click();
     await expect(ana!.page.getByRole("radio", { name: top })).toBeChecked();
   }

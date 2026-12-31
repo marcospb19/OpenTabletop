@@ -1,5 +1,5 @@
 // What a table can be covered with, besides felt (see `cloth`): walnut boards,
-// leather and linen. Each is a square that repeats, drawn when first asked for.
+// leather, linen, marble, slate, cork and velvet. Each is a square that repeats, drawn when first asked for.
 // None is pale: names and outlines on the table are white.
 
 import * as THREE from "three";
@@ -75,32 +75,41 @@ function walnut(): Square {
   );
 }
 
+/**
+ * Lumps lying close together, so many across the square and down it. For a place, counted in
+ * lumps: which one it's on, and how much farther the next one's middle is, 0 at their border.
+ */
+function lumps(count: number): (u: number, v: number) => [mine: number, inside: number] {
+  const spots = Float32Array.from({ length: count * count * 2 }, () => 0.1 + Math.random() * 0.8);
+  return (u, v) => {
+    const [col, row] = [Math.floor(u), Math.floor(v)];
+    let [near, next, mine] = [9, 9, 0];
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = col - 1; c <= col + 1; c++) {
+        const at = ((r + count) % count) * count + ((c + count) % count);
+        const [dx, dy] = [c + spots[at * 2]! - u, r + spots[at * 2 + 1]! - v];
+        const far = Math.sqrt(dx * dx + dy * dy);
+        if (far < near) [near, next, mine] = [far, near, at];
+        else if (far < next) next = far;
+      }
+    }
+    return [mine, next - near];
+  };
+}
+
 /** Pebbles pressed close together, with creases between them. */
 function leather(): Square {
   const CELLS = 96;
   const cell = PIXELS / CELLS;
-  const spots = Float32Array.from({ length: CELLS * CELLS * 2 }, () => 0.1 + Math.random() * 0.8);
+  const lump = lumps(CELLS);
   const pebbles = Float32Array.from({ length: CELLS * CELLS }, () => Math.random());
   const [bendX, bendY] = [noise(40, 40), noise(40, 40)];
   const fine = noise(512, 512);
   const worn = noise(9, 9);
   return painted(
     (x, y) => {
-      const u = x / cell + bendX(x, y) * 0.8;
-      const v = y / cell + bendY(x, y) * 0.8;
-      const [col, row] = [Math.floor(u), Math.floor(v)];
-      // How far it is to the nearest pebble's middle, and to the next: alike in a crease.
-      let [near, next, mine] = [9, 9, 0];
-      for (let r = row - 1; r <= row + 1; r++) {
-        for (let c = col - 1; c <= col + 1; c++) {
-          const at = ((r + CELLS) % CELLS) * CELLS + ((c + CELLS) % CELLS);
-          const [dx, dy] = [c + spots[at * 2]! - u, r + spots[at * 2 + 1]! - v];
-          const far = Math.sqrt(dx * dx + dy * dy);
-          if (far < near) [near, next, mine] = [far, near, at];
-          else if (far < next) next = far;
-        }
-      }
-      const up = smooth(clamp((next - near + 0.12) / 0.75));
+      const [mine, inside] = lump(x / cell + bendX(x, y) * 0.8, y / cell + bendY(x, y) * 0.8);
+      const up = smooth(clamp((inside + 0.12) / 0.75));
       const height = up * (0.75 + pebbles[mine]! * 0.25) + (fine(x, y) - 0.5) * 0.08;
       return [height * 0.8, clamp(0.36 + up * 0.3 + (pebbles[mine]! - 0.5) * 0.08 + (worn(x, y) - 0.5) * 0.12)];
     },
@@ -135,11 +144,115 @@ function linen(): Square {
   );
 }
 
+/** Polished black stone, with thin pale veins that wander, cross and fade. */
+function marble(): Square {
+  const [bendX, bendY] = [noise(5, 5), noise(5, 5)];
+  const [shakeX, shakeY] = [noise(36, 36), noise(36, 36)];
+  const cloud = noise(6, 6);
+  const speck = noise(256, 256);
+  // Each set of veins runs where its noise is halfway: how many pixels wide they are, and how light.
+  const veins = [
+    { path: noise(3, 5), strong: noise(6, 6), wide: 5, light: 0.7 },
+    { path: noise(5, 8), strong: noise(8, 8), wide: 3, light: 0.4 },
+    { path: noise(9, 14), strong: noise(9, 9), wide: 2.5, light: 0.22 },
+  ].map(({ path, ...vein }) => {
+    const bent = (x: number, y: number) =>
+      path(x + (bendX(x, y) - 0.5) * 220 + (shakeX(x, y) - 0.5) * 30, y + (bendY(x, y) - 0.5) * 220 + (shakeY(x, y) - 0.5) * 30);
+    return { bent, ...vein };
+  });
+  return painted(
+    (x, y) => {
+      let light = 0.05 + cloud(x, y) * 0.1 + (speck(x, y) - 0.5) * 0.03;
+      for (const { bent, strong, wide, light: most } of veins) {
+        const here = bent(x, y);
+        // Too far from halfway for a vein to be near.
+        if (Math.abs(here - 0.5) > 0.2) continue;
+        // By how steep the noise is here, how many pixels away the vein is: else it'd swell where it's flat.
+        const [dx, dy] = [bent(x + 1, y) - here, bent(x, y + 1) - here];
+        const away = Math.abs(here - 0.5) / Math.max(0.0015, Math.sqrt(dx * dx + dy * dy));
+        const strength = smooth(clamp((strong(x, y) - 0.3) * 2));
+        light += (clamp(1 - away / (wide * strength + 0.5)) * 0.9 + clamp(1 - away / (wide * 5)) * 0.1) * strength * most;
+      }
+      return [0.5, clamp(light)];
+    },
+    [17, 18, 22],
+    [186, 178, 164],
+  );
+}
+
+/** Stone split along its layers: low steps with ragged edges. */
+function slate(): Square {
+  const LAYERS = 7;
+  const [broad, middling, ragged] = [noise(3, 6), noise(9, 20), noise(40, 80)];
+  const tones = Float32Array.from({ length: LAYERS + 2 }, () => Math.random());
+  const grain = noise(512, 512);
+  const cloud = noise(5, 24);
+  return painted(
+    (x, y) => {
+      const deep = (broad(x, y) * 0.68 + middling(x, y) * 0.24 + ragged(x, y) * 0.08) * LAYERS;
+      const layer = Math.floor(deep);
+      // Flat for most of a layer, then up to the next.
+      const step = smooth(clamp((deep - layer - 0.86) / 0.14));
+      const rough = grain(x, y) - 0.5;
+      const height = ((layer + step) / LAYERS) * 0.8 + ragged(x, y) * 0.12 + rough * 0.1;
+      const tone = mix(tones[layer]!, tones[layer + 1]!, step) - 0.5;
+      const edge = step * (1 - step) * 4;
+      return [height, clamp(0.45 + tone * 0.16 + (cloud(x, y) - 0.5) * 0.2 + rough * 0.24 - edge * 0.07)];
+    },
+    [36, 42, 49],
+    [112, 122, 132],
+  );
+}
+
+/** Crumbs of bark pressed together, a few of them much darker. */
+function cork(): Square {
+  const CELLS = 80;
+  const cell = PIXELS / CELLS;
+  const lump = lumps(CELLS);
+  const crumbs = Float32Array.from({ length: CELLS * CELLS }, () => Math.random());
+  const [bendX, bendY] = [noise(110, 110), noise(110, 110)];
+  const fine = noise(400, 400);
+  return painted(
+    (x, y) => {
+      const [mine, inside] = lump(x / cell + bendX(x, y) * 0.9, y / cell + bendY(x, y) * 0.9);
+      const crumb = crumbs[mine]!;
+      const up = clamp(inside / 0.25);
+      const tone = crumb < 0.06 ? 0.22 : 0.42 + crumb * 0.22;
+      const rough = fine(x, y) - 0.5;
+      return [0.4 + up * 0.2 + rough * 0.3, clamp(tone - (1 - up) * 0.1 + rough * 0.2)];
+    },
+    [50, 33, 22],
+    [146, 108, 76],
+  );
+}
+
+/** Short pile, brushed this way here and that way there: lighter where it leans one way. */
+function velvet(): Square {
+  const [bendX, bendY] = [noise(6, 6), noise(6, 6)];
+  const [broad, narrow] = [noise(7, 5), noise(18, 14)];
+  const pile = noise(512, 512);
+  return painted(
+    (x, y) => {
+      const gx = x + (bendX(x, y) - 0.5) * 200;
+      const gy = y + (bendY(x, y) - 0.5) * 200;
+      const lean = smooth(clamp((broad(gx, gy) * 0.7 + narrow(gx, gy) * 0.3 - 0.2) / 0.6));
+      const tip = pile(x, y);
+      return [tip * 0.35, clamp(0.22 + lean * 0.42 + (tip - 0.5) * 0.24)];
+    },
+    [34, 14, 52],
+    [122, 74, 158],
+  );
+}
+
 /** Those that are squares of ours: how they're drawn, how many centimetres across one is, and how light falls on it. */
 const SQUARES: Record<Exclude<Top, "felt">, { draw: () => Square; across: number; look: THREE.MeshPhysicalMaterialParameters }> = {
   walnut: { draw: walnut, across: 80, look: { roughness: 0.62, specularIntensity: 0.5 } },
   leather: { draw: leather, across: 36, look: { roughness: 0.6, specularIntensity: 0.5 } },
   linen: { draw: linen, across: 36, look: { roughness: 1, specularIntensity: 0 } },
+  marble: { draw: marble, across: 90, look: { roughness: 0.35, specularIntensity: 0.5 } },
+  slate: { draw: slate, across: 70, look: { roughness: 0.85, specularIntensity: 0.3 } },
+  cork: { draw: cork, across: 36, look: { roughness: 1, specularIntensity: 0 } },
+  velvet: { draw: velvet, across: 60, look: { roughness: 1, specularIntensity: 0, sheen: 1, sheenColor: "#4a2c60", sheenRoughness: 0.4 } },
 };
 
 const drawn = new Map<Top, Square>();

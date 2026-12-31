@@ -119,6 +119,32 @@
       repeating-linear-gradient(90deg, rgba(8, 16, 32, 0.35) 0 1px, transparent 1px 3px),
       #48658c;
   }
+  .marble {
+    background:
+      linear-gradient(118deg, transparent 38%, rgba(214, 205, 190, 0.7) 39%, transparent 40.5%),
+      linear-gradient(152deg, transparent 61%, rgba(214, 205, 190, 0.4) 62%, transparent 63%),
+      linear-gradient(74deg, transparent 70%, rgba(214, 205, 190, 0.25) 71%, transparent 72%),
+      radial-gradient(circle at 40% 30%, #30323a, #17181c);
+  }
+  .slate {
+    background:
+      linear-gradient(168deg, transparent 32%, rgba(12, 16, 20, 0.55) 33%, transparent 37%),
+      linear-gradient(192deg, transparent 63%, rgba(12, 16, 20, 0.45) 64%, transparent 69%),
+      linear-gradient(100deg, #4b555f, #5d6872 55%, #465059);
+  }
+  .cork {
+    background:
+      radial-gradient(circle, rgba(58, 32, 15, 0.75) 0 1.5px, transparent 2px) 0 0 / 17px 13px,
+      radial-gradient(circle, rgba(88, 52, 26, 0.6) 0 1px, transparent 1.7px) 5px 4px / 7px 9px,
+      radial-gradient(circle, rgba(226, 176, 124, 0.45) 0 1px, transparent 2px) 2px 7px / 9px 7px,
+      #966540;
+  }
+  .velvet {
+    background:
+      radial-gradient(ellipse at 25% 30%, rgba(170, 118, 206, 0.5), transparent 45%),
+      radial-gradient(ellipse at 75% 70%, rgba(170, 118, 206, 0.4), transparent 40%),
+      #452460;
+  }
   p {
     margin-top: 0.7rem;
     font-size: 0.82rem;

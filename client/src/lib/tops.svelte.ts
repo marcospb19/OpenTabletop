@@ -9,6 +9,10 @@ export const TOPS = {
   walnut: "Walnut",
   leather: "Red leather",
   linen: "Blue linen",
+  marble: "Black marble",
+  slate: "Slate",
+  cork: "Cork",
+  velvet: "Purple velvet",
 } as const;
 
 export type Top = keyof typeof TOPS;
