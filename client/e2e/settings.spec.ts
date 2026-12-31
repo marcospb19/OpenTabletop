@@ -25,3 +25,23 @@ test("a table covered with something else stays so after a reload, for that play
   await ben!.button("Settings").click();
   await expect(ben!.page.getByRole("radio", { name: "Green felt" })).toBeChecked();
 });
+
+test("on a phone, held either way, the whole menu can be reached and the buttons leave the room's code alone", async ({ table }) => {
+  // Chess has a button of its own along the top.
+  const [ana] = await table.sitDown("Chess", 2, { phone: true });
+  const page = ana!.page;
+  for (const [width, height] of [[390, 844], [360, 740], [320, 568], [844, 390], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await ana!.button("Settings").click();
+    const menu = page.getByRole("group", { name: "Table" });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.getByText("Purple velvet").click();
+    await expect(page.getByRole("radio", { name: "Purple velvet" })).toBeChecked();
+    await page.getByText("Green felt").click();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    const code = (await page.locator(".code").boundingBox())!;
+    const actions = (await page.locator(".actions").boundingBox())!;
+    expect(code.x + code.width, `the code's end at ${width} wide`).toBeLessThanOrEqual(actions.x);
+  }
+});

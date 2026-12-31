@@ -149,4 +149,28 @@
     margin-top: 0.7rem;
     font-size: 0.82rem;
   }
+
+  /* A phone: the menu hangs from the whole bar along the top, which is as wide as the page. */
+  @media (max-width: 640px), (max-height: 520px) {
+    .settings {
+      position: static;
+    }
+    fieldset {
+      max-width: 100%;
+      max-height: calc(100dvh - 4rem);
+      overflow-y: auto;
+    }
+  }
+  /* On its side, it's wide rather than tall. */
+  @media (max-height: 520px) and (min-width: 521px) {
+    fieldset {
+      width: 31rem;
+    }
+    .tops {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .sample {
+      height: 3rem;
+    }
+  }
 </style>

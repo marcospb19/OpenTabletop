@@ -178,7 +178,7 @@
       <strong class="name">{room.manifest?.name ?? (room.stage ? "Choosing a game" : "…")}</strong>
       <button class="code" title="Copy a link to this room" onclick={copyLink}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
-        {copied ? "Copied" : room.joined?.code}
+        <span>{copied ? "Copied" : room.joined?.code}</span>
       </button>
     </div>
 
@@ -645,10 +645,22 @@
       min-height: 38px;
       gap: 0.35rem;
     }
+    /* Short of room, the name goes first, then the end of the code. */
     .title .name {
+      flex-shrink: 1000000;
       font-size: 1rem;
     }
+    .home,
+    .code svg {
+      flex: none;
+    }
+    .code span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .code {
+      flex: 0 1 auto;
+      min-width: 0;
       margin-left: 0;
       padding: 0.4rem 0.45rem 0.4rem 0.5rem;
       font-size: 0.74rem;
@@ -795,6 +807,19 @@
     }
     .log {
       max-height: none;
+    }
+  }
+  /* A small phone: the buttons stand closer, to leave the room's code its place. */
+  @media (max-width: 380px) {
+    .title {
+      gap: 0.15rem;
+      padding-inline: 0.4rem;
+    }
+    .actions {
+      gap: 0.2rem;
+    }
+    .actions :global(.btn.glass) {
+      padding-inline: 0.5rem;
     }
   }
   /* A phone on its side: the status fits in the top row, off the table's far edge. */
