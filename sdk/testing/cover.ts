@@ -11,6 +11,8 @@ import { type ClientObject, seededRandom } from "./harness.ts";
 export interface Played {
   readonly result: unknown;
   readonly active: readonly string[];
+  /** Who plays which seat: the table is laid for those seats. */
+  readonly players: Readonly<Record<string, string>>;
   readonly table: { objects(): readonly { readonly id: ObjectId }[] };
   view(seat: string | null): ClientObject[];
   hints(seat: string, object: ObjectId): readonly Location[];

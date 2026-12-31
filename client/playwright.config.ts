@@ -49,7 +49,7 @@ export default defineConfig({
       stdout: "ignore",
     },
     {
-      command: `npx vite --port ${CLIENT} --strictPort --bypass-lock`,
+      command: `npx vite --host 127.0.0.1 --port ${CLIENT} --strictPort --bypass-lock`,
       env: { OPENTABLETOP_SERVER: `http://127.0.0.1:${SERVER}`, OPENTABLETOP_E2E: "1" },
       url: `http://127.0.0.1:${CLIENT}`,
       timeout: 60_000,

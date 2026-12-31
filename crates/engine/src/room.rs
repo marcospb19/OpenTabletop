@@ -207,6 +207,8 @@ impl Room {
         let options = manifest
             .options_with_defaults(&config.options)
             .map_err(Error::Config)?;
+        // The table as it's laid for the seats taken.
+        let manifest = manifest.laid_for(&seats);
 
         let table = Table::new(manifest.clone());
         let mut room = Room {
@@ -791,6 +793,7 @@ impl Room {
 
     // ---------------------------------------------------------------- reading
 
+    /// The manifest as the table is laid for the seats taken (see [`Manifest::laid_for`]).
     pub fn manifest(&self) -> &Manifest {
         &self.manifest
     }

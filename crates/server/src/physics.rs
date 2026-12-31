@@ -88,7 +88,8 @@ fn placed(
         } else if let (
             Appearance::Board { .. },
             Location::Free {
-                free: [x, y, z], ..
+                free: [x, y, z],
+                turn,
             },
         ) = (look, &object.location)
         {
@@ -96,14 +97,16 @@ fn placed(
             let Shape::Block([_, h, _]) = shape else {
                 continue;
             };
+            // `turn` is clockwise seen from above.
+            let (sin, cos) = (-turn.unwrap_or(0.0).to_radians() as f32 / 2.0).sin_cos();
             let pose = [
                 *x as f32,
                 *y as f32 + h / 2.0,
                 *z as f32,
                 0.0,
+                sin,
                 0.0,
-                0.0,
-                1.0,
+                cos,
             ];
             placed.push(Placed { shape, pose });
         }
@@ -187,12 +190,14 @@ fn tray(room: &Room, poses: &Poses, location: Option<&Location>) -> Tray {
 fn floor(boards: impl Iterator<Item = Placed>, [x, z]: [f32; 2]) -> f32 {
     boards
         .filter_map(|b| match b.shape {
-            Shape::Block([w, h, d])
-                if (x - b.pose[0]).abs() <= w / 2.0 && (z - b.pose[2]).abs() <= d / 2.0 =>
-            {
-                Some(b.pose[1] + h / 2.0)
+            Shape::Block([w, h, d]) => {
+                // From its middle, in its own frame.
+                let (sin, cos) = (2.0 * b.pose[4].atan2(b.pose[6])).sin_cos();
+                let (dx, dz) = (x - b.pose[0], z - b.pose[2]);
+                let (across, along) = (dx * cos - dz * sin, dx * sin + dz * cos);
+                (across.abs() <= w / 2.0 && along.abs() <= d / 2.0).then_some(b.pose[1] + h / 2.0)
             }
-            _ => None,
+            Shape::Cylinder { .. } | Shape::Cube(_) => None,
         })
         .fold(0.0, f32::max)
 }

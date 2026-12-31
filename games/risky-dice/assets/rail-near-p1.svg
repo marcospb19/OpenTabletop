@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2140" height="120" viewBox="0 0 2140 120">
+<filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".003 .07" numOctaves="4" seed="3"/>
+<feColorMatrix values="0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .03  1.2 0 0 0 -.42"/>
+</filter>
+<rect width="2140" height="120" fill="#7a4d2e"/>
+<rect width="2140" height="120" filter="url(#grain)"/>
+<rect x="0" y="0" width="2140" height="9" fill="#b98556" fill-opacity=".6"/>
+<rect x="0" y="111" width="2140" height="9" fill="#b98556" fill-opacity=".6"/>
+<rect x="940" y="30" width="260" height="60" rx="20" fill="#22aa66" stroke="#d3a94f" stroke-width="8"/>
+</svg>

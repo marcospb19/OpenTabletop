@@ -38,6 +38,7 @@ import type {
   ViewCtx,
   Zone,
 } from "../src/index.ts";
+import { laidFor } from "../src/seating.ts";
 import { buttonsIn, fieldsIn } from "../src/ui.ts";
 
 // ---------------------------------------------------------------- randomness
@@ -456,10 +457,11 @@ const deepFreeze = <T>(x: T): T => {
 export function harness<const M extends Manifest, S extends JsonObject>(game: Game<M, S>, opts: HarnessOptions<NamesOf<M>> = {}) {
   type N = NamesOf<M>;
   type Seat = N["seat"];
-  const manifest = game.manifest;
   /** The hooks that run during play; none in a sandbox. */
   const rules = opts.enforce === false ? undefined : game.rules;
-  const seats: Seat[] = opts.seats ?? manifest.seats.map((s) => s.id);
+  const seats: Seat[] = opts.seats ?? game.manifest.seats.map((s) => s.id);
+  /** The table as it's laid for these seats, as the engine lays it. */
+  const manifest = laidFor(game.manifest, seats);
   const random = seededRandom(opts.seed ?? 1);
   // Where dice land when nothing is rigged. On the server, physics decides; it
   // never draws from the game's generator, so neither does this.
@@ -906,6 +908,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     get table(): Table<N> {
       return table;
     },
+    /** The manifest as the table is laid for the seats in play (see `laidFor`). */
+    manifest,
     /** The public game log. */
     get log(): string[] {
       return logFor(null);

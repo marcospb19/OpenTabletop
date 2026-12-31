@@ -2,6 +2,7 @@
   // The 3D table, fed by the room's view.
   import { untrack } from "svelte";
   import type { Covered } from "../lib/camera";
+  import { laidBySeat, laidFor } from "../lib/protocol";
   import type { Room } from "../lib/room.svelte";
   import { topChosen } from "../lib/tops.svelte";
   import { type Choice, TableScene } from "../three/scene";
@@ -24,10 +25,22 @@
   let container: HTMLDivElement;
   let scene = $state.raw<TableScene | null>(null);
   const pack = $derived(room.manifest?.id);
+  // The seats the table is laid for, in a game where it depends on them: other seats, and
+  // it's laid again. A reconnection empties the view for a moment, so the last ones stay
+  // until others come, or another pack.
+  let last = { pack: "", seats: "" };
+  const seats = $derived.by(() => {
+    const { manifest, view } = room;
+    if (!manifest || !laidBySeat(manifest)) return "";
+    const taken = Object.keys(view?.players ?? {}).sort().join(" ");
+    if (taken || last.pack !== manifest.id) last = { pack: manifest.id, seats: taken };
+    return last.seats;
+  });
 
   $effect(() => {
     if (!pack) return;
-    const [manifest, assets] = untrack(() => [room.manifest!, room.assets] as const);
+    const taken = seats ? seats.split(" ") : null;
+    const [manifest, assets] = untrack(() => [taken ? laidFor(room.manifest!, taken) : room.manifest!, room.assets] as const);
     const made = new TableScene(container, manifest, assets, {
       hints: (object) => room.hints(object),
       move: (object, to, turn) => room.act({ kind: "move", object, to, ...(turn === undefined ? {} : { turn }) }),
@@ -55,7 +68,7 @@
     const view = room.view;
     const seat = view?.seat ?? room.me?.seat ?? null;
     const canAct = room.stage === "playing" && !!view?.seat;
-    scene?.setView(view?.objects ?? [], seat, view?.rolling ?? [], view?.poses ?? {}, canAct, view?.now ?? 0, room.rules);
+    scene?.setView(view?.objects ?? [], seat, view?.rolling ?? [], view?.poses ?? {}, canAct, view?.now ?? 0, room.rules, room.stage === "playing" ? (view?.active ?? []) : []);
   });
 </script>
 
