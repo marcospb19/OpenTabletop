@@ -179,8 +179,8 @@ export function slab(): Square {
       const pores = clamp((pore(x, y) - 0.62) * 3);
       const edge = Math.min(across, PIXELS - across);
       const glue = clamp(1 - edge / 1.2);
-      // Broad bands of darker and lighter wood, following the rings.
-      const band = yearDark(ring / 5 + uneven(rise * 0.03 + 300, 0));
+      // Broad bands of darker and lighter wood, following the rings: one along each square, so that its ends meet.
+      const band = yearDark(ring / ARCHES + uneven(rise * 0.03 + 300, 0));
       const light = 0.53 - yearLine(ring) * 0.15 - band * 0.12 + (streak(x, y) - 0.5) * 0.1 + (cloud(x, y) - 0.5) * 0.14 - pores * 0.08;
       return [0.6 - pores * 0.08 - yearLine(ring) * 0.03 - glue * 0.2, clamp(light) * (1 - glue * 0.5)];
     },
